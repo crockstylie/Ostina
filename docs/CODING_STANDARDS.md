@@ -1,0 +1,84 @@
+# CODING_STANDARDS.md — Standards de Code & Best Practices (Ostina)
+
+> Conventions de code, idiomes Kotlin/Compose, découplage moteur musical, audio `sample-accurate`, performance `AndroidView`, batterie pupitre et règles de qualité obligatoires pour **Ostina**.
+
+---
+
+## 1. Conventions Kotlin & Pureté du Domaine
+
+- **Langue du code** :
+  - Identifiants (classes, fonctions, propriétés, colonnes SQL, clés JSON) en **anglais** clair (`ScoreDocument`, `MuseScoreParser`, `InstrumentCatalog`, `MusicXmlTransposer`, `MixerGainCalculator`, `LoopController`).
+  - Documentation KDoc et commentaires explicatifs en **français**.
+- **Pureté absolue de `domain/`** :
+  - **Zéro import** `android.*`, `androidx.*`, `com.google.*` ou `alphaTab.*` dans `domain/`.
+  - Tous les parseurs (MusicXML, `.mscz/.mscx`), le transposeur, la table TPC, le calculateur de tessiture, le mixer logarithmique ($1/\sqrt{N}$) et la machine à états des boucles doivent tourner en quelques millisecondes sous `./gradlew :app:testDebugUnitTest`.
+- **Immuabilité & Null-safety** :
+  - Privilégier `val` et collections immuables (`List`, `Set`, `Map`) dans tous les `UiState` et modèles `domain/`.
+  - Proscrire `!!`. Utiliser `?:`, `let`, `require(...)` ou des retours anticipés.
+- **Injection des sources non-déterministes** :
+  - Injecter `Clock`, `UuidProvider` et `CoroutineDispatcher` dans les constructeurs avec valeurs par défaut pour garantir des tests déterministes à 100 %.
+- **Gestion des erreurs** :
+  - Utiliser des `sealed interface` explicites (`ScoreImportResult`, `SoundFontValidationError`, `TranspositionError`, `NearbySessionError`).
+  - Ne jamais avaler une `CancellationException`.
+
+---
+
+## 2. Audio `sample-accurate`, Threading & Zéro ANR
+
+- **Main Thread réservé à l'UI** :
+  - Parsing XML/ZIP (`.mxl`, `.mscz`, `.ostina`), transposition MusicXML, chargement de SoundFonts `.sf2` (parfois 10 à 35 Mo !), opérations Room, DataStore et sérialisation Nearby s'exécutent **impérativement** sur `Dispatchers.IO` ou `Dispatchers.Default`.
+- **Règle d'or de l'horloge audio (`ADR-003`)** :
+  - Le thread/moteur audio est l'unique maître du temps et met à jour `currentTickAtomic: AtomicLong`.
+  - L'UI Compose observe le tick via un `LaunchedEffect(isPlaying)` calé sur `withFrameNanos` (`~60 fps` uniquement quand `isPlaying == true`, **0 FPS au repos**).
+  - Ne jamais bloquer un callback audio par un verrou partagé avec l'UI (`synchronized` interdit sur le chemin critique audio).
+- **Validation des SoundFonts `.sf2`** :
+  - Avant copie ou chargement, vérifier sur `Dispatchers.IO` la signature binaire RIFF (`bytes[0..3] == "RIFF"` et `bytes[8..11] == "sfbk"`) et une taille raisonnable pour éviter les OOM sur fichiers corrompus.
+- **Libération stricte des ressources audio** :
+  - Gérer l'`AudioFocus` Android (`AudioManager.AUDIOFOCUS_GAIN`) : pause automatique lors d'un appel téléphonique ou d'une interruption audio ; libération propre dans `onCleared()` / cycle de vie.
+
+---
+
+## 3. Jetpack Compose, Wrapping AlphaTab & Ergonomie Pupitre
+
+- **State Hoisting strict** :
+  - Séparer `XxxRoute(viewModel)` (`collectAsStateWithLifecycle()`) et `XxxScreen(uiState, onEvent, modifier)`.
+- **Isolation de `AlphaTabView` dans Compose** :
+  - Encapsuler la vue native AlphaTab dans **un seul composable dédié** (`AlphaTabHostView.kt`) utilisant `AndroidView(factory = ..., update = ...)`.
+  - Ne jamais déclencher `loadMusicXml(...)` dans le bloc `update` à chaque recomposition : comparer explicitement le `renderKey` (hash du MusicXML transposé + thème partition + zoom) avant de recharger la gravure.
+  - Les événements de clic/sélection de mesure de la vue remontent vers le ViewModel via des callbacks stables (`rememberUpdatedState`).
+- **Direction Artistique Obsidienne & Limetine** :
+  - Palette sombre par défaut : fond `#0B0D10`, surface `#141820`, bordures subtiles `#222834`, accent Limetine `#B4E619` (texte sur Limetine toujours en Obsidienne `#0B0D10` pour un contraste optimal).
+  - Palette claire : fond `#F6F7F4`, surface `#FFFFFF`, encre `#111317`, accent texte/icône Limetine foncé `#4D6600` (WCAG AA garanti) et badges remplis `#B4E619` avec encre `#0B0D10`.
+  - Police **Plus Jakarta Sans** embarquée en ressources (`res/font/`), avec `fontFeatureSettings = "tnum"` sur BPM, pourcentages, compteurs de mesures et numéros de pistes.
+- **UI Adaptative (Portrait 1 main & Paysage/Tablette Pupitre)** :
+  - En Portrait (smartphone) : partition maximale en haut, dock de transport et boutons rapides (Play/Pause, Tempo, Boucle, Mixer, Transposition) accessibles au pouce en bas.
+  - En Paysage / Tablette (`WindowWidthSizeClass.Expanded`) : possibilité d'afficher le Mixer ou la liste de la Setlist en panneau latéral rétractable sans masquer la partition.
+  - Respect strict de `WindowInsets.safeDrawing` et `enableEdgeToEdge()` avant `super.onCreate()`.
+- **Batterie & Pupitre (`keepScreenOn`)** :
+  - `Modifier.keepScreenOn()` uniquement sur `ScoreReaderScreen` lorsque le réglage est actif.
+  - En pause, dimming doux (`screenBrightness = 0.15f`) après `120 s` d'inactivité (option Éco Pupitre), restauré au premier tap (`BRIGHTNESS_OVERRIDE_NONE`) sans déclencher d'action involontaire.
+
+---
+
+## 4. Persistance Room & Social Hors-Ligne Nearby
+
+- **Room (Single Source of Truth)** :
+  - Séparation stricte `@Entity` (`data/local/entity/`) et modèles `domain/`.
+  - Exporter les schémas (`ksp { arg("room.schemaLocation", "$projectDir/schemas") }`) et écrire des `Migration` explicites dès toute évolution v1 → v2 (jamais de `fallbackToDestructiveMigration` en production).
+  - Ne pas stocker les blobs XML/binaires lourds dans SQLite : stocker les fichiers dans `context.filesDir/scores/` et uniquement les chemins relatifs + métadonnées indexées dans Room.
+- **Nearby Connections (`NearbyTransport`)** :
+  - Demander les permissions de proximité (`BLUETOOTH_ADVERTISE`, `BLUETOOTH_CONNECT`, `BLUETOOTH_SCAN`, `NEARBY_WIFI_DEVICES` avec `android:usesPermissionFlags="neverForLocation"`, `ACCESS_FINE_LOCATION` limité à `maxSdkVersion="30"`) **uniquement** à l'ouverture de `NearbyLobbyScreen`, avec écran pédagogique préalable.
+  - Toujours appeler `stopAdvertising()`, `stopDiscovery()` et `stopAllEndpoints()` à la fermeture de session et dans `onCleared()`.
+  - Valider la taille et le contenu ZIP des paquets `.ostina` reçus (protection Zip Slip : vérifier `canonicalPath.startsWith(targetDir.canonicalPath)` !).
+
+---
+
+## 5. Générateur d'Assets Play Store & Build Release R8
+
+- **Générateur déterministe sur JVM** :
+  - `./gradlew :app:generatePlayStoreAssets` tourne sur Windows/Linux/macOS sans émulateur.
+  - Assertions JUnit obligatoires sur les quotas Google Play (`title ≤ 30`, `short ≤ 80`, `full ≤ 4000`, `releaseNotes ≤ 500` sur les 15 locales XML) et sur les dimensions exactes des PNG générés.
+- **Build Release R8 (`ADR-010`)** :
+  - `optimization { enable = true }` global en Release (**jamais de `packageScope` partiel** sous AGP 9).
+  - Conserver `EdgeToEdge.enable*`, les classes `@Serializable` et les règles nécessaires à `alphaTab` dans `app/src/main/keepRules/rules.keep`.
+  - Contraindre `androidx.fragment:fragment:1.9.1+` pour la conformité Play Console API 35+.

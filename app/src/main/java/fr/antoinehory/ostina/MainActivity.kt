@@ -55,7 +55,9 @@ import fr.antoinehory.ostina.ui.library.LibraryEvent
 import fr.antoinehory.ostina.ui.library.LibraryScreen
 import fr.antoinehory.ostina.ui.library.LibraryViewModel
 import fr.antoinehory.ostina.ui.navigation.OstinaTab
-import fr.antoinehory.ostina.ui.nearby.NearbyPlaceholderScreen
+import fr.antoinehory.ostina.ui.nearby.NearbyLobbyScreen
+import fr.antoinehory.ostina.ui.nearby.NearbyLobbyViewModel
+import fr.antoinehory.ostina.ui.nearby.NearbyUiEvent
 import fr.antoinehory.ostina.ui.playlists.PlaylistsScreen
 import fr.antoinehory.ostina.ui.reader.PedalAction
 import fr.antoinehory.ostina.ui.reader.PedalKeyHandler
@@ -75,6 +77,7 @@ class MainActivity : ComponentActivity() {
 
     private val libraryViewModel: LibraryViewModel by viewModels()
     private val readerViewModel: ScoreReaderViewModel by viewModels()
+    private val nearbyViewModel: NearbyLobbyViewModel by viewModels()
     private val pedalKeyHandler = PedalKeyHandler()
     private var isReaderVisible: Boolean = false
 
@@ -87,12 +90,16 @@ class MainActivity : ComponentActivity() {
         (readerViewModel.audioEngine as? TsfNativeAudioEngine)
             ?.attachContext(applicationContext)
         readerViewModel.attachSoundFontStorage(SoundFontStorage(applicationContext))
-        libraryViewModel.getRepository()?.let(readerViewModel::attachLibraryRepository)
+        libraryViewModel.getRepository()?.let { repo ->
+            readerViewModel.attachLibraryRepository(repo)
+            nearbyViewModel.attach(applicationContext, repo)
+        }
 
         intent?.data?.let(::handleIncomingUri)
 
         setContent {
             val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
+            val nearbyState by nearbyViewModel.sessionState.collectAsStateWithLifecycle()
             var selectedTab by rememberSaveable { mutableStateOf(OstinaTab.LIBRARY) }
             var showReader by rememberSaveable { mutableStateOf(false) }
             var showImportChooser by remember { mutableStateOf(false) }
@@ -129,6 +136,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            LaunchedEffect(Unit) {
+                nearbyViewModel.events.collect { event ->
+                    when (event) {
+                        is NearbyUiEvent.ExportReady -> shareOstinaFile(event.file, event.title)
+                        is NearbyUiEvent.Message -> snackbarHostState.showSnackbar(event.text)
+                        is NearbyUiEvent.SyncReceived -> {
+                            // Synchronisation douce de la mesure/tempo reçus du Chef
+                        }
+                    }
+                }
+            }
+
             LaunchedEffect(libraryState.errorMessage, libraryState.statusMessage) {
                 val msg = libraryState.errorMessage ?: libraryState.statusMessage
                 if (msg != null) {
@@ -150,7 +169,12 @@ class MainActivity : ComponentActivity() {
                         onBackClick = {
                             readerViewModel.closeReader()
                             showReader = false
-                        }
+                        },
+                        nearbySyncLeaderName = nearbyState.activeLeaderName
+                            ?.takeIf { nearbyState.mode == fr.antoinehory.ostina.data.nearby.NearbySessionMode.CONNECTED_CLIENT },
+                        isNearbySyncPaused = nearbyState.isLocalSyncPaused,
+                        onToggleNearbySyncPause = nearbyViewModel::toggleLocalSyncPause,
+                        onRejoinNearbySync = nearbyViewModel::rejoinSync
                     )
                 } else {
                     if (selectedTab == OstinaTab.LIBRARY && libraryState.isSelectionMode) {
@@ -249,7 +273,30 @@ class MainActivity : ComponentActivity() {
                                     }
                                 )
 
-                                OstinaTab.NEARBY -> NearbyPlaceholderScreen()
+                                OstinaTab.NEARBY -> NearbyLobbyScreen(
+                                    state = nearbyState,
+                                    scores = libraryState.allScores,
+                                    setlists = libraryState.setlists,
+                                    groupTags = libraryState.groupTags,
+                                    onCreateRoom = nearbyViewModel::createRoom,
+                                    onStartDiscovery = nearbyViewModel::startDiscovery,
+                                    onConnectToHost = nearbyViewModel::connectToHost,
+                                    onLeaveRoom = nearbyViewModel::leaveRoom,
+                                    onUpdateProfile = nearbyViewModel::updateProfile,
+                                    onUpdateRoomMode = nearbyViewModel::updateRoomMode,
+                                    onUpdateRole = nearbyViewModel::updateRole,
+                                    onRegeneratePin = nearbyViewModel::regeneratePin,
+                                    onToggleSyncEnabled = nearbyViewModel::toggleSyncEnabled,
+                                    onToggleTrustedPeer = nearbyViewModel::toggleTrustedPeer,
+                                    onShareScoreP2p = nearbyViewModel::shareScoreP2p,
+                                    onShareSetlistP2p = nearbyViewModel::shareSetlistP2p,
+                                    onShareGroupP2p = { groupTag -> nearbyViewModel.shareGroupP2p(groupTag, libraryState.allScores) },
+                                    onShareFullBackupP2p = { nearbyViewModel.shareFullBackupP2p(libraryState.allScores) },
+                                    onExportScoreFile = libraryViewModel::exportScore,
+                                    onExportSetlistFile = libraryViewModel::exportPlaylist,
+                                    onExportGroupFile = nearbyViewModel::exportGroupFile,
+                                    onExportFullBackupFile = nearbyViewModel::exportFullBackupFile
+                                )
                             }
                         }
                     }

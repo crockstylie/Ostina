@@ -5,6 +5,7 @@ import fr.antoinehory.ostina.data.local.AppDatabase
 import fr.antoinehory.ostina.data.local.entity.PlaylistEntity
 import fr.antoinehory.ostina.data.local.entity.PlaylistItemEntity
 import fr.antoinehory.ostina.data.local.entity.ScoreEntity
+import fr.antoinehory.ostina.data.local.entity.TrustedPeerEntity
 import fr.antoinehory.ostina.data.storage.ScoreFileStorage
 import fr.antoinehory.ostina.domain.model.LibraryScore
 import fr.antoinehory.ostina.domain.model.PracticePreset
@@ -26,9 +27,12 @@ import fr.antoinehory.ostina.domain.storage.BatchImportProgress
 import fr.antoinehory.ostina.domain.storage.BatchImportReport
 import fr.antoinehory.ostina.domain.storage.ContentHasher
 import fr.antoinehory.ostina.domain.storage.OstinaPackageManifest
+import fr.antoinehory.ostina.domain.storage.OstinaPackagePlaylistEntry
 import fr.antoinehory.ostina.domain.storage.OstinaPackageScoreEntry
+import fr.antoinehory.ostina.domain.storage.OstinaPackageTrustedPeerEntry
 import fr.antoinehory.ostina.domain.storage.OstinaPackageType
 import fr.antoinehory.ostina.domain.storage.OstinaPackageZip
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -59,6 +63,9 @@ class LibraryRepository(
 ) {
     private val scoreDao = database.scoreDao()
     private val playlistDao = database.playlistDao()
+    private val trustedPeerDao = database.trustedPeerDao()
+
+    val trustedPeersFlow: Flow<List<TrustedPeerEntity>> = trustedPeerDao.observeAll()
 
     val scoresFlow: Flow<List<LibraryScore>> = scoreDao.observeAll().map { entities ->
         entities.map(::toDomain)
@@ -258,13 +265,16 @@ class LibraryRepository(
         val extracted = OstinaPackageZip.unpack(zipBytes).getOrThrow()
         val imported = mutableListOf<LibraryScore>()
         val playlistScoreIds = mutableListOf<String>()
+        val originalIdToLocalId = LinkedHashMap<String, String>()
         var skippedDuplicates = 0
+        val defaultGroup = extracted.manifest.groupTag.ifBlank { fallbackGroupTag }
 
         for (item in extracted.scores) {
-            val hash = ContentHasher.sha256Hex(item.fileBytes)
+            val hash = item.entry.contentHash.ifBlank { ContentHasher.sha256Hex(item.fileBytes) }
             val existing = scoreDao.getByContentHash(hash)
             if (existing != null) {
                 skippedDuplicates++
+                originalIdToLocalId[item.entry.id] = existing.id
                 playlistScoreIds.add(existing.id)
                 continue
             }
@@ -280,23 +290,51 @@ class LibraryRepository(
                 bytes = item.fileBytes,
                 canonicalXml = canonicalXml,
                 contentHash = hash,
-                groupTag = item.entry.groupTag.ifBlank { fallbackGroupTag },
-                preset = item.entry.preset
+                groupTag = item.entry.groupTag.ifBlank { defaultGroup },
+                preset = item.entry.preset.copy(lastMeasureIndex = item.entry.lastMeasureIndex),
+                isFavorite = item.entry.isFavorite
             )
+            originalIdToLocalId[item.entry.id] = saved.id
             imported.add(saved)
             playlistScoreIds.add(saved.id)
         }
 
-        val createdPlaylistId = if (extracted.manifest.type == OstinaPackageType.PLAYLIST && playlistScoreIds.isNotEmpty()) {
+        // Restauration des Setlists incluses (GROUP ou LIBRARY_BACKUP)
+        var createdPlaylistId: String? = null
+        if (extracted.manifest.playlists.isNotEmpty()) {
+            for (plEntry in extracted.manifest.playlists) {
+                val mappedIds = plEntry.scoreIds.mapNotNull { originalIdToLocalId[it] }
+                if (mappedIds.isNotEmpty()) {
+                    val pl = createPlaylist(
+                        name = plEntry.name,
+                        groupTag = plEntry.groupTag.ifBlank { defaultGroup },
+                        initialScoreIds = mappedIds
+                    )
+                    if (createdPlaylistId == null) createdPlaylistId = pl.id
+                }
+            }
+        } else if (extracted.manifest.type == OstinaPackageType.PLAYLIST && playlistScoreIds.isNotEmpty()) {
             val pl = createPlaylist(
                 name = extracted.manifest.title,
-                groupTag = extracted.manifest.groupTag.ifBlank { fallbackGroupTag },
+                groupTag = defaultGroup,
                 initialScoreIds = playlistScoreIds
             )
-            pl.id
-        } else {
-            null
+            createdPlaylistId = pl.id
         }
+
+        // Restauration des amis de confiance inclus (LIBRARY_BACKUP)
+        for (peer in extracted.manifest.trustedPeers) {
+            trustedPeerDao.upsert(
+                TrustedPeerEntity(
+                    peerId = peer.peerId,
+                    displayName = peer.displayName,
+                    instrumentLabel = peer.instrumentLabel,
+                    trustedSince = peer.trustedSince,
+                    lastSeenAt = peer.lastSeenAt
+                )
+            )
+        }
+
         return LibraryImportResult.PackageImported(imported, createdPlaylistId, skippedDuplicates)
     }
 
@@ -308,7 +346,8 @@ class LibraryRepository(
         canonicalXml: String,
         contentHash: String,
         groupTag: String,
-        preset: PracticePreset
+        preset: PracticePreset,
+        isFavorite: Boolean = false
     ): LibraryScore {
         val summary = ScoreSummaryCalculator.compute(doc)
         val relativePath = fileStorage.saveScoreBytes(id, format, bytes)
@@ -331,7 +370,8 @@ class LibraryRepository(
             createdAt = now,
             presetJson = PracticePresetCodec.encode(preset),
             contentHash = contentHash,
-            cachedXmlPath = cachedXmlPath
+            cachedXmlPath = cachedXmlPath,
+            isFavorite = isFavorite
         )
         scoreDao.upsert(entity)
         return toDomain(entity)
@@ -544,7 +584,10 @@ class LibraryRepository(
                         groupTag = s.groupTag,
                         format = s.format,
                         entryPath = entryPath,
-                        preset = s.preset
+                        preset = s.preset,
+                        isFavorite = s.isFavorite,
+                        contentHash = s.contentHash,
+                        lastMeasureIndex = s.lastMeasureIndex
                     )
                 )
                 files[entryPath] = bytes
@@ -554,11 +597,165 @@ class LibraryRepository(
                 title = setlist.name,
                 groupTag = setlist.groupTag,
                 exportedAtEpochMs = clock(),
-                scores = entries
+                scores = entries,
+                playlists = listOf(
+                    OstinaPackagePlaylistEntry(
+                        id = setlist.id,
+                        name = setlist.name,
+                        groupTag = setlist.groupTag,
+                        scoreIds = setlist.items.map { it.scoreId },
+                        createdAtEpochMs = setlist.createdAtEpochMs,
+                        updatedAtEpochMs = setlist.updatedAtEpochMs
+                    )
+                )
             )
             val zipBytes = OstinaPackageZip.pack(manifest, files)
             fileStorage.writeExportPackage(setlist.name, zipBytes)
         }
+    }
+
+    /** Exporte un Groupe complet (toutes ses partitions + ses setlists). */
+    suspend fun exportGroupPackage(groupTag: String): Result<File> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanGroup = groupTag.trim()
+            val allScores = scoresFlow.first().filter { it.groupTag.equals(cleanGroup, ignoreCase = true) }
+            val allSetlists = setlistsFlow.first().filter { it.groupTag.equals(cleanGroup, ignoreCase = true) }
+            val neededScores = (allScores + allSetlists.flatMap { pl -> pl.items.map { it.score } })
+                .distinctBy { it.id }
+            val (entries, files) = packScores(neededScores)
+            val manifest = OstinaPackageManifest(
+                type = OstinaPackageType.GROUP,
+                title = cleanGroup.ifEmpty { "Ostina Group" },
+                groupTag = cleanGroup,
+                exportedAtEpochMs = clock(),
+                scores = entries,
+                playlists = allSetlists.map { pl ->
+                    OstinaPackagePlaylistEntry(
+                        id = pl.id,
+                        name = pl.name,
+                        groupTag = pl.groupTag,
+                        scoreIds = pl.items.map { it.scoreId },
+                        createdAtEpochMs = pl.createdAtEpochMs,
+                        updatedAtEpochMs = pl.updatedAtEpochMs
+                    )
+                }
+            )
+            val zipBytes = OstinaPackageZip.pack(manifest, files)
+            fileStorage.writeExportPackage("group_${cleanGroup.ifEmpty { "ostina" }}", zipBytes)
+        }
+    }
+
+    /** Exporte une sauvegarde intégrale de la bibliothèque (.ostina). */
+    suspend fun exportFullLibraryBackup(includeTrustedPeers: Boolean = true): Result<File> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val allScores = scoresFlow.first()
+                val allSetlists = setlistsFlow.first()
+                val peers = if (includeTrustedPeers) trustedPeerDao.observeAll().first() else emptyList()
+                val (entries, files) = packScores(allScores)
+                val manifest = OstinaPackageManifest(
+                    type = OstinaPackageType.LIBRARY_BACKUP,
+                    title = "Ostina Backup",
+                    groupTag = "",
+                    exportedAtEpochMs = clock(),
+                    scores = entries,
+                    playlists = allSetlists.map { pl ->
+                        OstinaPackagePlaylistEntry(
+                            id = pl.id,
+                            name = pl.name,
+                            groupTag = pl.groupTag,
+                            scoreIds = pl.items.map { it.scoreId },
+                            createdAtEpochMs = pl.createdAtEpochMs,
+                            updatedAtEpochMs = pl.updatedAtEpochMs
+                        )
+                    },
+                    trustedPeers = peers.map { p ->
+                        OstinaPackageTrustedPeerEntry(
+                            peerId = p.peerId,
+                            displayName = p.displayName,
+                            instrumentLabel = p.instrumentLabel,
+                            trustedSince = p.trustedSince,
+                            lastSeenAt = p.lastSeenAt
+                        )
+                    }
+                )
+                val zipBytes = OstinaPackageZip.pack(manifest, files)
+                fileStorage.writeExportPackage("ostina_backup", zipBytes)
+            }
+        }
+
+    /** Construit un paquet `.ostina` filtré pour le Delta Sync Nearby (uniquement les hash manquants). */
+    suspend fun buildOstinaBytesForHashes(
+        hashes: List<String>,
+        type: OstinaPackageType,
+        title: String,
+        groupTag: String
+    ): ByteArray? = withContext(Dispatchers.IO) {
+        val hashSet = hashes.filter { it.isNotBlank() }.toSet()
+        val matchingScores = scoresFlow.first().filter { s ->
+            hashSet.isEmpty() || s.contentHash in hashSet
+        }
+        if (matchingScores.isEmpty() && type == OstinaPackageType.SCORE) return@withContext null
+        val (entries, files) = packScores(matchingScores)
+        val manifest = OstinaPackageManifest(
+            type = type,
+            title = title,
+            groupTag = groupTag,
+            exportedAtEpochMs = clock(),
+            scores = entries
+        )
+        OstinaPackageZip.pack(manifest, files)
+    }
+
+    suspend fun getAllContentHashes(): Set<String> = withContext(Dispatchers.IO) {
+        scoresFlow.first().mapNotNull { it.contentHash.takeIf(String::isNotBlank) }.toSet()
+    }
+
+    suspend fun isPeerTrusted(peerId: String): Boolean = trustedPeerDao.getById(peerId) != null
+
+    suspend fun setPeerTrusted(peerId: String, displayName: String, instrumentLabel: String, trusted: Boolean) {
+        if (trusted) {
+            val now = clock()
+            trustedPeerDao.upsert(
+                TrustedPeerEntity(
+                    peerId = peerId,
+                    displayName = displayName,
+                    instrumentLabel = instrumentLabel,
+                    trustedSince = now,
+                    lastSeenAt = now
+                )
+            )
+        } else {
+            trustedPeerDao.deleteById(peerId)
+        }
+    }
+
+    private suspend fun packScores(
+        scores: List<LibraryScore>
+    ): Pair<List<OstinaPackageScoreEntry>, Map<String, ByteArray>> {
+        val entries = mutableListOf<OstinaPackageScoreEntry>()
+        val files = LinkedHashMap<String, ByteArray>()
+        scores.forEachIndexed { idx, s ->
+            val bytes = fileStorage.readScoreBytes(s.relativeFilePath).getOrThrow()
+            val safeTitle = OstinaPackageZip.sanitizeFileName(s.title, "score_$idx")
+            val entryPath = "${OstinaPackageManifest.SCORES_DIR}${idx.toString().padStart(3, '0')}_$safeTitle.${s.format.extension}"
+            entries.add(
+                OstinaPackageScoreEntry(
+                    id = s.id,
+                    title = s.title,
+                    composer = s.composer,
+                    groupTag = s.groupTag,
+                    format = s.format,
+                    entryPath = entryPath,
+                    preset = s.preset,
+                    isFavorite = s.isFavorite,
+                    contentHash = s.contentHash,
+                    lastMeasureIndex = s.lastMeasureIndex
+                )
+            )
+            files[entryPath] = bytes
+        }
+        return entries to files
     }
 
     private fun toDomain(e: ScoreEntity): LibraryScore {

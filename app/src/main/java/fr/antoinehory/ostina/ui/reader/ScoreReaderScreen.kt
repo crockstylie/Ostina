@@ -100,7 +100,11 @@ fun ScoreReaderRoute(
     onImportClick: () -> Unit,
     modifier: Modifier = Modifier,
     onImportSoundFontClick: () -> Unit = {},
-    onBackClick: (() -> Unit)? = null
+    onBackClick: (() -> Unit)? = null,
+    nearbySyncLeaderName: String? = null,
+    isNearbySyncPaused: Boolean = false,
+    onToggleNearbySyncPause: () -> Unit = {},
+    onRejoinNearbySync: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val renderRequest by viewModel.renderRequest.collectAsStateWithLifecycle()
@@ -172,6 +176,10 @@ fun ScoreReaderRoute(
         onZoomIn = viewModel::zoomIn,
         onZoomOut = viewModel::zoomOut,
         onResetZoom = viewModel::resetZoom,
+        nearbySyncLeaderName = nearbySyncLeaderName,
+        isNearbySyncPaused = isNearbySyncPaused,
+        onToggleNearbySyncPause = onToggleNearbySyncPause,
+        onRejoinNearbySync = onRejoinNearbySync,
         audioEngine = viewModel.audioEngine,
         viewportEngine = viewModel.viewportEngine as? VerovioViewportEngine,
         modifier = modifier
@@ -244,6 +252,10 @@ fun ScoreReaderScreen(
     onOpenNextInSetlist: () -> Unit = {},
     onOpenSetlistIndex: (Int) -> Unit = {},
     onToggleSetlistPanel: () -> Unit = {},
+    nearbySyncLeaderName: String? = null,
+    isNearbySyncPaused: Boolean = false,
+    onToggleNearbySyncPause: () -> Unit = {},
+    onRejoinNearbySync: () -> Unit = {},
     audioEngine: ScoreAudioEngine? = null,
     viewportEngine: VerovioViewportEngine? = null
 ) {
@@ -433,6 +445,53 @@ fun ScoreReaderScreen(
                                 Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                 contentDescription = stringResource(R.string.reader_next_score),
                                 modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Pilule discrète Synchro Pupitre Nearby (pause locale en 1 tap + Rejoindre)
+            if (!nearbySyncLeaderName.isNullOrBlank()) {
+                Surface(
+                    color = if (isNearbySyncPaused) {
+                        OstinaColors.WarningAmber.copy(alpha = 0.16f)
+                    } else {
+                        OstinaColors.Limetine.copy(alpha = 0.14f)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = if (isNearbySyncPaused) {
+                                stringResource(R.string.nearby_sync_paused)
+                            } else {
+                                stringResource(R.string.nearby_sync_pill, nearbySyncLeaderName)
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isNearbySyncPaused) OstinaColors.WarningAmber else OstinaColors.Limetine,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { onToggleNearbySyncPause() }
+                        )
+                        if (isNearbySyncPaused) {
+                            Text(
+                                text = stringResource(R.string.nearby_sync_rejoin),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = OstinaColors.Limetine,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clickable { onRejoinNearbySync() }
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }
                     }

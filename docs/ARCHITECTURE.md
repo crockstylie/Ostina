@@ -228,7 +228,12 @@ app/src/test/java/fr/antoinehory/ostina/
 | `app/src/main/java/fr/antoinehory/ostina/ui/library/LibraryViewModel.kt` & `LibraryScreen.kt` | Accueil Bibliothèque (recherche, tags, Hero, pastilles presets, menu `.ostina`, import en lot) | Actif (Pré-Lot 5) |
 | `app/src/main/java/fr/antoinehory/ostina/ui/library/BatchImportDialogs.kt` | Dialogues choix fichiers/dossier SAF, options lot, progression `X/N` & rapport récapitulatif | Actif (Pré-Lot 5) |
 | `app/src/main/java/fr/antoinehory/ostina/ui/playlists/PlaylistsScreen.kt` | Écran Setlists (création, réordonnancement ↑/↓, duplication, export `.ostina`, lancement pupitre) | Actif (Lot 4) |
-| `app/src/main/java/fr/antoinehory/ostina/ui/nearby/NearbyPlaceholderScreen.kt` | Emplacement onglet `NEARBY` en attendant le Lot 5 | Actif (Lot 4) |
+| `app/src/main/java/fr/antoinehory/ostina/data/nearby/NearbyPermissions.kt` | Permissions Android 10–16 Nearby (`neverForLocation` API 31+, zéro GPS Android 12+) | Actif (Lot 5) |
+| `app/src/main/java/fr/antoinehory/ostina/data/nearby/NearbyProtocol.kt` | Codec JSON pur Kotlin (`MiniJson`, zéro réflexion R8) du protocole Ostina Nearby v1 | Actif (Lot 5) |
+| `app/src/main/java/fr/antoinehory/ostina/data/nearby/NearbyTransport.kt` | Interface `NearbyTransport`, `GoogleNearbyTransport` (`P2P_STAR`) & `InMemoryNearbyTransport` (loopback JVM) | Actif (Lot 5) |
+| `app/src/main/java/fr/antoinehory/ostina/data/nearby/NearbySessionController.kt` | Contrôleur autoritaire (PIN, Chef/Collab, Delta Sync SHA-256, Synchro Pupitre, reconnexion douce) | Actif (Lot 5) |
+| `app/src/main/java/fr/antoinehory/ostina/ui/nearby/NearbyLobbyViewModel.kt` | ViewModel Nearby branché sur `GoogleNearbyTransport` et `LibraryRepository` | Actif (Lot 5) |
+| `app/src/main/java/fr/antoinehory/ostina/ui/nearby/NearbyLobbyScreen.kt` | Écran Pupitre Local (PIN Limetine, Privé/Ouvert, Chef/Collab, profil, amis de confiance, CTA Partager…) | Actif (Lot 5) |
 | `app/src/main/java/fr/antoinehory/ostina/ui/reader/PedalKeyHandler.kt` | Pédales tourne-page Bluetooth HID avec cooldown anti-rebond `300 ms` | Actif (Lot 4) |
 
 ---

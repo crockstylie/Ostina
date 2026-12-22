@@ -133,22 +133,31 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
 ---
 
 ## Lot 5 : Social Maîtrisé 100 % Hors-Ligne (Google Nearby Connections `P2P_STAR`) & Sauvegarde Complète
-- [ ] Intégration `com.google.android.gms:play-services-nearby:19.3.0` + `kotlinx-coroutines-play-services:1.11.0`
-- [ ] Couche `data/nearby/` :
+- [x] Intégration `com.google.android.gms:play-services-nearby:19.3.0` + `kotlinx-coroutines-play-services:1.11.0`
+- [x] Couche `data/nearby/` :
   - `NearbyPermissions` : permissions Android 10–16 pédagogiques (`neverForLocation` API 31+, zéro GPS requis sur Android 12+)
-  - `NearbyProtocol` (`@Serializable`), `NearbyTransport` (`Strategy.P2P_STAR`, `fr.antoinehory.ostina.nearby.v1`), `InMemoryNearbyTransport` (loopback JVM)
-  - `NearbySessionController` autoritaire : salons **Ouvert** ou **Privé (PIN Limetine 4 chiffres)**, droits **Lecture seule (Chef)** ou **Collaboratif (Écriture)**, transfert de partitions/setlists/groupes/bibliothèque `.ostina` avec barre de progression (`Payload.fromFile`), **Synchro Pupitre** (morceau actif, mesure, boucle A/B, tempo) et **reconnexion douce aux micro-coupures** (Bluetooth / Wi-Fi Direct sans ressaisie du PIN ni renvoi des fichiers déjà reçus)
+  - `NearbyProtocol` (codec pur Kotlin `MiniJson`, zéro réflexion R8), `NearbyTransport` (`Strategy.P2P_STAR`, `fr.antoinehory.ostina.nearby.v1`), `InMemoryNearbyTransport` (loopback JVM)
+  - `NearbySessionController` autoritaire : salons **Ouvert** ou **Privé (PIN Limetine 4 chiffres)**, droits **Lecture seule (Chef)** ou **Collaboratif (Écriture)**, transfert de partitions/setlists/groupes/bibliothèque `.ostina` avec barre de progression (`Payload.fromFile`), **Synchro Pupitre** (morceau actif, mesure, boucle A/B, tempo) et **reconnexion douce aux micro-coupures**
   - **Transfert différentiel (Delta Sync via SHA-256)** : échange des `content_hash` à la connexion pour ne transférer que les partitions manquantes chez chaque musicien
-  - **Profil musicien local** (« Nom • Instrument », ex. *Antoine • Euphonium Sib*) exploité dans le salon et dans le carnet local d'**Amis de confiance** (`TrustedPeerEntity`) pour approuver en 1 tap les musiciens habituels
-- [ ] **Sauvegarde complète, Export granulaire & Restauration 1 clic (`.ostina` / `.zip` — Local, Google Drive & Nearby)** :
-  - Export granulaire vers fichier (SAF `CreateDocument` / feuille de partage → téléphone ou Google Drive) **ou** transfert Nearby : **Partition seule**, **Setlist**, **Groupe complet** (partitions + setlists du groupe), ou **Bibliothèque complète** (toutes les partitions originales intactes, groupes, setlists & ordre, **favoris `is_favorite`**, presets de travail `PracticePreset`, et optionnellement carnet `TrustedPeerEntity`)
-  - Restauration complète sans perte en 1 import (détection automatique du type d'archive, déduplication SHA-256, recréation des groupes/setlists/favoris/presets et régénération du cache MusicXML canonique)
-  - **Affectation au groupe parent à la réception** : conserver/confirmer automatiquement le groupe de l'expéditeur (*Fanfare*, *Médiéval*…) dans les onglets Bibliothèque et Setlists
-- [ ] `NearbyLobbyScreen` & intégration `ScoreReaderScreen` / `PlaylistsScreen` (aligné [`UI_UX_SPEC.md`](./UI_UX_SPEC.md) §2.7) :
+  - **Profil musicien local** (« Nom • Instrument ») exploité dans le salon et dans le carnet local d'**Amis de confiance** (`TrustedPeerEntity`)
+- [x] **Sauvegarde complète, Export granulaire & Restauration 1 clic (`.ostina` / `.zip` — Local, Google Drive & Nearby)** :
+  - Export granulaire vers fichier (feuille de partage SAF → téléphone ou Google Drive) **ou** transfert Nearby : **Partition seule**, **Setlist**, **Groupe complet** (partitions + setlists du groupe), ou **Bibliothèque complète** (toutes les partitions originales intactes, groupes, setlists & ordre, **favoris `is_favorite`**, presets `PracticePreset`, et carnet `TrustedPeerEntity`)
+  - Restauration complète sans perte en 1 import (détection automatique du type d'archive, déduplication SHA-256, recréation des groupes/setlists/favoris/presets/amis et régénération du cache MusicXML canonique)
+  - **Affectation au groupe parent à la réception** : conserver automatiquement le groupe de l'expéditeur dans les onglets Bibliothèque et Setlists
+- [x] `NearbyLobbyScreen` & intégration `ScoreReaderScreen` / `PlaylistsScreen` (aligné [`UI_UX_SPEC.md`](./UI_UX_SPEC.md) §2.7) :
   - En-tête *Pupitre Local* + badge Limetine `100 % Hors-ligne • Nearby P2P`, switch segmenté **`Créer un pupitre` | `Rejoindre`**
   - Carte Code PIN géant Limetine tabulaire (`4 8 2 1`) + bascule rapide `🔒 Privé (PIN)` / `🔓 Ouvert`
   - Sélecteur **`Chef (Lecture seule)`** vs **`Collaboratif (Écriture)`**, switch **Synchro Pupitre** (pilule discrète **`Synchronisé avec [Chef]`** dans le lecteur avec **pause synchro locale en 1 tap** et bouton **`↻ Rejoindre`**), liste des musiciens connectés avec profil *Nom • Instrument* + badge `Ami de confiance ✓` (Room) et CTA bas **`Partager…`** (*Partition / Setlist / Groupe / Bibliothèque*)
-- [ ] Tests unitaires JVM de protocole (`NearbyProtocolTest`), sauvegarde/restauration complète (`OstinaBackupRestoreTest`) et loopback bout en bout hôte ↔ 2 clients (`NearbyLoopbackTest`) + vérification `:app:assembleRelease`
+- [x] Tests unitaires JVM de protocole (`NearbyProtocolTest`), sauvegarde/restauration complète (`OstinaBackupRestoreTest`) et loopback bout en bout hôte ↔ 2 clients (`NearbyLoopbackTest`) — **80/80 verts**, `:app:assembleRelease` R8 & `:app:assembleDebug` verts
+
+### Affinements Lot 5 / Pré-Lot 6 (Retours terrain & Finition Nearby)
+- [ ] **Découpler Sauvegardes/Exports des permissions Nearby** : ne jamais exiger les permissions Bluetooth/Wi-Fi pour exporter ou sauvegarder une partition/setlist/groupe/bibliothèque en fichier `.ostina` (les permissions Nearby ne bloquent que la radio P2P)
+- [ ] **Correctif clavier (IME) sur `NearbyLobbyScreen`** : ajouter `imePadding()` / défilement automatique (`BringIntoViewRequester`) sur le profil musicien (*Nom • Instrument*) pour que les champs restent visibles au-dessus du clavier
+- [ ] **Sélection explicite dans `ShareOrBackupDialog`** : permettre de choisir précisément quelle partition, setlist ou groupe envoyer via Nearby ou exporter en `.ostina` (plutôt que le 1er élément)
+- [ ] **Synchro Pupitre branchée sur `ScoreReaderViewModel`** : relier `NearbyUiEvent.SyncReceived` pour ouvrir le bon morceau (`contentHash`), sauter à la mesure, appliquer la boucle A/B et ajuster le tempo quand le Chef pilote
+- [ ] **Persistance du profil musicien & réglages du salon** : sauvegarder *Nom • Instrument*, nom du salon, mode Privé/Ouvert et rôle Chef/Collab dans DataStore
+- [ ] **Nettoyage & UX Nearby** : supprimer `NearbyPlaceholderScreen.kt`, permettre de personnaliser le nom du salon et afficher la liste des **Amis de confiance** même hors session
+- [ ] **Robustesse `GoogleNearbyTransport`** : purger les fichiers temporaires `ostina_send_*.ostina` après transfert et borner les tentatives de reconnexion douce (max 3 essais)
 
 ---
 
@@ -156,8 +165,12 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
 - [ ] `SettingsScreen` complet (DataStore Preferences) :
   - **Affichage & Thèmes** : thème UI (`Sombre Obsidienne` / `Clair` / `Système`), thème partition par défaut (`Papier` / `Nuit`), zoom par défaut, auto-scroll anticipé ON/OFF
   - **Pupitre & Batterie** : **garder l'écran allumé (`keepScreenOn`)** sur le lecteur, **Mode Éco Pupitre / économie de batterie** (dimming auto `screenBrightness = 0.15f` après `120 s` en pause + 1er tap non destructif, curseur à `0 FPS` au repos), verrou anti-touche
-  - **Audio & Travail** : gestion `.sf2` (import, sélection, suppression), niveau de ducking Focus par défaut (`-6..-24 dB`), décompte (`0 | 1 | 2` mesures) & volume métronome par défaut, préférence enharmonique par défaut (`Auto | ♯ | ♭`), mapping pédale Bluetooth HID
+  - **Audio & Travail** : gestion `.sf2` (import, sélection, suppression) + **bouton d'accès / installation 1 clic vers une SoundFont open source supérieure** (ex. *GeneralUser GS* ~30 Mo / *FluidR3_GM* ~140 Mo / *MuseScore General* — via lien navigateur externe + import SAF pour conserver zéro permission `INTERNET`), niveau de ducking Focus par défaut (`-6..-24 dB`), décompte (`0 | 1 | 2` mesures) & volume métronome par défaut, préférence enharmonique par défaut (`Auto | ♯ | ♭`), mapping pédale Bluetooth HID
+  - **Sauvegardes & Restauration** : section dédiée dans `SettingsScreen` pour **exporter la bibliothèque complète (`.ostina`)**, **exporter un groupe**, **restaurer une sauvegarde** et afficher la date du dernier export
   - **Langue** : sélecteur in-app (`SYS | FR | EN | DE | ES | PT`)
+- [ ] **Confort Bibliothèque & Setlists (retours utilisateur Lot 5)** :
+  - **Renommer un groupe et/ou une setlist** (mise à jour atomique en base Room sur `scores.group_tag` et `playlists.group_tag` / `playlists.name`)
+  - **Tout sélectionner / Tout désélectionner** (bascule intelligente dans `LibraryScreen` et `PlaylistsScreen`, + gestion d'état vide claire)
 - [ ] `InfoScreen` (même gabarit et standard que les autres applis d'Antoine « Crock » Hory, ex. **Green Bee Darts**) :
   - Liens `antoinehory.fr`, `contact@antoinehory.fr`, soutien PayPal (`paypal.me/kuroku`), notation 5 ⭐ Play Store (`fr.antoinehory.ostina`), catalogue `pub:Crock`, 6 icônes vectorielles XML réseaux sociaux, version dynamique (`BuildConfig.VERSION_NAME`), résumé confidentialité **100 % offline**, mention licence **GNU GPLv3** & crédits open source (Verovio LGPLv3, TinySoundFont MIT, TinyMidiLoader ZLIB, `TimGM6mb.sf2` GPLv2, Plus Jakarta Sans OFL)
 - [ ] Traduction intégrale en **5 langues** : `values/` (EN défaut), `values-fr/`, `values-de/`, `values-es/`, `values-pt/` + `res/xml/locales_config.xml` + `LocaleHelper`

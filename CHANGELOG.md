@@ -5,6 +5,23 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [Unreleased] - Lot 5 Clôturé (Nearby P2P `P2P_STAR` 100 % Hors-Ligne & Sauvegarde/Restauration Complète)
+- **Dépendances & Permissions Android 10–16** :
+  - Ajout de `com.google.android.gms:play-services-nearby:19.3.0` et `kotlinx-coroutines-play-services:1.11.0`.
+  - Permissions Nearby déclarées avec `neverForLocation` (API 31+, zéro GPS dès Android 12) et demandées uniquement à l'ouverture de `NearbyLobbyScreen`.
+- **Couche `data/nearby/`** :
+  - `NearbyPermissions`, `NearbyProtocol` (codec pur Kotlin `MiniJson`, zéro réflexion R8), `NearbyTransport` (`Strategy.P2P_STAR`, `fr.antoinehory.ostina.nearby.v1`) & `InMemoryNearbyTransport` (loopback JVM).
+  - `NearbySessionController` : salons **Ouvert** / **Privé (PIN 4 chiffres)**, rôles **Chef (Lecture seule)** / **Collaboratif (Écriture)**, profil *Nom • Instrument*, **Amis de confiance** (`TrustedPeerEntity`), **Delta Sync SHA-256**, transfert `.ostina` avec progression, **Synchro Pupitre** et reconnexion douce aux micro-coupures.
+- **Sauvegarde complète, Export granulaire & Restauration 1 clic (`.ostina` v2 rétro-compatible v1)** :
+  - `OstinaPackageManifest` / `OstinaPackageZip` étendus (`GROUP`, `LIBRARY_BACKUP`, `playlists`, `trustedPeers`, `isFavorite`, `contentHash`, `lastMeasureIndex`).
+  - `LibraryRepository` : `exportGroupPackage`, `exportFullLibraryBackup`, `buildOstinaBytesForHashes` (Delta Sync), et restauration sans perte avec déduplication SHA-256, remapping des IDs de setlists et préservation du groupe parent.
+- **UI `NearbyLobbyScreen` & Pilule Synchro `ScoreReaderScreen`** :
+  - Remplacement de `NearbyPlaceholderScreen` par `NearbyLobbyScreen` (aligné `UI_UX_SPEC.md` §2.7) avec CTA **`Partager…`** (*Partition / Setlist / Groupe / Bibliothèque*).
+  - Pilule discrète **`Synchronisé avec [Chef]`** dans `ScoreReaderScreen` avec pause locale en 1 tap et bouton **`↻ Rejoindre`**.
+- **Tests & Build** : `NearbyProtocolTest`, `OstinaBackupRestoreTest` et `NearbyLoopbackTest` (hôte ↔ 2 clients en mémoire) — **80/80 tests unitaires JVM verts**, `:app:assembleRelease` R8 & `:app:assembleDebug` verts.
+
+---
+
 ## [Unreleased] - Pré-Lot 5 Clôturé (Stockage Hybride, Migration Room v1→v2, Importeur en Lot & Nuances MIDI CC11)
 - **Stockage hybride sans perte (`ScoreFileStorage` & `LibraryRepository`)** :
   - Conservation intégrale du fichier source original (`.mscz`/`.mscx`/`.mxl`/`.musicxml`) + cache MusicXML canonique (`cache_<id>.musicxml`, colonne `cached_xml_path`) généré à l'import pour une ouverture instantanée.

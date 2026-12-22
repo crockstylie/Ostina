@@ -11,7 +11,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 /** Type de contenu embarqué dans un paquet portable `.ostina`. */
-enum class OstinaPackageType { SCORE, PLAYLIST }
+enum class OstinaPackageType { SCORE, PLAYLIST, GROUP, LIBRARY_BACKUP }
 
 /** Entrée décrivant une partition incluse dans un paquet `.ostina`. */
 data class OstinaPackageScoreEntry(
@@ -21,7 +21,29 @@ data class OstinaPackageScoreEntry(
     val groupTag: String,
     val format: ScoreFormat,
     val entryPath: String,
-    val preset: PracticePreset
+    val preset: PracticePreset,
+    val isFavorite: Boolean = false,
+    val contentHash: String = "",
+    val lastMeasureIndex: Int = 0
+)
+
+/** Entrée décrivant une Setlist ordonnée dans un paquet `.ostina` (groupe ou sauvegarde complète). */
+data class OstinaPackagePlaylistEntry(
+    val id: String,
+    val name: String,
+    val groupTag: String = "",
+    val scoreIds: List<String> = emptyList(),
+    val createdAtEpochMs: Long = 0L,
+    val updatedAtEpochMs: Long = 0L
+)
+
+/** Entrée décrivant un ami de confiance inclus optionnellement dans une sauvegarde complète. */
+data class OstinaPackageTrustedPeerEntry(
+    val peerId: String,
+    val displayName: String,
+    val instrumentLabel: String,
+    val trustedSince: Long = 0L,
+    val lastSeenAt: Long = 0L
 )
 
 /** Manifeste JSON (`manifest.json`) racine d'une archive portable `.ostina`. */
@@ -31,15 +53,17 @@ data class OstinaPackageManifest(
     val title: String,
     val groupTag: String = "",
     val exportedAtEpochMs: Long = 0L,
-    val scores: List<OstinaPackageScoreEntry> = emptyList()
+    val scores: List<OstinaPackageScoreEntry> = emptyList(),
+    val playlists: List<OstinaPackagePlaylistEntry> = emptyList(),
+    val trustedPeers: List<OstinaPackageTrustedPeerEntry> = emptyList()
 ) {
     companion object {
-        const val CURRENT_VERSION = 1
+        const val CURRENT_VERSION = 2
         const val MANIFEST_FILE = "manifest.json"
         const val SCORES_DIR = "scores/"
-        const val MAX_ENTRIES = 256
+        const val MAX_ENTRIES = 1024
         const val MAX_SINGLE_ENTRY_BYTES = 20L * 1024L * 1024L // 20 Mo
-        const val MAX_TOTAL_BYTES = 80L * 1024L * 1024L // 80 Mo
+        const val MAX_TOTAL_BYTES = 256L * 1024L * 1024L // 256 Mo
     }
 }
 
@@ -85,7 +109,29 @@ object OstinaPackageZip {
                     "groupTag" to entry.groupTag,
                     "format" to entry.format.name,
                     "entryPath" to entry.entryPath,
-                    "presetJson" to PracticePresetCodec.encode(entry.preset)
+                    "presetJson" to PracticePresetCodec.encode(entry.preset),
+                    "isFavorite" to entry.isFavorite,
+                    "contentHash" to entry.contentHash,
+                    "lastMeasureIndex" to entry.lastMeasureIndex
+                )
+            },
+            "playlists" to manifest.playlists.map { pl ->
+                linkedMapOf<String, Any?>(
+                    "id" to pl.id,
+                    "name" to pl.name,
+                    "groupTag" to pl.groupTag,
+                    "scoreIds" to pl.scoreIds,
+                    "createdAtEpochMs" to pl.createdAtEpochMs,
+                    "updatedAtEpochMs" to pl.updatedAtEpochMs
+                )
+            },
+            "trustedPeers" to manifest.trustedPeers.map { peer ->
+                linkedMapOf<String, Any?>(
+                    "peerId" to peer.peerId,
+                    "displayName" to peer.displayName,
+                    "instrumentLabel" to peer.instrumentLabel,
+                    "trustedSince" to peer.trustedSince,
+                    "lastSeenAt" to peer.lastSeenAt
                 )
             }
         )
@@ -95,7 +141,7 @@ object OstinaPackageZip {
     @Suppress("UNCHECKED_CAST")
     fun decodeManifest(json: String): OstinaPackageManifest {
         val map = MiniJson.parseObject(json)
-        val version = (map["version"] as? Number)?.toInt() ?: OstinaPackageManifest.CURRENT_VERSION
+        val version = (map["version"] as? Number)?.toInt() ?: 1
         val type = runCatching {
             OstinaPackageType.valueOf((map["type"] as? String) ?: "SCORE")
         }.getOrDefault(OstinaPackageType.SCORE)
@@ -119,7 +165,39 @@ object OstinaPackageZip {
                 groupTag = (s["groupTag"] as? String)?.trim().orEmpty(),
                 format = format,
                 entryPath = entryPath,
-                preset = PracticePresetCodec.decode(presetJson)
+                preset = PracticePresetCodec.decode(presetJson),
+                isFavorite = (s["isFavorite"] as? Boolean) ?: false,
+                contentHash = (s["contentHash"] as? String)?.trim().orEmpty(),
+                lastMeasureIndex = (s["lastMeasureIndex"] as? Number)?.toInt() ?: 0
+            )
+        }
+
+        val playlistsRaw = map["playlists"] as? List<Map<String, Any?>> ?: emptyList()
+        val playlists = playlistsRaw.mapNotNull { p ->
+            val id = (p["id"] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            val name = (p["name"] as? String)?.trim().orEmpty().ifEmpty { id }
+            val scoreIds = (p["scoreIds"] as? List<Any?>)
+                ?.mapNotNull { (it as? String)?.trim()?.takeIf(String::isNotEmpty) }
+                .orEmpty()
+            OstinaPackagePlaylistEntry(
+                id = id,
+                name = name,
+                groupTag = (p["groupTag"] as? String)?.trim().orEmpty(),
+                scoreIds = scoreIds,
+                createdAtEpochMs = (p["createdAtEpochMs"] as? Number)?.toLong() ?: 0L,
+                updatedAtEpochMs = (p["updatedAtEpochMs"] as? Number)?.toLong() ?: 0L
+            )
+        }
+
+        val peersRaw = map["trustedPeers"] as? List<Map<String, Any?>> ?: emptyList()
+        val trustedPeers = peersRaw.mapNotNull { p ->
+            val peerId = (p["peerId"] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            OstinaPackageTrustedPeerEntry(
+                peerId = peerId,
+                displayName = (p["displayName"] as? String)?.trim().orEmpty().ifEmpty { peerId },
+                instrumentLabel = (p["instrumentLabel"] as? String)?.trim().orEmpty(),
+                trustedSince = (p["trustedSince"] as? Number)?.toLong() ?: 0L,
+                lastSeenAt = (p["lastSeenAt"] as? Number)?.toLong() ?: 0L
             )
         }
 
@@ -129,7 +207,9 @@ object OstinaPackageZip {
             title = title,
             groupTag = groupTag,
             exportedAtEpochMs = exportedAt,
-            scores = scores
+            scores = scores,
+            playlists = playlists,
+            trustedPeers = trustedPeers
         )
     }
 
@@ -140,12 +220,10 @@ object OstinaPackageZip {
     ): ByteArray {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zos ->
-            // 1. manifest.json
             zos.putNextEntry(ZipEntry(OstinaPackageManifest.MANIFEST_FILE))
             zos.write(encodeManifest(manifest).toByteArray(Charsets.UTF_8))
             zos.closeEntry()
 
-            // 2. Fichiers de partitions référencés
             for (score in manifest.scores) {
                 requireSafeRelativePath(score.entryPath)
                 val bytes = scoreFilesByEntryPath[score.entryPath]

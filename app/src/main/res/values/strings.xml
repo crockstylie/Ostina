@@ -175,4 +175,43 @@
     <string name="library_delete_selected_title">Delete %1$d score(s)?</string>
     <string name="library_delete_selected_msg">This will remove the selected scores and their cached files from your device.</string>
     <string name="library_new_setlist_from_selection">Create a new setlist</string>
+
+    <!-- Lot 5: Nearby P2P & Full Backup/Restore -->
+    <string name="nearby_perm_title">Local wireless permissions</string>
+    <string name="nearby_perm_subtitle">Ostina uses Bluetooth &amp; local Wi-Fi (no Internet, no GPS on Android 12+) to share scores directly between stands.</string>
+    <string name="nearby_perm_grant">Enable Nearby</string>
+    <string name="nearby_tab_create">Create stand</string>
+    <string name="nearby_tab_join">Join</string>
+    <string name="nearby_room_private">Private (PIN)</string>
+    <string name="nearby_room_open">Open</string>
+    <string name="nearby_role_leader">Leader (Read-only)</string>
+    <string name="nearby_role_collab">Collaborative (Edit)</string>
+    <string name="nearby_sync_switch">Stand sync</string>
+    <string name="nearby_sync_switch_sub">Follow active score, measure, loop &amp; tempo</string>
+    <string name="nearby_profile_title">My profile</string>
+    <string name="nearby_profile_name">Name</string>
+    <string name="nearby_profile_instrument">Instrument</string>
+    <string name="nearby_peers_title">Connected musicians (%1$d)</string>
+    <string name="nearby_peers_empty">No musicians connected yet.</string>
+    <string name="nearby_trusted_badge">Trusted friend ✓</string>
+    <string name="nearby_trust_action">Trust</string>
+    <string name="nearby_discover_empty">Searching for nearby stands…</string>
+    <string name="nearby_start_room">Start room</string>
+    <string name="nearby_leave_room">Leave room</string>
+    <string name="nearby_join_pin_title">Enter room PIN</string>
+    <string name="nearby_join_pin_hint">4-digit PIN</string>
+    <string name="nearby_join_action">Connect</string>
+    <string name="nearby_share_cta">Share…</string>
+    <string name="nearby_share_sheet_title">Share or back up</string>
+    <string name="nearby_share_score">Single score</string>
+    <string name="nearby_share_setlist">Setlist</string>
+    <string name="nearby_share_group">Full group</string>
+    <string name="nearby_share_backup">Full library backup</string>
+    <string name="nearby_send_p2p">Send via Nearby</string>
+    <string name="nearby_export_file">Export .ostina</string>
+    <string name="nearby_sync_pill">Synced with %1$s</string>
+    <string name="nearby_sync_paused">Sync paused</string>
+    <string name="nearby_sync_rejoin">↻ Rejoin</string>
+    <string name="nearby_reconnecting">Reconnecting…</string>
+    <string name="nearby_regen_pin">New PIN</string>
 </resources>

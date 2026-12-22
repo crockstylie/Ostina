@@ -393,8 +393,10 @@ class LibraryRepository(
         withContext(Dispatchers.IO) {
             runCatching {
                 val cachedPath = score.cachedXmlPath
-                if (!cachedPath.isNullOrBlank()) {
-                    val cachedXml = fileStorage.readCachedXml(cachedPath).getOrNull()
+                val isCurrentCacheVersion = !cachedPath.isNullOrBlank() &&
+                    cachedPath.startsWith(ScoreFileStorage.CACHE_PREFIX)
+                if (isCurrentCacheVersion) {
+                    val cachedXml = fileStorage.readCachedXml(cachedPath!!).getOrNull()
                     if (!cachedXml.isNullOrBlank()) {
                         val doc = MusicXmlParser.parse(cachedXml, score.format)
                         return@runCatching doc to cachedXml
@@ -406,6 +408,9 @@ class LibraryRepository(
                     fileStorage.saveCachedXml(score.id, parsed.second)
                 }.getOrNull()
                 if (newCachePath != null) {
+                    if (!cachedPath.isNullOrBlank() && cachedPath != newCachePath) {
+                        fileStorage.deleteScoreFile(cachedPath)
+                    }
                     scoreDao.updateCachedXmlPath(score.id, newCachePath)
                 }
                 if (score.contentHash.isBlank()) {

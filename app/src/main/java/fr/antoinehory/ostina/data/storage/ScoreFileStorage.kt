@@ -87,6 +87,7 @@ class ScoreFileStorage(context: Context) {
     companion object {
         private const val SCORES_FOLDER = "scores"
         private const val EXPORTS_FOLDER = "exports"
-        private const val CACHE_PREFIX = "cache_"
+        /** Version du cache MusicXML canonique (Lot 7.6, ADR-018) : invalide les anciens `cache_`. */
+        const val CACHE_PREFIX = "cache_v2_"
     }
 }

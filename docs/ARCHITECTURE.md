@@ -15,13 +15,13 @@
   5. **Setlists `PlaylistsScreen`** : bouton pilule `＋ Nouvelle`, cartes avec badge de groupe, compteur tabulaire (`X morceaux • ~Y min`), aperçu des 3 premiers titres et CTA pleine largeur **« Lancer sur pupitre → »**.
 - **Parcours 2 — Répétition sur Pupitre (`ScoreReaderScreen`)** :
   1. **Barre haute minimaliste (`48.dp`)** : Retour (`←`), titre tronqué + sous-titre tabulaire `Mes. X / Y`, bascule 1 tap **Papier / Nuit** (thème partition indépendant sans re-parse XML), et **Verrou anti-touche** (`🔓 / 🔒`, Limetine quand actif).
-  2. **Zone Partition (~80 % de la hauteur)** : hôte Verovio SVG plein cadre, curseur fluide `60 fps` piloté par l'`AtomicLong` du moteur audio, repères de section cliquables (`[A]`, `[B]`, `[C]`), surlignage **Limetine translucide (`rgba(180,230,25,0.18)` + liseré `#B4E619`)** des boucles A/B.
+  2. **Zone Partition (~80 % de la hauteur)** : hôte Verovio SVG plein cadre, **overlay de chargement progressif thématisé** (zéro flash blanc, portées squelettes + barre Limetine par étape, `ADR-019`), curseur fluide `60 fps` piloté par l'`AtomicLong` du moteur audio, repères de section cliquables (`[A]`, `[B]`, `[C]`), surlignage **Limetine translucide (`rgba(180,230,25,0.18)` + liseré `#B4E619`)** des boucles A/B et **préservation des marqueurs système** (reprises, voltas, nuances, repères) lors du filtrage sélectif de pupitres (`ADR-018`).
   3. **Bandeau de boucle active & mini tiroir Tempo** : bandeau affiché uniquement si une boucle A/B est active (`🔁 Mes. A → B` + bascule rapide **Boucle progressive `70% → 100%`** + `×`) ; mini tiroir Tempo dépliable (`25 %..200 %`, BPM, Métronome ON/OFF, Décompte `0 | 1 | 2` mesures).
   4. **Dock inférieur à 1 main (5 emplacements)** : `Tempo` (`100%` / BPM), `Boucle` (2 taps `A → B`), `Play / Pause` (bouton rond central Limetine `48.dp`), `Mixer` (pastille Limetine si Focus/Solo actif), `Transpo` (badge actif : `Ut`, `Sib +8va`, `+2`…).
   5. Confort scène : `keepScreenOn`, dimming batterie intelligent quand en pause, **Verrou anti-touche** et support natif des **pédales tourne-page Bluetooth** (événements clavier HID standard).
 - **Parcours 3 — Mixer Acoustique « Focus 1 Clic » (`MixerSheet` — max ~62 % hauteur)** :
   1. BottomSheet à hauteur maîtrisée (~62 %) laissant la partie supérieure de la partition visible au-dessus du scrim.
-  2. Liste des voix/pistes avec gain effectif temps réel (`0.0 dB`, `-18.8 dB`, `-∞ dB`) et **bouton Focus Limetine à cycle 3 états** : Tap 1 = `FOCUS` (piste à `0 dB`, les $N$ pistes de fond compensées en $1/\sqrt{N}$ autour de `-14 dB`), Tap 2 = `SOLO` (autres à `-∞ dB`), Tap 3 = `Normal`.
+  2. **Contrôles globaux `Tout afficher` / `Tout masquer` (Lot 7 — `ADR-019`)** et liste des voix/pistes avec **icônes vectorielles individuelles par instrument**, gain effectif temps réel (`0.0 dB`, `-18.8 dB`, `-∞ dB`) et **bouton Focus Limetine à cycle 3 états** : Tap 1 = `FOCUS` (piste à `0 dB`, les $N$ pistes de fond compensées en $1/\sqrt{N}$ autour de `-14 dB`), Tap 2 = `SOLO` (autres à `-∞ dB`), Tap 3 = `Normal`. Les pistes masquées se replient en **bloc accordéon d'une seule ligne compacte (`~48.dp`)**.
   3. Bouton **Mute (`M`)** dédié (rouge doux si actif), fader logarithmique continu (`-48 dB .. 0 dB`), Panoramique et réassignation de programme MIDI.
   4. Pied de tiroir : slider global d'atténuation du fond (`-24 dB .. -6 dB`) + ligne SoundFont active (`TimGM6mb.sf2`) avec action **Importer `.sf2`**. Tous les réglages sont mémorisés par partition dans Room.
 - **Parcours 4 — Transposition Helper & Tessitures (`TransposeSheet` — max ~65 % hauteur)** :
@@ -164,8 +164,8 @@ app/src/test/java/fr/antoinehory/ostina/
 | `docs/UI_UX_PROTOTYPE.html` | Prototype HTML interactif de référence validé (écrans, dock 1 main, Mixer, Transpo, Nearby) | Actif |
 | `docs/MUSIC_ENGINES_SPEC.md` | Spécifications techniques parseurs, transposition, mixer dB/$1/\sqrt{N}$, Verovio, `tsf.h` 16 Ko & Nearby | Actif |
 | `docs/CODING_STANDARDS.md` | Standards Kotlin/Compose/NDK, audio C++ `sample-accurate` 16 Ko, hôte Verovio, batterie & R8 | Actif |
-| `docs/ROADMAP.md` | Suivi d'avancement en 6 lots V1 (+ annexes V2/V3) | Actif |
-| `docs/DECISIONS.md` | Journal des décisions d'architecture (ADR-001 à ADR-017) | Actif |
+| `docs/ROADMAP.md` | Suivi d'avancement en 6 lots V1 + Lot 7 v1.1.0 (+ annexes V2/V3) | Actif |
+| `docs/DECISIONS.md` | Journal des décisions d'architecture (ADR-001 à ADR-019) | Actif |
 | `README.md` | Présentation générale, licence GPLv3 et commandes Gradle | Actif |
 | `CHANGELOG.md` | Historique des versions | Actif |
 | `app/src/main/java/fr/antoinehory/ostina/ui/share/ShareScreen.kt` | Écran Partage & Export `.ostina` (4 onglets, recherche, Nearby P2P optionnel) | Actif (Lot 6) |
@@ -212,7 +212,8 @@ app/src/test/java/fr/antoinehory/ostina/
 | `app/src/main/java/fr/antoinehory/ostina/domain/mixer/MixerGainCalculator.kt` | Courbe logarithmique dB, Focus 1 clic ($1/\sqrt{N}$), Solo/Mute/Pan | Actif (Lot 2) |
 | `app/src/main/java/fr/antoinehory/ostina/domain/playback/LoopController.kt` | Machine à états boucles A/B, sections, boucles nommées & Speed Trainer | Actif (Lot 2) |
 | `app/src/main/java/fr/antoinehory/ostina/data/storage/SoundFontStorage.kt` | Stockage privé `.sf2` + validation RIFF `sfbk` sur `Dispatchers.IO` | Actif (Lot 2) |
-| `app/src/main/java/fr/antoinehory/ostina/ui/reader/MixerSheet.kt` | Feuille modale Mixer Focus 1 clic, faders dB, pan, ducking & `.sf2` | Actif (Lot 2) |
+| `app/src/main/java/fr/antoinehory/ostina/ui/reader/MixerSheet.kt` | Feuille modale Mixer Focus 1 clic, faders dB, pan, ducking & `.sf2` + accordéon & visibilité globale (Lot 7) | Actif (Lot 7) |
+| `app/src/main/java/fr/antoinehory/ostina/ui/reader/ScoreEngravingOverlay.kt` | Overlay de chargement progressif thématisé Verovio (portées squelettes, barre Limetine, 0 FPS dès `READY`) | Actif (Lot 7) |
 | `app/src/main/java/fr/antoinehory/ostina/ui/reader/LoopBarOverlay.kt` | Bandeau boucle A/B + feuille modale Tempo, Métronome, Décompte & Speed Trainer | Actif (Lot 2) |
 | `app/src/main/java/fr/antoinehory/ostina/domain/parser/RepeatVoltaUnfolder.kt` | Dérouleur déterministe des reprises `\|: :\|` et voltas `1.` / `2.` (ADR-017) | Actif (Lot 3) |
 | `app/src/main/java/fr/antoinehory/ostina/domain/music/PitchMath.kt` | Mathématiques de hauteurs, enharmonie `[-6, +6]`, préférence `Auto/♯/♭` et tracker d'altérations accidentelles | Actif (Lot 3) |

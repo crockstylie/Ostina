@@ -44,15 +44,32 @@ Un fichier `.mscz` est un ZIP contenant un fichier `.mscx` XML (référencé dan
    - **Calcul de l'octave exacte** depuis `(midiPitch, step, alter)` :
      $$\text{octave} = \left\lfloor \frac{\text{midiPitch} - \text{alter} - \text{semitoneOfNaturalStep}(\text{step})}{12} \right\rfloor - 1$$
      *(Vérification : `C4` = MIDI 60, `step = C (0)`, `alter = 0` → `60 / 12 - 1 = 4`. `B#3` = MIDI 60, `step = B (11)`, `alter = +1` → `(60 - 1 - 11) / 12 - 1 = 48/12 - 1 = 3`. `Cb4` = MIDI 59, `step = C (0)`, `alter = -1` → `(59 - (-1) - 0) / 12 - 1 = 4`.)*
-3. **Rythme, Voix & Tempo** :
+3. **Rythme, Voix, Petites Notes, N-olets & Tempo** :
    - `<Measure>` contient 1 à 4 balises `<voice>`.
-   - `<Chord>` contient `<durationType>` (`measure`, `whole`, `half`, `quarter`, `eighth`, `16th`, `32nd`, `64th`), optionnel `<dots>`, `<Tuplet>` (`<normalNotes>`, `<actualNotes>`), et 1+ `<Note>`.
+   - `<Chord>` contient `<durationType>` (`measure`, `whole`, `half`, `quarter`, `eighth`, `16th`, `32nd`, `64th`, `128th`), optionnel `<dots>`, `<Tuplet>` (`<normalNotes>`, `<actualNotes>`), et 1+ `<Note>`.
+   - **Petites notes (Grace notes)** : détecter `<acciaccatura/>`, `<appoggiatura/>`, `<grace4/>`/`<grace8/>`/`<grace16/>`/`<grace32/>` (et variantes `*after`, groupes consécutifs) dans `<Chord>` avec durée **`0` tick** ; sérialiser `<grace slash="yes|no"/>` **sans `<duration>`** et **hors somme `<backup>`** (également `0` tick dans `MusicXmlParser` pour `<note><grace/>`).
+   - **N-olets (Tuplets)** : modéliser `TupletInfo` (`actualNotes`, `normalNotes`, `normalType`, imbrications) et émettre dans `MusicXmlSerializer` à la fois **`<time-modification>`** et **`<notations><tuplet type="start|stop" number="..."/>`** pour préserver crochets/chiffres (triolets, quintolets, traits rapides) et durée exacte.
    - `<Rest>` avec `<durationType>measure</durationType>` génère un silence de mesure complète calculé sur la signature rythmique active (`divisions * 4 * sigN / sigD`).
    - `<Tempo><tempo>` en MuseScore est exprimé en **noires par seconde** (`BPM = round(tempoValue * 60.0)`). Ex. `2.0` → `120 BPM`.
-4. **Reprises, Voltas, Sections & Nuances** :
-   - `<startRepeat/>`, `<endRepeat>`, `<Spanner type="Volta">` (crochets `1.` / `2.` mono ou multi-mesures, convertis en `<barline><ending type="start|stop|discontinue" number="..."/>` dans le MusicXML canonique), `<RehearsalMark><text>` (extraits dans `ScoreDocument.sections` pour la sélection de boucles en 1 tap !), `<Dynamic><subtype>` (`pp..ff`), `<Spanner type="Tie">`.
+4. **Reprises, Voltas, Sections, Liaisons, Ornements & Nuances** :
+   - `<startRepeat/>`, `<endRepeat>`, `<Spanner type="Volta">` (crochets `1.` / `2.` mono ou multi-mesures, convertis en `<barline><ending type="start|stop|discontinue" number="..."/>` dans le MusicXML canonique), `<RehearsalMark><text>` (extraits dans `ScoreDocument.sections` pour la sélection de boucles en 1 tap !).
+   - **Liaisons de prolongation (Ties)** : portées **par note individuelle** (`ScoreNote` dans `ScoreEvent.NoteGroup`, y compris notes `<chord/>`), supportant `<Spanner type="Tie"><next>/<prev>` (MS3/MS4) **et** `<Tie id="..."/>` / `<endSpanner id="..."/>` (MS2/MS3), sérialisées systématiquement avec **`<tie type="start|stop"/>` (audio) + `<notations><tied type="start|stop"/></notations>` (gravure visuelle Verovio)**.
+   - **Liaisons d'expression (Slurs)** : `<Spanner type="Slur">` sérialisé en `<notations><slur type="start|stop" number="..."/>` (multi-mesures et imbriqués `1..6`).
+   - **Ornements, articulations & glissandos** : `<Articulation>` (MS3), `<Ornament>` (MS4), `<Spanner type="Trill">`, `<Spanner type="Glissando">`, `<Fermata>`, `<Tremolo>` sérialisés en `<notations><ornaments>` (`trill-mark`, `mordent`, `inverted-mordent`, `turn`, `inverted-turn`, `wavy-line`, `tremolo`), `<articulations>`, `<fermata/>` et `<glissando type="start|stop"/>`.
+   - **Nuances, soufflets & navigation** : `<Dynamic><subtype>` (`ppp..fff`, `fp`, `sfz`, `rfz` → `<direction><direction-type><dynamics>`), soufflets `<Spanner type="HairPin">` (`<wedge type="crescendo|diminuendo|stop"/>`), sauts `<Jump>` (*D.C.*, *D.S. al Fine/Coda*) et repères `<Marker>` (*Segno*, *Coda*, *Fine*, *To Coda*).
 5. **Résilience (Zéro crash sur élément exotique)** :
    - Tout élément non reconnu ou ornement complexe est ignoré proprement et consigné dans `List<ImportWarning>` (affiché discrètement dans un badge « Détails d'import » si non vide).
+6. **Cache MusicXML canonique versionné (`cache_v2_`)** :
+   - `ScoreFileStorage` versionne le préfixe de cache (`cache_v2_`). Lors d'une évolution majeure du parseur/sérialiseur (ex. Lot 7 `v1.1.0`), `LibraryRepository` régénère automatiquement le MusicXML enrichi depuis le fichier source `.mscz`/`.mscx` intact déjà stocké, sans migration Room ni ré-import utilisateur.
+
+### 1.3. Filtrage Sélectif de Parties & Préservation des Marqueurs Système (`MusicXmlPartFilter.kt`)
+
+- Lorsqu'un musicien masque des parties (ex. conducteur de fanfare filtré sur *Trompette* seule), la suppression naïve de `<part id="P1">` détruit les marqueurs de niveau système souvent attachés uniquement à la première portée (`P1`).
+- **Règle de migration sans doublon** : avant de retirer les `<part>` masquées, `MusicXmlPartFilter` extrait et fusionne dans la **nouvelle première `<part>` visible** tous les marqueurs système :
+  - `<barline><repeat>`, `<barline><ending>` (voltas `1.`/`2.`), `<bar-style>` (`light-heavy`, `light-light`) ;
+  - `<direction>` contenant `<rehearsal>`, `<metronome>`, `<sound tempo>`, `<segno/>`, `<coda/>`, *D.C. / D.S. / Fine / To Coda*.
+- **Filtrage multi-portées (`filterPartStavesInPlace`)** : lors du masquage d'une portée (ex. main gauche piano), les `<direction>` système ou partagées attachées à `<staff>1</staff>` sont conservées et réindexées proprement.
+- **Audio inchangé** : le filtrage reste strictement **SVG-only** (`displayMusicXml`), le flux MIDI et le mix Focus 1 clic conservent toutes les voix.
 
 ---
 
@@ -97,6 +114,8 @@ Chaque instrument dans `InstrumentCatalog` est défini par :
 | **Accordéon Diatonique (Sol/Do)** | Ut (sons réels) | `0` | `0` | `0` | Sol (`TREBLE`) | `55..88` (`G3..E6`) |
 | **Guitare (Ut)** | Ut (sonne 8vb) | `+12` | `+7` | `0` | Sol (`TREBLE_8VB`) | `40..76` (`E2..E5`) |
 | **Voix (Soprano / Alto / Ténor / Basse)** | Ut | `0` | `0` | `0` | Sol / Sol 8vb / Fa | Profils SATB dédiés |
+
+> **Lot 7 (`v1.1.0`) — Cornemuse & Icônes individuelles** : ajout du profil **Cornemuse** (`bagpipe`, `ic_inst_bagpipe.xml`) en complément des bois traditionnels, et couverture d'icônes vectorielles XML individuelles (`res/drawable/ic_inst_*.xml`) pour chaque instrument du catalogue + percussions (`ic_inst_percussion.xml`), avec fallback par famille (`ic_instrument_*.xml`).
 
 ### 2.3. Cas d'École Obligatoire dans les Tests Unitaires
 
@@ -163,6 +182,7 @@ En audio multi-pistes, $N$ sources non corrélées de même niveau somment leur 
 interface ScoreViewportEngine {
     val renderRequest: StateFlow<ScoreRenderRequest>
     val layoutReady: StateFlow<Boolean>
+    val loadingStage: StateFlow<ScoreLoadingStage> // IDLE, READING_FILE, INITIALIZING_ENGINE, ENGRAVING_PAGES, PREPARING_AUDIO, READY (Lot 7)
     val measureBounds: StateFlow<List<MeasureHitBox>>
     fun loadMusicXml(xml: String, displayOptions: ScoreDisplayOptions)
     fun setTheme(sheetTheme: SheetThemeMode, accentArgb: Int)
@@ -203,7 +223,8 @@ interface ScoreAudioEngine {
 - **Exécution 100 % hors-ligne sans `.so` tiers non aligné** : bundle officiel `verovio-toolkit-wasm.js` + polices SMuFL (*Bravura* / *Leipzig*) embarqués localement dans `app/src/main/assets/verovio/` et servis via `androidx.webkit:webkit:1.18.0` (`WebViewAssetLoader` sur `https://appassets.androidplatform.net/assets/verovio/...`), **sans aucune permission `INTERNET`** (`webView.settings.blockNetworkLoads = true`).
 - **Pipeline unique Gravure + MIDI + Timemap + Pagination Progressive (zéro désynchro, gros conducteurs fluides)** :
   1. `tk.loadData(musicXml)` avec hauteur de page réaliste (`pageHeight ≈ viewportHeight * 1.35`, `adjustPageHeight = true`, `breaks = "auto"`).
-  2. **Séparation Gravure compacte vs Timeline audio/curseur déroulée (`ADR-017`)** :
+  2. **Chargement progressif sans gel ni flash blanc (Lot 7 — `ADR-019`)** : couleur de fond `WebView` synchronisée immédiatement sur `SheetThemeMode` (`PAPER`/`NIGHT`), suppression du texte HTML brut `"Loading Verovio..."`, découpage asynchrone (`setTimeout(0)` / `requestAnimationFrame`) entre l'initialisation WASM, `loadData` + gravure SVG et la génération MIDI/`timemap`, remontée des étapes via `OstinaBridge.onLoadingStage(stage, detail)` alimentant l'overlay Compose `ScoreEngravingOverlay`.
+  3. **Séparation Gravure compacte vs Timeline audio/curseur déroulée (`ADR-017`)** :
      - La **gravure SVG** reste compacte (non dépliée) pour préserver les barres de reprise `|: :|` et les crochets de volta `1.` / `2.`.
      - Le **flux MIDI (`renderToMIDI`)** et la **`timemap` (`renderToTimemap`)** sont générés avec les reprises et voltas **exactement déroulées** (au 2e passage, saut automatique des mesures de la boîte `1.` vers la boîte `2.`, y compris sur des voltas multi-mesures), les identifiants déroulés (`-rend\d+`) étant normalisés vers l'élément SVG gravé correspondant.
      - Les index de mesures gravées (`measureIndexToId` / `measureStartTimesMs`) sont **dédoublonnés** (1 entrée unique par mesure imprimée pour Tap-to-Seek et boucles A/B), tandis que `cursorEvents` conserve toute la chronologie déroulée pour faire revenir le curseur en arrière puis sauter la boîte `1.`.

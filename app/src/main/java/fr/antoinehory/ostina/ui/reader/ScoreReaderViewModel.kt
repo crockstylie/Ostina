@@ -43,6 +43,7 @@ import fr.antoinehory.ostina.domain.playback.LoopController
 import fr.antoinehory.ostina.domain.playback.LoopState
 import fr.antoinehory.ostina.domain.playback.PlaybackStatus
 import fr.antoinehory.ostina.domain.playback.ScoreAudioEngine
+import fr.antoinehory.ostina.domain.playback.ScoreLoadingStage
 import fr.antoinehory.ostina.domain.playback.ScoreRenderRequest
 import fr.antoinehory.ostina.domain.playback.ScoreViewportEngine
 import fr.antoinehory.ostina.domain.playback.SpeedTrainerConfig
@@ -84,6 +85,8 @@ data class TransposeUiState(
 /** État immuable de l'écran de lecture [ScoreReaderScreen] (Lots 1, 2 & 3). */
 data class ScoreReaderUiState(
     val isLoading: Boolean = false,
+    val loadingStage: ScoreLoadingStage = ScoreLoadingStage.IDLE,
+    val isLayoutReady: Boolean = false,
     val scoreDocument: ScoreDocument? = null,
     val sheetTheme: SheetThemeMode = SheetThemeMode.PAPER,
     val playbackStatus: PlaybackStatus = PlaybackStatus.IDLE,
@@ -130,6 +133,7 @@ data class ScoreReaderUiState(
     val activeLoop: LoopRange? get() = loopState.activeLoop
     val hasPrevInSetlist: Boolean get() = setlistQueue.isNotEmpty() && currentSetlistIndex > 0
     val hasNextInSetlist: Boolean get() = setlistQueue.isNotEmpty() && currentSetlistIndex in 0 until setlistQueue.lastIndex
+    val allTracksHidden: Boolean get() = tracks.isNotEmpty() && hiddenTrackIndices.size >= tracks.size
 }
 
 /**
@@ -160,6 +164,16 @@ class ScoreReaderViewModel(
     private var cachedConcertNotesByPartId: Map<String, List<Pair<Int, Int>>> = emptyMap()
 
     init {
+        viewModelScope.launch {
+            viewportEngine.loadingStage.collect { stage ->
+                _uiState.update { it.copy(loadingStage = stage) }
+            }
+        }
+        viewModelScope.launch {
+            viewportEngine.layoutReady.collect { ready ->
+                _uiState.update { it.copy(isLayoutReady = ready) }
+            }
+        }
         viewModelScope.launch {
             audioEngine.playbackState.collect { engineStatus ->
                 if (_uiState.value.scoreDocument != null && engineStatus != PlaybackStatus.IDLE) {
@@ -222,7 +236,15 @@ class ScoreReaderViewModel(
             preloadedNext = null
         }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null, isEcoDimmed = false) }
+            _uiState.update {
+                it.copy(
+                    isLoading = true,
+                    loadingStage = ScoreLoadingStage.READING_FILE,
+                    isLayoutReady = false,
+                    errorMessage = null,
+                    isEcoDimmed = false
+                )
+            }
             val preloaded = preloadedNext?.takeIf { it.first == score.id }?.second
             val parsedResult = if (preloaded != null) {
                 Result.success(preloaded)
@@ -255,7 +277,15 @@ class ScoreReaderViewModel(
         if (needsOpen) {
             val repo = libraryRepository ?: return
             viewModelScope.launch {
-                _uiState.update { it.copy(isLoading = true, errorMessage = null, isEcoDimmed = false) }
+                _uiState.update {
+                    it.copy(
+                        isLoading = true,
+                        loadingStage = ScoreLoadingStage.READING_FILE,
+                        isLayoutReady = false,
+                        errorMessage = null,
+                        isEcoDimmed = false
+                    )
+                }
                 repo.parseStoredScore(targetScore).onSuccess { (doc, canonicalXml) ->
                     applyLoadedScore(
                         scoreId = targetScore.id,
@@ -377,14 +407,13 @@ class ScoreReaderViewModel(
             else -> FocusModeState.None
         }
         val safeHidden = preset.hiddenTrackIndices.filter { it in initialTracks.indices }.toSet()
-            .let { if (it.size >= initialTracks.size) emptySet() else it }
 
         val options = ScoreDisplayOptions(
             sheetTheme = preset.sheetTheme,
             zoomScale = preset.zoomScale.coerceIn(MIN_ZOOM_SCALE, MAX_ZOOM_SCALE)
         )
         viewportEngine.loadMusicXml(canonicalXml, options)
-        if (safeHidden.isNotEmpty() && resolvedTracks.size > 1) {
+        if (safeHidden.isNotEmpty() && safeHidden.size < resolvedTracks.size && resolvedTracks.size > 1) {
             val filtered = computeFilteredDisplayXml(canonicalXml, resolvedTracks, safeHidden)
             (viewportEngine as? VerovioViewportEngine)?.setDisplayMusicXml(if (filtered == canonicalXml) null else filtered)
         }
@@ -558,7 +587,14 @@ class ScoreReaderViewModel(
 
     fun importFileBytes(fileName: String, bytes: ByteArray) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update {
+                it.copy(
+                    isLoading = true,
+                    loadingStage = ScoreLoadingStage.READING_FILE,
+                    isLayoutReady = false,
+                    errorMessage = null
+                )
+            }
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val format = ScoreFormat.fromFileName(fileName)
@@ -838,9 +874,35 @@ class ScoreReaderViewModel(
         val nextHidden = if (trackIndex in currentHidden) {
             currentHidden - trackIndex
         } else {
-            // Never allow hiding the last visible track
-            if (currentHidden.size >= tracks.size - 1) return
             currentHidden + trackIndex
+        }
+        _uiState.update { it.copy(hiddenTrackIndices = nextHidden) }
+        applySelectivePartFilter(nextHidden)
+        schedulePresetSave()
+    }
+
+    /** Affiche ou masque simultanément toutes les pistes de la partition (sans couper l'audio). */
+    fun setAllTracksVisible(visible: Boolean) {
+        val tracks = _uiState.value.tracks
+        if (tracks.isEmpty()) return
+        val nextHidden = if (visible) emptySet() else tracks.indices.toSet()
+        _uiState.update { it.copy(hiddenTrackIndices = nextHidden) }
+        applySelectivePartFilter(nextHidden)
+        schedulePresetSave()
+    }
+
+    /**
+     * Appui long sur l'œil : isole une seule piste visible (ou ré-affiche tout si elle était
+     * déjà seule visible).
+     */
+    fun isolateTrackVisible(trackIndex: Int) {
+        val tracks = _uiState.value.tracks
+        if (trackIndex !in tracks.indices) return
+        val onlyThisVisible = tracks.indices.filter { it != trackIndex }.toSet()
+        val nextHidden = if (_uiState.value.hiddenTrackIndices == onlyThisVisible) {
+            emptySet()
+        } else {
+            onlyThisVisible
         }
         _uiState.update { it.copy(hiddenTrackIndices = nextHidden) }
         applySelectivePartFilter(nextHidden)
@@ -854,6 +916,10 @@ class ScoreReaderViewModel(
 
         if (hiddenIndices.isEmpty() || tracks.size <= 1) {
             viewport.setDisplayMusicXml(null)
+            return
+        }
+        // Si toutes les pistes sont masquées, l'état vide Compose recouvre la vue sans re-graver un XML vide
+        if (hiddenIndices.size >= tracks.size) {
             return
         }
 

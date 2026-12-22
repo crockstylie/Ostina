@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Soprano Saxophone -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M11.2,2h1.6l0.9,14.5c0.1,1.6 1.4,3 3,3.5l-0.6,2c-2.5,-0.8 -4.2,-2.9 -4.4,-5.5L11.2,2zM12.1,7.5a0.8,0.8 0 1,0 0,1.6 0.8,0.8 0 0,0 0,-1.6zM12.3,11a0.8,0.8 0 1,0 0,1.6 0.8,0.8 0 0,0 0,-1.6z" />
+</vector>

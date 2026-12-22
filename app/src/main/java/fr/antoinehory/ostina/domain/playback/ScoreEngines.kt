@@ -45,6 +45,16 @@ data class ScoreRenderRequest(
         }
 }
 
+/** Étapes progressives de chargement et gravure Verovio (Lot 7.2, ADR-019). */
+enum class ScoreLoadingStage {
+    IDLE,
+    READING_FILE,
+    INITIALIZING_ENGINE,
+    ENGRAVING_PAGES,
+    PREPARING_AUDIO,
+    READY
+}
+
 /** État du moteur audio. */
 enum class PlaybackStatus {
     IDLE,
@@ -76,6 +86,7 @@ data class TrackAudioCommand(
 interface ScoreViewportEngine {
     val renderRequest: StateFlow<ScoreRenderRequest>
     val layoutReady: StateFlow<Boolean>
+    val loadingStage: StateFlow<ScoreLoadingStage>
     val measureBounds: StateFlow<List<MeasureHitBox>>
     fun loadMusicXml(xml: String, displayOptions: ScoreDisplayOptions)
     fun setTheme(sheetTheme: SheetThemeMode, accentArgb: Int)

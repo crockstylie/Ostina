@@ -1,4 +1,4 @@
-# ROADMAP.md — Suivi d'Avancement du Projet (6 Lots V1 + Annexes V2/V3) — Ostina
+# ROADMAP.md — Suivi d'Avancement du Projet (V1.0.0 — 6 Lots + Lot 7 v1.1.0 & Annexes V2/V3) — Ostina
 
 > L'agent IA doit consulter ce fichier avant chaque session, proposer **3 à 5 suggestions** avant d'entamer un nouveau Lot, et ne jamais démarrer le Lot `N+1` avant validation complète des tests unitaires et de la checklist du Lot `N`.
 >
@@ -187,6 +187,49 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
   - `ReleaseNotesCatalog` : `RELEASE_NOTES_PLAY_CONSOLE.txt` sur **15 balises locales XML** (`≤ 500` car. / balise)
   - `PlayStoreAssetGeneratorTest` : audit complet des quotas, ressources et dimensions
 - [x] Montée en version **`1.0.0`**, audit accessibilité TalkBack de base, **81/81 tests unitaires JVM verts**, build AAB/APK Release R8 (`:app:bundleRelease` & `:app:assembleRelease`) verts
+
+---
+
+## Lot 7 (v1.1.0) : Retours Terrain — Gravure Expressive, Mixer Accordéon, Chargement Progressif & Icônes d'Instruments
+
+### 7.1. Mixer : Visibilité Globale (« Tout afficher / Tout masquer ») & Cartes Accordéon (`ADR-019`)
+- [x] Ajouter les contrôles globaux **`Tout afficher` / `Tout masquer`** en 1 tap dans `MixerSheet.kt` (`ScoreReaderViewModel.setAllTracksVisible(visible: Boolean)`), en autorisant le masquage complet de toutes les pistes (retrait du blocage `currentHidden.size >= tracks.size - 1`)
+- [x] Afficher un **état vide non destructif** sur `ScoreReaderScreen` lorsque toutes les pistes sont masquées (*« Toutes les pistes sont masquées »* + actions rapides *Tout afficher* / *Ouvrir le Mixer*, sans couper la lecture audio)
+- [x] Transformer les cartes de pistes dans `MixerSheet.kt` en **blocs accordéon** fluides (`animateContentSize()` + `AnimatedVisibility`) : toute piste masquée (`VisibilityOff`) se replie sur **une seule ligne compacte** (`~48.dp` : œil barré, icône d'instrument, nom grisé, badge dB/Focus discret, Mute) ; ré-afficher l'œil la redéploie intégralement
+- [x] *(Suggestion validée)* Ajouter un geste **appui long sur l'œil** (« Isoler ma voix — afficher seule ») pour masquer toutes les autres pistes en 1 tap + option de tri/regroupement avec pistes visibles en tête (dans une `LazyColumn` dotée de `key` + `contentType`, ou `Column` si ≤ 6 pistes)
+
+### 7.2. Feedback Visuel Progressif au Chargement Verovio (`ADR-019`)
+- [x] Exposer `ScoreLoadingStage` (`IDLE`, `READING_FILE`, `INITIALIZING_ENGINE`, `ENGRAVING_PAGES`, `PREPARING_AUDIO`, `READY`) dans `ScoreViewportEngine` / `VerovioViewportEngine`, alimenté depuis `assets/verovio/index.html` via `@JavascriptInterface fun onLoadingStage(stage: String, detail: String)`
+- [x] Supprimer le flash blanc : synchroniser immédiatement la couleur de fond de la `WebView` sur `SheetThemeMode` (`PAPER` / `NIGHT`) avant `loadUrl()` et masquer le texte HTML brut `"Loading Verovio..."`
+- [x] Découper de façon asynchrone (`setTimeout(0)` / `requestAnimationFrame`) l'initialisation WASM, `loadData` + gravure SVG et la génération MIDI/`timemap` dans `index.html` pour éviter tout gel visuel
+- [x] Superposer un composant Compose thématisé **`ScoreEngravingOverlay`** dans `ScoreReaderScreen` tant que `!layoutReady` : portées squelettes animées (shimmer doux déclenché après `~150 ms` pour éviter tout clignotement sur petites partitions, coupé à `0 FPS` dès `READY`), barre de progression Limetine animée par étape, libellé d'étape localisé, message rassurant au-delà de `2,5 s` pour les gros conducteurs multi-voix et fondu sortant fluide via `Modifier.graphicsLayer { alpha = ... }` dès `READY` *(optionnel : évaluer le préchauffage/réutilisation sûre du moteur Verovio sans fuite mémoire)*
+
+### 7.3. Icônes Vectorielles Individuelles par Instrument (`ADR-019`)
+- [x] Créer des icônes vectorielles XML monochromes `24×24 dp` (`res/drawable/ic_inst_*.xml`) distinctes et cohérentes pour chaque instrument d'`InstrumentCatalog` (Piano, Tuba, Euphonium, Trombone, Trompette/Cornet, Cor d'harmonie, Saxhorn Alto, Clarinette, Saxophone Soprano, Saxophone Alto/Ténor, Saxophone Baryton, Flûte traversière, Flûte à bec, Hautbois, Basson, Violon, Alto, Violoncelle, Accordéon diatonique, Guitare, Voix Soprano/Alto/Ténor/Basse) + **Cornemuse** (`ic_inst_bagpipe.xml`, profil ajouté à `InstrumentCatalog`) + **Percussions** (`ic_inst_percussion.xml`)
+- [x] Étendre `InstrumentIconHelper.kt` (`InstrumentProfile.iconRes()`, `ScoreTrackInfo.resolveIconRes()` via auto-détection + flag percussion, fallback par famille conservé) et l'intégrer dans `MixerSheet`, `TransposeSheet`, `SettingsScreen` et `NearbyLobbyScreen`
+
+### 7.4. Fidélité des Notes Liées — Ties & Slurs (`ADR-018`)
+- [x] Modéliser les liaisons de prolongation par note individuelle (`ScoreNote` portant `pitch`, `tieStart`, `tieStop` dans `ScoreEvent.NoteGroup`) au lieu de booléens globaux d'accord ; corriger `MusicXmlParser` pour préserver `tieStart`/`tieStop` sur les notes `<chord/>`
+- [x] Émettre systématiquement le couple **`<tie type="start|stop"/>` (audio) + `<notations><tied type="start|stop"/></notations>` (gravure visuelle Verovio)** dans `MusicXmlSerializer.kt`
+- [x] Supporter dans `MuseScoreParser.kt` les deux syntaxes de liaison de prolongation : `<Spanner type="Tie"><next>/<prev>` (MS3/MS4) **et** `<Tie id="..."/>` / `<endSpanner id="..."/>` (MS2/MS3)
+- [x] Supporter intégralement les **liaisons d'expression / phrasé (Slurs)** (`<Spanner type="Slur">` dans `MuseScoreParser`, `<notations><slur type="start|stop" number="..."/>` dans `MusicXmlParser` et `MusicXmlSerializer`, y compris slurs multi-mesures et imbriqués `1..6`)
+- [x] Vérifier la non-régression dans `MusicXmlTransposer` et `MusicXmlPartFilter` (liaisons à cheval sur barre de mesure et altérations accidentelles sur notes liées)
+
+### 7.5. Ornements, Petites Notes (Grace Notes) & N-olets / Traits Rapides (`ADR-018`)
+- [x] **Petites notes (Grace notes)** — cornemuse, trompette, fanfare : modéliser `GraceType` (`ACCIACCATURA`, `APPOGGIATURA`, `GRACE`) à durée `0` ticks ; parser `<acciaccatura/>`, `<appoggiatura/>`, `<grace4/>`/`<grace8/>`/`<grace16/>`/`<grace32/>` (et variantes `*after`, groupes de plusieurs petites notes consécutives) dans `MuseScoreParser`, corriger `<note><grace/>` dans `MusicXmlParser` (`0` tick au lieu de `divisions`), et sérialiser `<grace slash="yes"/>` / `<grace/>` **sans `<duration>`** et **hors somme `<backup>`** dans `MusicXmlSerializer`
+- [x] **N-olets (Tuplets) & traits rapides** — triolets, quintolets, sextolets, septolets, descentes rapides de clarinette : modéliser `TupletInfo` (`actualNotes`, `normalNotes`, `normalType`, débuts/fins imbriqués) dans `ScoreEvent`, émettre **`<time-modification>` + `<notations><tuplet type="start|stop" number="..."/>`** dans `MusicXmlSerializer`, supporter `128th` (avec fallback propre) dans `MuseScoreParser` sans repli en `"quarter"`, et sécuriser les arrondis de ticks sans dérive rythmique
+- [x] **Ornements, articulations & glissandos** : parser `<Articulation>` (MS3), `<Ornament>` (MS4), `<Spanner type="Trill">`, `<Spanner type="Glissando">`, `<Fermata>`, `<Tremolo>` dans `MuseScoreParser` et sérialiser MusicXML `<notations><ornaments>` (`trill-mark`, `mordent`, `inverted-mordent`, `turn`, `inverted-turn`, `wavy-line`, `tremolo`), `<articulations>` (`staccato`, `accent`, `tenuto`, `strong-accent`), `<fermata/>` et `<glissando type="start|stop"/>`
+
+### 7.6. Préservation des Répétitions, Nuances & Marqueurs Système au Masquage + Cache XML `cache_v2_` (`ADR-018`)
+- [x] **Migration des marqueurs système dans `MusicXmlPartFilter.kt`** : avant de supprimer les `<part>` masquées (notamment `P1`), extraire et fusionner sans doublon dans la **nouvelle première `<part>` visible** tous les marqueurs de niveau système : `<barline><repeat>`, `<barline><ending>` (voltas `1.`/`2.`), `<bar-style>` (`light-heavy`/`light-light`), `<direction>` contenant `<rehearsal>`, `<metronome>`, `<sound tempo>`, `<segno/>`, `<coda/>`, *D.C./D.S./Fine/To Coda* (sans dupliquer les `<dynamics>` déjà présentes sur la partie cible) ; appliquer le même garde-fou dans `filterPartStavesInPlace` (conserver les `<direction>` système ou partagées attachées à `<staff>1</staff>`)
+- [x] **Nuances, soufflets & navigation dans `MuseScoreParser.kt` + `MusicXmlSerializer.kt`** : parser et sérialiser les nuances `<Dynamic><subtype>` (`ppp..fff`, `fp`, `sfz`, `rfz` → `<direction><direction-type><dynamics>`), soufflets `<Spanner type="HairPin">` (`<wedge type="crescendo|diminuendo|stop"/>`), `<Jump>` (*D.C.*, *D.S. al Fine/Coda*) et `<Marker>` (*Segno*, *Coda*, *Fine*, *To Coda*), et propager les barres de reprise/voltas depuis `Staff 1` vers les parties si nécessaire
+- [x] **Invalidation transparente du cache XML (`cache_v2_`)** : versionner le préfixe dans `ScoreFileStorage.kt` (`cache_v2_`) et `LibraryRepository.kt` afin que les `.mscz`/`.mscx` déjà en base Room régénèrent automatiquement leur MusicXML enrichi depuis le fichier source original intact (zéro migration Room, zéro ré-import utilisateur)
+
+### 7.7. Finition, i18n (5 langues), Tests JVM, Build Release R8 & Assets Play Store (`1.1.0`)
+- [x] Traduire les nouvelles chaînes dans les 5 langues (`values/`, `values-fr/`, `values-de/`, `values-es/`, `values-pt/`)
+- [x] Ajouter les tests unitaires JVM dédiés (ties/slurs `.mscx` & `.musicxml`, grace notes cornemuse/trompette à `0` tick avec **invariant de somme `<duration>` == signature rythmique**, tuplets/triolets/descente clarinette `128th` & `<time-modification>`, ornements/glissandos, nuances/hairpins, préservation reprises/voltas/nuances/repères dans `MusicXmlPartFilter` quand seule la Trompette est affichée, régénération `cache_v2_`, catalogue/icônes d'instruments)
+- [ ] Valider visuellement sur appareil/émulateur ou Previews Compose : chargement progressif sans flash blanc, accordéon Mixer + Tout masquer/Tout afficher, rendu Verovio des liaisons/ornements/triolets et filtrage fanfare Trompette seule
+- [x] Monter en version **`1.1.0` (`versionCode = 2`)**, mettre à jour `CHANGELOG.md` et `ReleaseNotesCatalog.kt`, exécuter `./gradlew :app:generatePlayStoreAssets`, `:app:testDebugUnitTest`, `:app:assembleRelease` et `:app:bundleRelease` (R8 global)
 
 ---
 

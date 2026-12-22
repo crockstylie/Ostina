@@ -5,6 +5,27 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [1.1.0] - Lot 7 Clôturé (Gravure expressive, Mixer accordéon, Chargement progressif & Icônes d'instruments)
+- **Mixer accordéon & visibilité globale (`ADR-019`)** :
+  - Contrôles globaux **`Tout afficher` / `Tout masquer`** en 1 tap + retrait du blocage sur la dernière piste visible.
+  - Geste **appui long sur l'œil** (« Isoler ma voix — afficher seule ») et tri optionnel *Visibles en tête*.
+  - Cartes pistes en **accordéon fluide** (`animateContentSize` + `AnimatedVisibility`) repliées sur 1 ligne compacte (`~48.dp`) quand masquées.
+  - État vide non destructif sur `ScoreReaderScreen` lorsque toutes les pistes sont masquées (audio préservé).
+- **Chargement progressif Verovio sans flash blanc (`ADR-019`)** :
+  - `ScoreLoadingStage` exposé via `ScoreViewportEngine` / `OstinaBridge.onLoadingStage`.
+  - Fond `WebView` immédiatement synchronisé sur `SheetThemeMode` (`?theme=PAPER|NIGHT`), texte brut `"Loading Verovio..."` supprimé et étapes WASM découpées de façon asynchrone (`requestAnimationFrame` + `setTimeout(0)`).
+  - Overlay Compose **`ScoreEngravingOverlay`** : portées squelettes animées (shimmer déclenché après `150 ms`, coupé à `0 FPS` dès `READY`), barre Limetine par étape, message rassurant `> 2,5 s` et fondu sortant `graphicsLayer`.
+- **Icônes vectorielles individuelles d'instruments (`ADR-019`)** :
+  - 26 icônes vectorielles XML monochromes `24×24 dp` (`res/drawable/ic_inst_*.xml`) couvrant chaque profil d'`InstrumentCatalog`, dont **Cornemuse** (`bagpipe`, ajout au catalogue) et **Percussions**.
+  - Intégrées dans `MixerSheet`, `TransposeSheet`, `SettingsScreen` et `NearbyLobbyScreen` via `InstrumentIconHelper.kt`.
+- **Fidélité musicale & gravure expressive (`ADR-018`)** :
+  - **Ties & Slurs** : `ScoreNote` par note individuelle (correction `<chord/>`), émission double `<tie/>` + `<notations><tied/></notations>`, support `<Spanner type="Tie">` (MS3/MS4) **et** `<Tie id>`/`<endSpanner>` (MS2/MS3), slurs multi-mesures/imbriqués `1..6`.
+  - **Grace notes, n-olets & ornements** : petites notes à `0` tick (sans `<duration>`, hors `<backup>`), `TupletInfo` (`<time-modification>` + `<notations><tuplet/>`), support `128th`, ornements/articulations/trémolos/glissandos.
+  - **Marqueurs système & cache `cache_v2_`** : migration sans doublon des reprises/voltas/repères/tempo/Segno/Coda dans `MusicXmlPartFilter.kt`, nuances/soufflets/sauts/repères MuseScore et invalidation transparente du cache disque (`cache_v2_`, zéro migration Room).
+- **Version `1.1.0` (`versionCode = 2`)** : traductions 5 langues, nouveaux tests unitaires JVM (`Lot7EngravingFidelityTest`), assets Play Store régénérés et build Release R8 global vert.
+
+---
+
 ## [1.0.0] - Lot 6 Clôturé (Finition, 4 onglets, `ShareScreen`, `SettingsScreen`, `InfoScreen`, i18n 5 langues & Play Store)
 - **Navigation basse à 4 onglets & `ShareScreen` dédié** :
   - Nouvel onglet `SHARE` (*Partage*) entre *Setlists* et *Nearby* avec 4 onglets (*Partitions / Setlists / Groupes / Sauvegarde complète*), recherche instantanée, export `.ostina` toujours disponible et envoi Nearby P2P actif si des pairs sont connectés.

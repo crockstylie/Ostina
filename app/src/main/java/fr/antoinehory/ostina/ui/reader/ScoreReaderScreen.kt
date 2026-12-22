@@ -42,6 +42,8 @@ import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -54,6 +56,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -143,6 +146,8 @@ fun ScoreReaderRoute(
         onToggleSetlistPanel = viewModel::toggleSetlistPanel,
         onTrackSoloToggled = viewModel::onTrackSoloToggled,
         onTrackVisibilityToggled = viewModel::onTrackVisibilityToggled,
+        onSetAllTracksVisible = viewModel::setAllTracksVisible,
+        onIsolateTrackVisible = viewModel::isolateTrackVisible,
         onFocusDuckDbChanged = viewModel::setFocusDuckDb,
         onSelectSoundFont = viewModel::selectSoundFont,
         onDeleteSoundFont = viewModel::deleteCustomSoundFont,
@@ -216,6 +221,8 @@ fun ScoreReaderScreen(
     onSelectSoundFont: (String) -> Unit,
     onDeleteSoundFont: (String) -> Unit,
     onTrackVisibilityToggled: (Int) -> Unit = {},
+    onSetAllTracksVisible: (Boolean) -> Unit = {},
+    onIsolateTrackVisible: (Int) -> Unit = {},
     onOpenLoopSheet: () -> Unit,
     onDismissLoopSheet: () -> Unit,
     onToggleTapSelectMode: () -> Unit,
@@ -519,23 +526,12 @@ fun ScoreReaderScreen(
                             .background(sheetBg)
                     ) {
             when {
-                uiState.isLoading -> {
-                    Column(
-                        modifier = Modifier.align(Alignment.Center),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        CircularProgressIndicator(color = OstinaColors.Limetine)
-                        Text(
-                            text = stringResource(R.string.loading_score),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (uiState.sheetTheme == SheetThemeMode.NIGHT) {
-                                OstinaColors.SheetPaper
-                            } else {
-                                OstinaColors.InkLight
-                            }
-                        )
-                    }
+                uiState.isLoading && uiState.scoreDocument == null -> {
+                    ScoreEngravingOverlay(
+                        visible = true,
+                        stage = uiState.loadingStage,
+                        sheetTheme = uiState.sheetTheme
+                    )
                 }
 
                 uiState.scoreDocument == null -> {
@@ -594,7 +590,7 @@ fun ScoreReaderScreen(
                         onMeasureTapped = onMeasureTapped
                     )
                     // Contrôle de zoom manuel compact (60 %..180 %) sans interruption audio
-                    if (!uiState.isTouchLocked) {
+                    if (!uiState.isTouchLocked && !uiState.allTracksHidden) {
                         CompactZoomPill(
                             zoomScale = uiState.zoomScale,
                             onZoomOut = onZoomOut,
@@ -603,6 +599,82 @@ fun ScoreReaderScreen(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .padding(8.dp)
+                        )
+                    }
+
+                    // Lot 7.1 : État vide non destructif lorsque toutes les pistes sont masquées (audio préservé)
+                    if (uiState.allTracksHidden) {
+                        val inkColor = if (uiState.sheetTheme == SheetThemeMode.NIGHT) {
+                            OstinaColors.SheetPaper
+                        } else {
+                            OstinaColors.InkLight
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(sheetBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(32.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.VisibilityOff,
+                                    contentDescription = null,
+                                    tint = inkColor.copy(alpha = 0.55f),
+                                    modifier = Modifier.size(44.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.reader_all_tracks_hidden_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = inkColor,
+                                    textAlign = TextAlign.Center
+                                )
+                                Text(
+                                    text = stringResource(R.string.reader_all_tracks_hidden_subtitle),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = inkColor.copy(alpha = 0.72f),
+                                    textAlign = TextAlign.Center
+                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.padding(top = 4.dp)
+                                ) {
+                                    Button(
+                                        onClick = { onSetAllTracksVisible(true) },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = OstinaColors.Limetine,
+                                            contentColor = OstinaColors.Obsidian
+                                        )
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Visibility,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(text = stringResource(R.string.mixer_show_all))
+                                    }
+                                    OutlinedButton(onClick = onOpenMixer) {
+                                        Text(
+                                            text = stringResource(R.string.reader_open_mixer),
+                                            color = inkColor
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Lot 7.2 : Overlay de chargement progressif thématisé (zéro flash blanc, 0 FPS dès READY)
+                    if (!uiState.allTracksHidden) {
+                        ScoreEngravingOverlay(
+                            visible = uiState.isLoading || !uiState.isLayoutReady,
+                            stage = uiState.loadingStage,
+                            sheetTheme = uiState.sheetTheme
                         )
                     }
 
@@ -829,6 +901,8 @@ fun ScoreReaderScreen(
             onDeleteSoundFont = onDeleteSoundFont,
             hiddenTrackIndices = uiState.hiddenTrackIndices,
             onTrackVisibilityToggled = onTrackVisibilityToggled,
+            onSetAllTracksVisible = onSetAllTracksVisible,
+            onIsolateTrackVisible = onIsolateTrackVisible,
             autoHideOtherTracksOnFocus = uiState.autoHideOtherTracksOnFocus,
             onAutoHideOtherTracksOnFocusChanged = onAutoHideOtherTracksOnFocusChanged,
             onToggleFocusVoiceVisibility = onToggleFocusVoiceVisibility

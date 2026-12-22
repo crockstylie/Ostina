@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Diatonic Accordion -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M3,6h3v12H3V6zM18,6h3v12h-3V6zM7.5,7h1.6v10H7.5V7zM10.4,7H12v10h-1.6V7zM13.3,7h1.6v10h-1.6V7zM16.2,7H17v10h-0.8V7zM4,9.5h1v1H4v-1zM4,12h1v1H4v-1zM4,14.5h1v1H4v-1zM19,9.5h1v1h-1v-1zM19,12h1v1h-1v-1zM19,14.5h1v1h-1v-1z" />
+</vector>

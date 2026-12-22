@@ -119,7 +119,7 @@
   #status {
     position: fixed;
     inset: 0;
-    display: flex;
+    display: none;
     align-items: center;
     justify-content: center;
     color: var(--ink);
@@ -131,7 +131,17 @@
 <style id="ostina-loop-style"></style>
 </head>
 <body class="theme-paper">
-  <div id="status">Loading Verovio...</div>
+  <script>
+    (function () {
+      try {
+        if (window.location.search.indexOf("theme=NIGHT") !== -1) {
+          document.body.classList.remove("theme-paper");
+          document.body.classList.add("theme-night");
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <div id="status"></div>
   <div id="score-root">
     <div id="loop-overlay"></div>
     <div id="measure-highlight"></div>
@@ -836,6 +846,22 @@
     }
   }
 
+  function emitStage(stage, detail) {
+    try {
+      if (window.OstinaBridge && window.OstinaBridge.onLoadingStage) {
+        window.OstinaBridge.onLoadingStage(stage, detail || "");
+      }
+    } catch (e) {}
+  }
+
+  function yieldFrame(fn) {
+    if (typeof window.requestAnimationFrame === "function") {
+      window.requestAnimationFrame(function () { setTimeout(fn, 0); });
+    } else {
+      setTimeout(fn, 0);
+    }
+  }
+
   function doRender(musicXml, sheetTheme, zoomScale) {
     if (!toolkit) return;
     lastFullXml = musicXml;
@@ -845,15 +871,20 @@
     currentZoom = zoomScale || 1.0;
     applyThemeCss(sheetTheme);
     teardownObserver();
-    statusEl.style.display = "flex";
-    statusEl.textContent = "Engraving score...";
+    statusEl.style.display = "none";
+    emitStage("ENGRAVING_PAGES", "loadData");
 
+    yieldFrame(function () {
+      doRenderEngraveStep(musicXml);
+    });
+  }
+
+  function doRenderEngraveStep(musicXml) {
     try {
       configureToolkitOptions(currentZoom);
 
       var ok = toolkit.loadData(musicXml);
       if (!ok) {
-        statusEl.textContent = "Verovio could not parse score";
         if (window.OstinaBridge && window.OstinaBridge.onRenderError) {
           window.OstinaBridge.onRenderError("Verovio loadData returned false");
         }
@@ -867,6 +898,20 @@
       pageOffsetLeft = new Array(pageCount + 1);
       lastHighlightMeasureId = "";
       lastScrolledSystemY = -1;
+
+      emitStage("PREPARING_AUDIO", "pages=" + pageCount);
+      yieldFrame(function () {
+        doRenderAudioAndTimemapStep(musicXml);
+      });
+    } catch (err) {
+      if (window.OstinaBridge && window.OstinaBridge.onRenderError) {
+        window.OstinaBridge.onRenderError(String(err && err.message ? err.message : err));
+      }
+    }
+  }
+
+  function doRenderAudioAndTimemapStep(musicXml) {
+    try {
 
       // Collect printed (compact) measure IDs AND compact noteIds by (measureIdx, qstampOffset)
       // from Pass 1 SVG timeline before any unfolding so repeats/voltas keep note-by-note cursor sync.
@@ -1070,7 +1115,6 @@
         );
       }
     } catch (err) {
-      statusEl.textContent = "Error: " + (err && err.message ? err.message : err);
       if (window.OstinaBridge && window.OstinaBridge.onRenderError) {
         window.OstinaBridge.onRenderError(String(err && err.message ? err.message : err));
       }
@@ -1079,18 +1123,23 @@
 
   function initVerovio() {
     try {
+      emitStage("INITIALIZING_ENGINE", "wasm-ready");
       toolkit = new window.verovio.toolkit();
-      statusEl.textContent = "Ready";
-      if (pendingRequest) {
-        var req = pendingRequest;
-        pendingRequest = null;
-        doRender(req.xml, req.theme, req.zoom);
-      }
+      statusEl.style.display = "none";
       if (window.OstinaBridge && window.OstinaBridge.onEngineReady) {
         window.OstinaBridge.onEngineReady();
       }
+      if (pendingRequest) {
+        var req = pendingRequest;
+        pendingRequest = null;
+        yieldFrame(function () {
+          doRender(req.xml, req.theme, req.zoom);
+        });
+      }
     } catch (err) {
-      statusEl.textContent = "Init failed: " + err;
+      if (window.OstinaBridge && window.OstinaBridge.onRenderError) {
+        window.OstinaBridge.onRenderError("Init failed: " + err);
+      }
     }
   }
 
@@ -1230,14 +1279,19 @@
     }
   };
 
+  emitStage("INITIALIZING_ENGINE", "boot");
   if (window.verovio && window.verovio.module) {
     if (window.verovio.module.calledRun) {
-      initVerovio();
+      yieldFrame(initVerovio);
     } else {
-      window.verovio.module.onRuntimeInitialized = initVerovio;
+      window.verovio.module.onRuntimeInitialized = function () {
+        yieldFrame(initVerovio);
+      };
     }
   } else {
-    statusEl.textContent = "Verovio bundle missing";
+    if (window.OstinaBridge && window.OstinaBridge.onRenderError) {
+      window.OstinaBridge.onRenderError("Verovio bundle missing");
+    }
   }
 })();
 </script>

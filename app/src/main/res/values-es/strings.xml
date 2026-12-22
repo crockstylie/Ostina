@@ -304,4 +304,22 @@
     <string name="info_privacy_body">Ostina no tiene permiso INTERNET, ni anuncios, ni rastreadores, ni Firebase, ni cuentas en la nube. Nearby Connections es estrictamente local P2P y solo se solicita al abrir una sala.</string>
     <string name="info_licenses_title">Código abierto y Créditos</string>
     <string name="info_license_gpl">Ostina es software libre bajo licencia GNU GPLv3.</string>
+
+    <!-- Lot 7.1: Acordeón del mixer y visibilidad global -->
+    <string name="mixer_show_all">Mostrar todo</string>
+    <string name="mixer_hide_all">Ocultar todo</string>
+    <string name="mixer_visible_count">%1$d / %2$d visibles</string>
+    <string name="mixer_visible_first">Visibles primero</string>
+    <string name="track_visibility_isolate">Mostrar solo esta pista</string>
+    <string name="reader_all_tracks_hidden_title">Todas las pistas están ocultas</string>
+    <string name="reader_all_tracks_hidden_subtitle">La reproducción de audio sigue activa. Muestra todo o abre el mezclador.</string>
+    <string name="reader_open_mixer">Abrir mezclador</string>
+
+    <!-- Lot 7.2: Carga progresiva Verovio -->
+    <string name="loading_stage_reading">Leyendo archivo…</string>
+    <string name="loading_stage_engine">Iniciando motor de grabado…</string>
+    <string name="loading_stage_engraving">Grabando páginas…</string>
+    <string name="loading_stage_audio">Preparando audio y sincro…</string>
+    <string name="loading_stage_ready">Listo</string>
+    <string name="loading_score_slow_hint">Las partituras grandes con varias voces pueden tardar unos segundos sin conexión.</string>
 </resources>

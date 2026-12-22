@@ -26,6 +26,7 @@ import fr.antoinehory.ostina.domain.model.SheetThemeMode
 import fr.antoinehory.ostina.domain.playback.MeasureHitBox
 import fr.antoinehory.ostina.domain.playback.PlaybackStatus
 import fr.antoinehory.ostina.domain.playback.ScoreAudioEngine
+import fr.antoinehory.ostina.domain.playback.ScoreLoadingStage
 import fr.antoinehory.ostina.domain.playback.ScoreRenderRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -268,6 +269,23 @@ fun VerovioScoreHostView(
                         @JavascriptInterface
                         fun onEngineReady() {
                             Log.i(TAG, "Verovio WASM engine initialized offline")
+                            viewportEngine?.updateLoadingStage(ScoreLoadingStage.ENGRAVING_PAGES)
+                        }
+
+                        @JavascriptInterface
+                        fun onLoadingStage(stage: String, detail: String) {
+                            val mapped = when (stage.uppercase()) {
+                                "READING_FILE" -> ScoreLoadingStage.READING_FILE
+                                "INITIALIZING_ENGINE" -> ScoreLoadingStage.INITIALIZING_ENGINE
+                                "ENGRAVING_PAGES" -> ScoreLoadingStage.ENGRAVING_PAGES
+                                "PREPARING_AUDIO" -> ScoreLoadingStage.PREPARING_AUDIO
+                                "READY" -> ScoreLoadingStage.READY
+                                else -> null
+                            } ?: return
+                            if (detail.isNotBlank()) {
+                                Log.d(TAG, "Verovio loading stage=$mapped detail=$detail")
+                            }
+                            viewportEngine?.updateLoadingStage(mapped)
                         }
 
                         @JavascriptInterface
@@ -277,10 +295,10 @@ fun VerovioScoreHostView(
                             measureBoxesJson: String
                         ) {
                             scope.launch(Dispatchers.Default) {
+                                viewportEngine?.updateLoadingStage(ScoreLoadingStage.PREPARING_AUDIO)
                                 // 1. Parse timemap & measure hitboxes
                                 viewportEngine?.updateTimemapFromJson(timemapJson)
                                 val boxes = parseMeasureBoxes(measureBoxesJson)
-                                viewportEngine?.markLayoutReady(boxes)
 
                                 // 2. Feed exact MIDI from the SAME Verovio instance to native TSF engine
                                 if (midiBase64.isNotBlank() && audioEngine != null) {
@@ -295,6 +313,8 @@ fun VerovioScoreHostView(
                                         Log.e(TAG, "MIDI Base64 decode failed", err)
                                     }
                                 }
+
+                                viewportEngine?.markLayoutReady(boxes)
 
                                 launch(Dispatchers.Main) {
                                     onLayoutReady()
@@ -330,7 +350,12 @@ fun VerovioScoreHostView(
                 )
 
                 webViewRef = this
-                loadUrl(VEROVIO_LOCAL_URL)
+                val initialTheme = if (renderRequest.displayOptions.sheetTheme == SheetThemeMode.NIGHT) {
+                    "NIGHT"
+                } else {
+                    "PAPER"
+                }
+                loadUrl("$VEROVIO_LOCAL_URL?theme=$initialTheme")
             }
         },
         update = {

@@ -33,6 +33,11 @@
 - **Chiffres tabulaires (`fontFeatureSettings = "tnum"`)** obligatoires sur : compteurs de mesures, BPM, pourcentages tempo, valeurs dB, compteur de pistes, code PIN Nearby.
 - **Rayons de courbure** : cartes `16.dp`, boutons/inputs `12.dp`, BottomSheets `24.dp` (coins supérieurs), puces & FAB `CircleShape` (`999.dp`).
 
+### 1.4. Icônes Vectorielles Individuelles d'Instruments (Lot 7 — `ADR-019`)
+- Silhouettes vectorielles XML monochromes `24×24 dp` (`res/drawable/ic_inst_*.xml`) fidèles à la DA Minimaliste × Obsidienne/Limetine.
+- Couverture individuelle de chaque profil d'`InstrumentCatalog` (incluant **Cornemuse** `ic_inst_bagpipe.xml`) + **Percussions** (`ic_inst_percussion.xml`), avec fallback par famille (`ic_instrument_*.xml`).
+- Réutilisées de façon cohérente dans `MixerSheet`, `TransposeSheet`, `SettingsScreen` et `NearbyLobbyScreen`.
+
 ---
 
 ## 2. Spécification Écran par Écran
@@ -64,6 +69,8 @@ Barre de navigation inférieure présente sur `LibraryScreen`, `PlaylistsScreen`
   - Bouton **Verrou anti-touche** (`🔓 / 🔒`, passe en Limetine quand actif + discret bandeau d'état désactivant zoom et sélection de boucle).
 - **Zone Partition (~80 % de la hauteur)** :
   - Hôte Verovio SVG plein cadre, repères de section cliquables (`[A]`, `[B]`, `[C]`) pour boucler en 1 tap, surlignage Limetine translucide (`rgba(180,230,25,0.18)` + liseré haut `#B4E619`) sur les mesures bouclées, curseur vertical Limetine.
+  - **Overlay de chargement progressif (`ScoreEngravingOverlay` — Lot 7)** : fond assorti au thème partition (`PAPER`/`NIGHT`, zéro flash blanc, zéro texte HTML brut `"Loading Verovio"`), portées squelettes animées, barre de progression Limetine par étape (*Lecture → Initialisation moteur → Gravure → Audio*), message rassurant après `2,5 s` sur les gros conducteurs multi-voix et fondu sortant fluide dès `READY`.
+  - **État « Toutes les pistes masquées » (Lot 7)** : vue sobre centrée au-dessus du lecteur (*« Toutes les pistes sont masquées »* + actions rapides *Tout afficher* / *Ouvrir le Mixer*), sans interrompre la synthèse audio.
 - **Bandeau de boucle active** (affiché uniquement si une boucle A/B est définie, juste au-dessus du dock) :
   - `🔁 Mes. A → B` + bascule rapide **Boucle progressive (`70% → 100%`)** + bouton `×` pour effacer.
 - **Mini tiroir Tempo** (dépliable au-dessus du dock au tap sur le bouton Tempo) :
@@ -78,11 +85,10 @@ Barre de navigation inférieure présente sur `LibraryScreen`, `PlaylistsScreen`
 ### 2.5. `MixerSheet` (BottomSheet — max ~62 % hauteur)
 - Laisse la partie supérieure de la partition visible au-dessus du scrim.
 - **En-tête** : titre *Mixer « Focus 1 Clic »* + sous-titre dynamique `Fond compensé : -14 dB (1/√N)`.
-- **Cartes Pistes** :
-  - Nom de la piste + gain effectif calculé en temps réel (`0.0 dB`, `-18.8 dB`, `-∞ dB`).
-  - **Bouton Focus Limetine** à cycle 3 états : Tap 1 = `FOCUS` (piste à `0 dB`, fond compensé en $1/\sqrt{N}$), Tap 2 = `SOLO` (autres à `-∞ dB`), Tap 3 = `Normal`.
-  - Bouton **Mute (`M`)** dédié (rouge doux si actif).
-  - Fader logarithmique continu (`-48 dB .. 0 dB`).
+- **Contrôles globaux de visibilité (Lot 7)** : barre compacte **`Tout afficher` / `Tout masquer`** en 1 tap au-dessus des pistes (autorise le masquage complet des voix).
+- **Cartes Pistes (comportement accordéon — Lot 7)** :
+  - **Piste visible (dépliée)** : icône individuelle d'instrument + nom + gain effectif temps réel (`0.0 dB`, `-18.8 dB`, `-∞ dB`), bouton œil (`Visibility`), **bouton Focus Limetine** à cycle 3 états (Tap 1 = `FOCUS`, Tap 2 = `SOLO`, Tap 3 = `Normal`), bouton **Mute (`M`)** dédié (rouge doux si actif), fader logarithmique continu (`-48 dB .. 0 dB`), Panoramique et Solo.
+  - **Piste masquée (repliée)** : dès le tap sur `VisibilityOff`, la carte se referme avec une animation douce (`AnimatedVisibility` / `animateContentSize`) sur **une seule ligne compacte (`~48.dp`)** : œil barré, icône d'instrument, nom grisé, dB/badge discret, Mute. Ré-afficher l'œil la redéploie intégralement.
 - **Pied de tiroir** : slider global d'atténuation du fond (`-24 dB .. -6 dB`) + ligne SoundFont active (`TimGM6mb.sf2`) avec action **Importer `.sf2`**.
 
 ### 2.6. `TransposeSheet` (BottomSheet — max ~65 % hauteur)

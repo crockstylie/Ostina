@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Clarinet -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M10.5,2h3l-0.4,15.5l2.4,4.5h-7l2.4,-4.5L10.5,2zM12,6a0.9,0.9 0 1,0 0,1.8A0.9,0.9 0 0,0 12,6zM12,9.2a0.9,0.9 0 1,0 0,1.8A0.9,0.9 0 0,0 12,9.2zM12,12.4a0.9,0.9 0 1,0 0,1.8A0.9,0.9 0 0,0 12,12.4z" />
+</vector>

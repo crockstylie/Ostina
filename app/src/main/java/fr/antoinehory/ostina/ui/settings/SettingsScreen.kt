@@ -217,7 +217,7 @@ fun SettingsScreen(
                             }
                             if (matchedProfile != null) {
                                 Icon(
-                                    painter = painterResource(matchedProfile.family.iconRes()),
+                                    painter = painterResource(matchedProfile.iconRes()),
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(22.dp)
@@ -1078,21 +1078,33 @@ private fun InstrumentPickerDialog(
                             }
                         }
                         items(profiles, key = { it.id }) { profile ->
+                            val isSelected = profile.displayName.equals(currentLabel, ignoreCase = true)
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (profile.displayName.equals(currentLabel, ignoreCase = true)) {
+                                color = if (isSelected) {
                                     OstinaColors.Limetine.copy(alpha = 0.16f)
                                 } else MaterialTheme.colorScheme.surfaceVariant,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { onSelect(profile.displayName) }
                             ) {
-                                Text(
-                                    text = profile.displayName,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        painter = painterResource(profile.iconRes()),
+                                        contentDescription = null,
+                                        tint = if (isSelected) OstinaColors.Limetine else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = profile.displayName,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
                             }
                         }
                     }

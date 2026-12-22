@@ -93,11 +93,18 @@ object MusicXmlPartFilter {
             pruneEmptyPartGroups(partList)
         }
 
-        // 2. Filtrer les <part> masquées
-        parts.filter { it.getAttribute("id") !in keptPartIds }
-            .forEach { root.removeChild(it) }
+        // 2. Migrer sans doublon les marqueurs système des <part> masquées vers la nouvelle 1re <part> visible
+        val keptParts = parts.filter { it.getAttribute("id") in keptPartIds }
+        val hiddenParts = parts.filter { it.getAttribute("id") !in keptPartIds }
+        val newFirstVisiblePart = keptParts.firstOrNull()
+        if (newFirstVisiblePart != null && hiddenParts.isNotEmpty()) {
+            migrateSystemMarkers(doc, hiddenParts, newFirstVisiblePart)
+        }
 
-        // 3. Filtrer les <staff> pour les parties multi-portées (ex. piano 2 portées)
+        // 3. Filtrer les <part> masquées
+        hiddenParts.forEach { root.removeChild(it) }
+
+        // 4. Filtrer les <staff> pour les parties multi-portées (ex. piano 2 portées)
         for (part in root.childElements("part")) {
             val partId = part.getAttribute("id")
             val requestedStaves = visibleStavesByPartId[partId] ?: continue
@@ -252,11 +259,12 @@ object MusicXmlPartFilter {
 
                     "direction" -> {
                         val staffNum = el.firstChildText("staff")?.trim()?.toIntOrNull()
-                        if (staffNum != null && staffNum !in remap) {
+                        val isSharedSystemDir = isSystemDirection(el)
+                        if (staffNum != null && staffNum !in remap && !isSharedSystemDir) {
                             toRemove.add(el)
                         } else if (staffNum != null) {
                             el.firstChildElement("staff")?.let { staffEl ->
-                                if (singleStaff) {
+                                if (singleStaff || isSharedSystemDir && staffNum !in remap) {
                                     el.removeChild(staffEl)
                                 } else {
                                     staffEl.textContent = (remap[staffNum] ?: 1).toString()
@@ -269,6 +277,110 @@ object MusicXmlPartFilter {
 
             toRemove.forEach { if (it.parentNode === measure) measure.removeChild(it) }
         }
+    }
+
+    /**
+     * Migre sans doublon les marqueurs de niveau système (reprises, voltas, bar-style spéciaux,
+     * repères, tempo/métronome, Segno/Coda/D.C./D.S./Fine) des parties masquées vers la nouvelle
+     * première partie visible (`ADR-018`). Les `<dynamics>` ne sont pas dupliquées.
+     */
+    private fun migrateSystemMarkers(
+        doc: Document,
+        hiddenParts: List<Element>,
+        targetPart: Element
+    ) {
+        val targetMeasures = targetPart.childElements("measure")
+        if (targetMeasures.isEmpty()) return
+
+        for (hiddenPart in hiddenParts) {
+            val sourceMeasures = hiddenPart.childElements("measure")
+            val count = minOf(sourceMeasures.size, targetMeasures.size)
+            for (mIdx in 0 until count) {
+                val srcM = sourceMeasures[mIdx]
+                val dstM = targetMeasures[mIdx]
+
+                // A. Barlines système (repeat, ending, bar-style spécial)
+                for (srcBl in srcM.childElements("barline")) {
+                    val hasRepeat = srcBl.firstChildElement("repeat") != null
+                    val hasEnding = srcBl.firstChildElement("ending") != null
+                    val barStyle = srcBl.firstChildText("bar-style")?.trim()?.lowercase()
+                    val hasSpecialStyle = barStyle == "light-heavy" || barStyle == "light-light"
+                    if (!hasRepeat && !hasEnding && !hasSpecialStyle) continue
+
+                    val loc = srcBl.getAttribute("location").ifBlank { "right" }
+                    val existingBl = dstM.childElements("barline").firstOrNull {
+                        it.getAttribute("location").ifBlank { "right" } == loc
+                    }
+                    if (existingBl == null) {
+                        val imported = doc.importNode(srcBl, true) as Element
+                        if (loc == "left") {
+                            dstM.insertBefore(imported, dstM.firstChild)
+                        } else {
+                            dstM.appendChild(imported)
+                        }
+                    } else {
+                        if (hasRepeat && existingBl.firstChildElement("repeat") == null) {
+                            existingBl.appendChild(doc.importNode(srcBl.firstChildElement("repeat")!!, true))
+                        }
+                        if (hasEnding && existingBl.firstChildElement("ending") == null) {
+                            existingBl.appendChild(doc.importNode(srcBl.firstChildElement("ending")!!, true))
+                        }
+                        if (hasSpecialStyle && existingBl.firstChildElement("bar-style") == null) {
+                            existingBl.appendChild(doc.importNode(srcBl.firstChildElement("bar-style")!!, true))
+                        }
+                    }
+                }
+
+                // B. Directions de niveau système (sans dupliquer ni écraser les <dynamics> propres à la partie cible)
+                val existingDirKeys = dstM.childElements("direction")
+                    .mapNotNull { systemDirectionKey(it) }
+                    .toMutableSet()
+                val insertionAnchor = dstM.firstChildElement("note")
+                for (srcDir in srcM.childElements("direction")) {
+                    val key = systemDirectionKey(srcDir) ?: continue
+                    if (key in existingDirKeys) continue
+                    val clone = doc.importNode(srcDir, true) as Element
+                    clone.firstChildElement("staff")?.let { clone.removeChild(it) }
+                    if (insertionAnchor != null) {
+                        dstM.insertBefore(clone, insertionAnchor)
+                    } else {
+                        dstM.appendChild(clone)
+                    }
+                    existingDirKeys.add(key)
+                }
+            }
+        }
+    }
+
+    private fun isSystemDirection(dirElem: Element): Boolean = systemDirectionKey(dirElem) != null
+
+    /**
+     * Retourne une clé de déduplication si la `<direction>` est de niveau système, ou `null`
+     * sinon (ex. `<dynamics>` individuelles non migrées pour éviter tout doublon).
+     */
+    private fun systemDirectionKey(dirElem: Element): String? {
+        val dirType = dirElem.firstChildElement("direction-type")
+        dirType?.firstChildText("rehearsal")?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            return "rehearsal:$it"
+        }
+        dirType?.firstChildElement("metronome")?.let {
+            return "metronome:${it.textContent?.trim().orEmpty()}"
+        }
+        dirElem.firstChildElement("sound")?.getAttribute("tempo")?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            return "tempo:$it"
+        }
+        if (dirType?.firstChildElement("segno") != null) return "segno"
+        if (dirType?.firstChildElement("coda") != null) return "coda"
+        dirType?.firstChildText("words")?.trim()?.takeIf { it.isNotEmpty() }?.let { words ->
+            val lw = words.lowercase()
+            if (lw.contains("d.c.") || lw.contains("da capo") ||
+                lw.contains("d.s.") || lw.contains("dal segno") ||
+                lw == "fine" || lw.contains("to coda") || lw.contains("al coda")
+            ) {
+                return "nav:$lw"
+            }
+        }
+        return null
     }
 
     /** Supprime les paires `<part-group type="start"/> ... <part-group type="stop"/>` devenues vides. */

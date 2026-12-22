@@ -1,5 +1,6 @@
 package fr.antoinehory.ostina.domain.parser
 
+import fr.antoinehory.ostina.domain.model.MeasureDirection
 import fr.antoinehory.ostina.domain.model.ScoreDocument
 import fr.antoinehory.ostina.domain.model.ScoreEvent
 
@@ -76,12 +77,16 @@ object MusicXmlSerializer {
                 }
 
                 val sortedVoices = measure.voices.toSortedMap()
+                val dirsByEvent = measure.directions.groupBy { it.beforeEventIndex }
                 var prevVoiceDuration = 0
                 for ((voiceNum, events) in sortedVoices) {
                     if (prevVoiceDuration > 0) {
                         appendLine("""      <backup><duration>$prevVoiceDuration</duration></backup>""")
                     }
-                    for (event in events) {
+                    events.forEachIndexed { evIdx, event ->
+                        if (voiceNum == 1) {
+                            dirsByEvent[evIdx]?.forEach { appendDirection(it) }
+                        }
                         when (event) {
                             is ScoreEvent.Rest -> {
                                 appendLine("""      <note>""")
@@ -94,32 +99,131 @@ object MusicXmlSerializer {
                                 appendLine("""        <voice>$voiceNum</voice>""")
                                 appendLine("""        <type>${event.noteType}</type>""")
                                 repeat(event.dots) { appendLine("""        <dot/>""") }
+                                event.tuplet?.let { t ->
+                                    appendLine("""        <time-modification>""")
+                                    appendLine("""          <actual-notes>${t.actualNotes}</actual-notes>""")
+                                    appendLine("""          <normal-notes>${t.normalNotes}</normal-notes>""")
+                                    if (!t.normalType.isNullOrBlank()) {
+                                        appendLine("""          <normal-type>${escapeXml(t.normalType)}</normal-type>""")
+                                    }
+                                    appendLine("""        </time-modification>""")
+                                }
+                                if (event.tupletMarks.isNotEmpty() || event.hasFermata) {
+                                    appendLine("""        <notations>""")
+                                    for (tm in event.tupletMarks) {
+                                        appendLine("""          <tuplet type="${tm.type}" number="${tm.number}"/>""")
+                                    }
+                                    if (event.hasFermata) appendLine("""          <fermata/>""")
+                                    appendLine("""        </notations>""")
+                                }
                                 appendLine("""      </note>""")
                             }
                             is ScoreEvent.NoteGroup -> {
-                                event.pitches.forEachIndexed { pIdx, pitch ->
+                                val isGrace = event.graceType != null
+                                event.notes.forEachIndexed { nIdx, scoreNote ->
+                                    val pitch = scoreNote.pitch
                                     appendLine("""      <note>""")
-                                    if (pIdx > 0) appendLine("""        <chord/>""")
+                                    if (isGrace) {
+                                        if (event.graceType.slash) {
+                                            appendLine("""        <grace slash="yes"/>""")
+                                        } else {
+                                            appendLine("""        <grace/>""")
+                                        }
+                                    }
+                                    if (nIdx > 0) appendLine("""        <chord/>""")
                                     appendLine("""        <pitch>""")
                                     appendLine("""          <step>${pitch.step}</step>""")
                                     if (pitch.alter != 0) appendLine("""          <alter>${pitch.alter}</alter>""")
                                     appendLine("""          <octave>${pitch.octave}</octave>""")
                                     appendLine("""        </pitch>""")
-                                    appendLine("""        <duration>${event.durationTicks}</duration>""")
-                                    if (event.tieStart) appendLine("""        <tie type="start"/>""")
-                                    if (event.tieStop) appendLine("""        <tie type="stop"/>""")
+                                    // Les petites notes (grace notes) ne doivent JAMAIS porter de <duration>
+                                    if (!isGrace) {
+                                        appendLine("""        <duration>${event.durationTicks}</duration>""")
+                                    }
+                                    if (scoreNote.tieStop) appendLine("""        <tie type="stop"/>""")
+                                    if (scoreNote.tieStart) appendLine("""        <tie type="start"/>""")
                                     appendLine("""        <voice>$voiceNum</voice>""")
                                     appendLine("""        <type>${event.noteType}</type>""")
                                     repeat(event.dots) { appendLine("""        <dot/>""") }
+                                    if (!isGrace) {
+                                        event.tuplet?.let { t ->
+                                            appendLine("""        <time-modification>""")
+                                            appendLine("""          <actual-notes>${t.actualNotes}</actual-notes>""")
+                                            appendLine("""          <normal-notes>${t.normalNotes}</normal-notes>""")
+                                            if (!t.normalType.isNullOrBlank()) {
+                                                appendLine("""          <normal-type>${escapeXml(t.normalType)}</normal-type>""")
+                                            }
+                                            appendLine("""        </time-modification>""")
+                                        }
+                                    }
+                                    val isMainNote = nIdx == 0
+                                    val hasTies = scoreNote.tieStop || scoreNote.tieStart
+                                    val hasNotations = hasTies || (isMainNote && (
+                                        event.slurs.isNotEmpty() ||
+                                            event.tupletMarks.isNotEmpty() ||
+                                            event.articulations.isNotEmpty() ||
+                                            event.ornaments.isNotEmpty() ||
+                                            event.hasFermata ||
+                                            event.tremolo != null ||
+                                            event.glissandoType != null
+                                        ))
+                                    if (hasNotations) {
+                                        appendLine("""        <notations>""")
+                                        if (scoreNote.tieStop) appendLine("""          <tied type="stop"/>""")
+                                        if (scoreNote.tieStart) appendLine("""          <tied type="start"/>""")
+                                        if (isMainNote) {
+                                            for (slur in event.slurs) {
+                                                appendLine("""          <slur type="${slur.type}" number="${slur.number}"/>""")
+                                            }
+                                            for (tm in event.tupletMarks) {
+                                                appendLine("""          <tuplet type="${tm.type}" number="${tm.number}"/>""")
+                                            }
+                                            if (event.articulations.isNotEmpty()) {
+                                                appendLine("""          <articulations>""")
+                                                for (art in event.articulations) {
+                                                    appendLine("""            <${escapeXml(art)}/>""")
+                                                }
+                                                appendLine("""          </articulations>""")
+                                            }
+                                            if (event.ornaments.isNotEmpty() || event.tremolo != null) {
+                                                appendLine("""          <ornaments>""")
+                                                for (orn in event.ornaments) {
+                                                    when (orn) {
+                                                        "wavy-line-start" -> appendLine("""            <wavy-line type="start"/>""")
+                                                        "wavy-line-stop" -> appendLine("""            <wavy-line type="stop"/>""")
+                                                        else -> appendLine("""            <${escapeXml(orn)}/>""")
+                                                    }
+                                                }
+                                                event.tremolo?.let { strokes ->
+                                                    appendLine("""            <tremolo>$strokes</tremolo>""")
+                                                }
+                                                appendLine("""          </ornaments>""")
+                                            }
+                                            if (event.hasFermata) appendLine("""          <fermata/>""")
+                                            event.glissandoType?.let { gt ->
+                                                appendLine("""          <glissando type="$gt"/>""")
+                                            }
+                                        }
+                                        appendLine("""        </notations>""")
+                                    }
                                     appendLine("""      </note>""")
                                 }
                             }
                         }
                     }
-                    prevVoiceDuration = events.sumOf { it.durationTicks }
+                    if (voiceNum == 1) {
+                        dirsByEvent.filterKeys { it >= events.size }.values.flatten().forEach { appendDirection(it) }
+                    }
+                    // Les petites notes (grace notes) ont une durée de 0 tick (exclues de <backup>)
+                    prevVoiceDuration = events.sumOf { ev ->
+                        if (ev is ScoreEvent.NoteGroup && ev.graceType != null) 0 else ev.durationTicks
+                    }
                 }
-                if (measure.endRepeat || measure.endingStopType != null) {
+                if (measure.endRepeat || measure.endingStopType != null || measure.barStyleRight != null) {
                     appendLine("""      <barline location="right">""")
+                    measure.barStyleRight?.let { style ->
+                        appendLine("""        <bar-style>${escapeXml(style)}</bar-style>""")
+                    }
                     if (measure.endingStopType != null) {
                         val endNum = activeEndingNumber ?: measure.endingStartNumber ?: "1"
                         appendLine("""        <ending number="${escapeXml(endNum)}" type="${escapeXml(measure.endingStopType)}"/>""")
@@ -135,6 +239,37 @@ object MusicXmlSerializer {
             appendLine("""  </part>""")
         }
         appendLine("""</score-partwise>""")
+    }
+
+    private fun StringBuilder.appendDirection(dir: MeasureDirection) {
+        when {
+            dir.dynamic != null -> {
+                appendLine("""      <direction placement="below"><direction-type><dynamics><${escapeXml(dir.dynamic)}/></dynamics></direction-type></direction>""")
+            }
+            dir.wedgeType != null -> {
+                appendLine("""      <direction placement="below"><direction-type><wedge type="${escapeXml(dir.wedgeType)}"/></direction-type></direction>""")
+            }
+            dir.markerType == "segno" -> {
+                appendLine("""      <direction placement="above"><direction-type><segno/></direction-type></direction>""")
+            }
+            dir.markerType == "coda" -> {
+                appendLine("""      <direction placement="above"><direction-type><coda/></direction-type></direction>""")
+            }
+            dir.markerType == "fine" -> {
+                appendLine("""      <direction placement="above"><direction-type><words>Fine</words></direction-type><sound fine="yes"/></direction>""")
+            }
+            dir.markerType == "tocoda" -> {
+                appendLine("""      <direction placement="above"><direction-type><words>To Coda</words></direction-type><sound tocoda="yes"/></direction>""")
+            }
+            dir.jumpText != null -> {
+                val soundTag = when (dir.jumpSoundAttr) {
+                    "dacapo" -> """<sound dacapo="yes"/>"""
+                    "dalsegno" -> """<sound dalsegno="yes"/>"""
+                    else -> ""
+                }
+                appendLine("""      <direction placement="above"><direction-type><words>${escapeXml(dir.jumpText)}</words></direction-type>$soundTag</direction>""")
+            }
+        }
     }
 
     private fun escapeXml(input: String): String = input

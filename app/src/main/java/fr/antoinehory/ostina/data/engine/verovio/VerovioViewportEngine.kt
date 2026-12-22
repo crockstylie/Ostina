@@ -4,6 +4,7 @@ import fr.antoinehory.ostina.domain.model.LoopRange
 import fr.antoinehory.ostina.domain.model.ScoreDisplayOptions
 import fr.antoinehory.ostina.domain.model.SheetThemeMode
 import fr.antoinehory.ostina.domain.playback.MeasureHitBox
+import fr.antoinehory.ostina.domain.playback.ScoreLoadingStage
 import fr.antoinehory.ostina.domain.playback.ScoreRenderRequest
 import fr.antoinehory.ostina.domain.playback.ScoreTimemapEntry
 import fr.antoinehory.ostina.domain.playback.ScoreViewportEngine
@@ -28,6 +29,9 @@ class VerovioViewportEngine : ScoreViewportEngine {
     private val _layoutReady = MutableStateFlow(false)
     override val layoutReady: StateFlow<Boolean> = _layoutReady.asStateFlow()
 
+    private val _loadingStage = MutableStateFlow(ScoreLoadingStage.IDLE)
+    override val loadingStage: StateFlow<ScoreLoadingStage> = _loadingStage.asStateFlow()
+
     private val _measureBounds = MutableStateFlow<List<MeasureHitBox>>(emptyList())
     override val measureBounds: StateFlow<List<MeasureHitBox>> = _measureBounds.asStateFlow()
 
@@ -45,6 +49,7 @@ class VerovioViewportEngine : ScoreViewportEngine {
 
     override fun loadMusicXml(xml: String, displayOptions: ScoreDisplayOptions) {
         _layoutReady.value = false
+        _loadingStage.value = ScoreLoadingStage.INITIALIZING_ENGINE
         _timemap.value = emptyList()
         _measureStartTimesMs.value = emptyList()
         _timemapDurationMs.value = 0L
@@ -54,6 +59,11 @@ class VerovioViewportEngine : ScoreViewportEngine {
             displayOptions = displayOptions,
             revision = ++revisionCounter
         )
+    }
+
+    /** Met à jour l'étape courante du chargement progressif (remontée depuis `OstinaBridge`). */
+    fun updateLoadingStage(stage: ScoreLoadingStage) {
+        _loadingStage.value = stage
     }
 
     /** Met à jour uniquement le SVG affiché (ex. filtre voix/portées) sans recharger le MIDI ni la timemap. */
@@ -105,6 +115,7 @@ class VerovioViewportEngine : ScoreViewportEngine {
     override fun markLayoutReady(bounds: List<MeasureHitBox>) {
         _measureBounds.value = bounds
         _layoutReady.value = true
+        _loadingStage.value = ScoreLoadingStage.READY
     }
 
     fun updateTimemapFromJson(timemapJson: String) {

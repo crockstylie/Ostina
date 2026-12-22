@@ -55,26 +55,103 @@ data class PitchValue(
     val octave: Int
 )
 
+/** Note individuelle dans un accord / groupe de notes (porte ses propres liaisons de prolongation). */
+data class ScoreNote(
+    val pitch: PitchValue,
+    val tieStart: Boolean = false,
+    val tieStop: Boolean = false
+)
+
+/** Marque de liaison d'expression / phrasé (Slur, niveaux 1..6). */
+data class SlurMark(
+    val type: String, // "start" | "stop"
+    val number: Int = 1
+)
+
+/** Type de petite note (Grace note) à durée rythmique nulle (`0` tick). */
+enum class GraceType(val slash: Boolean) {
+    ACCIACCATURA(slash = true),
+    APPOGGIATURA(slash = false),
+    GRACE(slash = false)
+}
+
+/** Ratio de n-olet (ex. triolet: actual=3, normal=2). */
+data class TupletInfo(
+    val actualNotes: Int,
+    val normalNotes: Int,
+    val normalType: String? = null
+)
+
+/** Borne visuelle `<notations><tuplet type="start|stop" number="..."/>`. */
+data class TupletMark(
+    val type: String, // "start" | "stop"
+    val number: Int = 1
+)
+
+/** Direction musicale (nuance, soufflet, repère Segno/Coda/Fine, saut D.C./D.S.). */
+data class MeasureDirection(
+    val dynamic: String? = null,
+    val wedgeType: String? = null,     // "crescendo" | "diminuendo" | "stop"
+    val markerType: String? = null,    // "segno" | "coda" | "fine" | "tocoda"
+    val jumpText: String? = null,
+    val jumpSoundAttr: String? = null, // "dacapo" | "dalsegno" | "fine" | "tocoda"
+    val beforeEventIndex: Int = 0
+)
+
 /** Événement rythmique dans une voix (note/accord ou silence). */
 sealed interface ScoreEvent {
     val durationTicks: Int
-    val noteType: String // whole, half, quarter, eighth, 16th, 32nd, 64th
+    val noteType: String // whole, half, quarter, eighth, 16th, 32nd, 64th, 128th
     val dots: Int
+    val tuplet: TupletInfo?
+    val tupletMarks: List<TupletMark>
+    val hasFermata: Boolean
 
     data class NoteGroup(
-        val pitches: List<PitchValue>,
+        val notes: List<ScoreNote>,
         override val durationTicks: Int,
         override val noteType: String = "quarter",
         override val dots: Int = 0,
-        val tieStart: Boolean = false,
-        val tieStop: Boolean = false
-    ) : ScoreEvent
+        val graceType: GraceType? = null,
+        override val tuplet: TupletInfo? = null,
+        override val tupletMarks: List<TupletMark> = emptyList(),
+        val slurs: List<SlurMark> = emptyList(),
+        val articulations: List<String> = emptyList(),
+        val ornaments: List<String> = emptyList(),
+        override val hasFermata: Boolean = false,
+        val tremolo: Int? = null,
+        val glissandoType: String? = null
+    ) : ScoreEvent {
+        /** Compatibilité ascendante : liste des hauteurs de l'accord. */
+        val pitches: List<PitchValue> get() = notes.map { it.pitch }
+        /** Compatibilité ascendante : vrai si au moins une note de l'accord démarre une liaison. */
+        val tieStart: Boolean get() = notes.any { it.tieStart }
+        /** Compatibilité ascendante : vrai si au moins une note de l'accord termine une liaison. */
+        val tieStop: Boolean get() = notes.any { it.tieStop }
+
+        constructor(
+            pitches: List<PitchValue>,
+            durationTicks: Int,
+            noteType: String = "quarter",
+            dots: Int = 0,
+            tieStart: Boolean = false,
+            tieStop: Boolean = false
+        ) : this(
+            notes = pitches.map { ScoreNote(it, tieStart = tieStart, tieStop = tieStop) },
+            durationTicks = durationTicks,
+            noteType = noteType,
+            dots = dots
+        )
+    }
 
     data class Rest(
         override val durationTicks: Int,
         override val noteType: String = "quarter",
         override val dots: Int = 0,
-        val isFullMeasure: Boolean = false
+        val isFullMeasure: Boolean = false,
+        override val tuplet: TupletInfo? = null,
+        override val tupletMarks: List<TupletMark> = emptyList(),
+        override val hasFermata: Boolean = false
     ) : ScoreEvent
 }
 
@@ -91,7 +168,9 @@ data class ScoreMeasure(
     val endingStartNumber: String? = null, // ex. "1", "2", "1, 2"
     val endingStopType: String? = null,    // "stop" ou "discontinue"
     val endingText: String? = null,        // ex. "1.", "2."
+    val barStyleRight: String? = null,     // ex. "light-heavy", "light-light"
     val rehearsalMark: String? = null,
+    val directions: List<MeasureDirection> = emptyList(),
     val voices: Map<Int, List<ScoreEvent>> = emptyMap()
 )
 

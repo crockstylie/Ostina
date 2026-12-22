@@ -306,4 +306,22 @@
     <string name="info_privacy_body">Ostina has no INTERNET permission, no ads, no trackers, no Firebase, and no cloud accounts. Nearby Connections is strictly local peer-to-peer and only requested when you open a rehearsal room.</string>
     <string name="info_licenses_title">Open Source &amp; Credits</string>
     <string name="info_license_gpl">Ostina is free software licensed under GNU GPLv3.</string>
+
+    <!-- Lot 7.1: Mixer accordion & global visibility -->
+    <string name="mixer_show_all">Show all</string>
+    <string name="mixer_hide_all">Hide all</string>
+    <string name="mixer_visible_count">%1$d / %2$d visible</string>
+    <string name="mixer_visible_first">Visible first</string>
+    <string name="track_visibility_isolate">Show only this track</string>
+    <string name="reader_all_tracks_hidden_title">All tracks are hidden</string>
+    <string name="reader_all_tracks_hidden_subtitle">Audio playback stays active. Show all tracks or open the mixer to choose voices.</string>
+    <string name="reader_open_mixer">Open mixer</string>
+
+    <!-- Lot 7.2: Progressive Verovio loading -->
+    <string name="loading_stage_reading">Reading score file…</string>
+    <string name="loading_stage_engine">Starting engraving engine…</string>
+    <string name="loading_stage_engraving">Engraving pages…</string>
+    <string name="loading_stage_audio">Preparing audio &amp; sync…</string>
+    <string name="loading_stage_ready">Ready</string>
+    <string name="loading_score_slow_hint">Large multi-voice scores may take a few seconds to engrave offline.</string>
 </resources>

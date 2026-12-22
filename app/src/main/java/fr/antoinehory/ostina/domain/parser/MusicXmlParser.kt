@@ -1,14 +1,20 @@
 package fr.antoinehory.ostina.domain.parser
 
+import fr.antoinehory.ostina.domain.model.GraceType
 import fr.antoinehory.ostina.domain.model.ImportWarning
+import fr.antoinehory.ostina.domain.model.MeasureDirection
 import fr.antoinehory.ostina.domain.model.PitchValue
 import fr.antoinehory.ostina.domain.model.RehearsalSection
 import fr.antoinehory.ostina.domain.model.ScoreDocument
 import fr.antoinehory.ostina.domain.model.ScoreEvent
 import fr.antoinehory.ostina.domain.model.ScoreFormat
 import fr.antoinehory.ostina.domain.model.ScoreMeasure
+import fr.antoinehory.ostina.domain.model.ScoreNote
 import fr.antoinehory.ostina.domain.model.ScorePart
 import fr.antoinehory.ostina.domain.model.ScoreTrackInfo
+import fr.antoinehory.ostina.domain.model.SlurMark
+import fr.antoinehory.ostina.domain.model.TupletInfo
+import fr.antoinehory.ostina.domain.model.TupletMark
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 import org.xml.sax.InputSource
@@ -193,6 +199,8 @@ object MusicXmlParser {
         var endingStartNumber: String? = null
         var endingStopType: String? = null
         var endingText: String? = null
+        var barStyleRight: String? = null
+        val directions = mutableListOf<MeasureDirection>()
         val voices = linkedMapOf<Int, MutableList<ScoreEvent>>()
 
         var node: Node? = mElem.firstChild
@@ -200,6 +208,11 @@ object MusicXmlParser {
             if (node is Element) {
                 when (node.tagName) {
                     "barline" -> {
+                        val location = node.getAttribute("location").trim().lowercase()
+                        val barStyle = node.firstChildText("bar-style")?.trim()?.lowercase()
+                        if (!barStyle.isNullOrEmpty() && location != "left" && barStyle != "regular") {
+                            barStyleRight = barStyle
+                        }
                         val repeat = node.firstChildElement("repeat")
                         when (repeat?.getAttribute("direction")) {
                             "forward" -> startRepeat = true
@@ -228,7 +241,8 @@ object MusicXmlParser {
                         }
                     }
                     "direction" -> {
-                        val soundTempo = node.firstChildElement("sound")?.getAttribute("tempo")?.toDoubleOrNull()
+                        val soundElem = node.firstChildElement("sound")
+                        val soundTempo = soundElem?.getAttribute("tempo")?.toDoubleOrNull()
                         if (soundTempo != null && soundTempo > 0) {
                             tempoBpm = soundTempo.toInt()
                         }
@@ -236,15 +250,108 @@ object MusicXmlParser {
                         dirType?.firstChildText("rehearsal")?.trim()?.takeIf { it.isNotEmpty() }?.let {
                             rehearsalMark = it
                         }
+                        val beforeIdx = voices[1]?.size ?: 0
+                        dirType?.firstChildElement("dynamics")?.let { dynElem ->
+                            var dNode: Node? = dynElem.firstChild
+                            while (dNode != null) {
+                                if (dNode is Element) {
+                                    directions += MeasureDirection(dynamic = dNode.tagName, beforeEventIndex = beforeIdx)
+                                    break
+                                }
+                                dNode = dNode.nextSibling
+                            }
+                        }
+                        dirType?.firstChildElement("wedge")?.getAttribute("type")?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }?.let {
+                            directions += MeasureDirection(wedgeType = it, beforeEventIndex = beforeIdx)
+                        }
+                        if (dirType?.firstChildElement("segno") != null) {
+                            directions += MeasureDirection(markerType = "segno", beforeEventIndex = beforeIdx)
+                        }
+                        if (dirType?.firstChildElement("coda") != null) {
+                            directions += MeasureDirection(markerType = "coda", beforeEventIndex = beforeIdx)
+                        }
+                        dirType?.firstChildText("words")?.trim()?.takeIf { it.isNotEmpty() }?.let { words ->
+                            val lw = words.lowercase()
+                            when {
+                                lw.contains("d.c.") || lw.contains("da capo") ->
+                                    directions += MeasureDirection(jumpText = words, jumpSoundAttr = "dacapo", beforeEventIndex = beforeIdx)
+                                lw.contains("d.s.") || lw.contains("dal segno") ->
+                                    directions += MeasureDirection(jumpText = words, jumpSoundAttr = "dalsegno", beforeEventIndex = beforeIdx)
+                                lw == "fine" ->
+                                    directions += MeasureDirection(markerType = "fine", beforeEventIndex = beforeIdx)
+                                lw.contains("to coda") || lw.contains("al coda") ->
+                                    directions += MeasureDirection(markerType = "tocoda", beforeEventIndex = beforeIdx)
+                            }
+                        }
                     }
                     "note" -> {
                         val voiceNum = node.firstChildText("voice")?.toIntOrNull() ?: 1
-                        val duration = node.firstChildText("duration")?.toIntOrNull() ?: divisions
+                        val graceElem = node.firstChildElement("grace")
+                        val isGrace = graceElem != null
+                        val graceType = if (isGrace) {
+                            if (graceElem.getAttribute("slash").equals("yes", ignoreCase = true)) {
+                                GraceType.ACCIACCATURA
+                            } else {
+                                GraceType.GRACE
+                            }
+                        } else null
+                        val duration = if (isGrace) 0 else (node.firstChildText("duration")?.toIntOrNull() ?: divisions)
                         val type = node.firstChildText("type")?.trim().orEmpty().ifBlank { "quarter" }
                         val dots = node.childElements("dot").size
                         val isChord = node.firstChildElement("chord") != null
                         val isRest = node.firstChildElement("rest") != null
                         val list = voices.getOrPut(voiceNum) { mutableListOf() }
+
+                        val tupletInfo = node.firstChildElement("time-modification")?.let { tm ->
+                            val actual = tm.firstChildText("actual-notes")?.toIntOrNull()?.coerceAtLeast(1)
+                            val normal = tm.firstChildText("normal-notes")?.toIntOrNull()?.coerceAtLeast(1)
+                            val normalType = tm.firstChildText("normal-type")?.trim()?.takeIf { it.isNotEmpty() }
+                            if (actual != null && normal != null) TupletInfo(actual, normal, normalType) else null
+                        }
+
+                        val notationsElem = node.firstChildElement("notations")
+                        val tupletMarks = notationsElem?.childElements("tuplet")?.mapNotNull { t ->
+                            val tType = t.getAttribute("type").trim().lowercase()
+                            if (tType == "start" || tType == "stop") {
+                                TupletMark(tType, t.getAttribute("number").toIntOrNull() ?: 1)
+                            } else null
+                        }.orEmpty()
+                        val slurs = notationsElem?.childElements("slur")?.mapNotNull { s ->
+                            val sType = s.getAttribute("type").trim().lowercase()
+                            if (sType == "start" || sType == "stop") {
+                                SlurMark(sType, s.getAttribute("number").toIntOrNull()?.coerceIn(1, 6) ?: 1)
+                            } else null
+                        }.orEmpty()
+                        val hasFermata = notationsElem?.firstChildElement("fermata") != null
+                        val glissandoType = notationsElem?.firstChildElement("glissando")
+                            ?.getAttribute("type")?.trim()?.lowercase()?.takeIf { it == "start" || it == "stop" }
+                        val articulations = notationsElem?.firstChildElement("articulations")?.let { artElem ->
+                            val tags = mutableListOf<String>()
+                            var aNode: Node? = artElem.firstChild
+                            while (aNode != null) {
+                                if (aNode is Element) tags += aNode.tagName
+                                aNode = aNode.nextSibling
+                            }
+                            tags
+                        }.orEmpty()
+                        val ornamentsList = mutableListOf<String>()
+                        var tremoloStrokes: Int? = null
+                        notationsElem?.firstChildElement("ornaments")?.let { ornElem ->
+                            var oNode: Node? = ornElem.firstChild
+                            while (oNode != null) {
+                                if (oNode is Element) {
+                                    when (oNode.tagName) {
+                                        "tremolo" -> tremoloStrokes = oNode.textContent?.trim()?.toIntOrNull() ?: 1
+                                        "wavy-line" -> {
+                                            val wt = oNode.getAttribute("type").trim().lowercase()
+                                            ornamentsList += if (wt == "stop") "wavy-line-stop" else "wavy-line-start"
+                                        }
+                                        else -> ornamentsList += oNode.tagName
+                                    }
+                                }
+                                oNode = oNode.nextSibling
+                            }
+                        }
 
                         if (isRest) {
                             val fullMeasure = node.firstChildElement("rest")?.getAttribute("measure") == "yes"
@@ -252,7 +359,10 @@ object MusicXmlParser {
                                 durationTicks = duration,
                                 noteType = type,
                                 dots = dots,
-                                isFullMeasure = fullMeasure
+                                isFullMeasure = fullMeasure,
+                                tuplet = tupletInfo,
+                                tupletMarks = tupletMarks,
+                                hasFermata = hasFermata
                             )
                         } else {
                             val pitchElem = node.firstChildElement("pitch")
@@ -269,20 +379,34 @@ object MusicXmlParser {
                                 else -> 4
                             }
                             val pitch = PitchValue(step = step, alter = alter, octave = octave)
-                            val tieStart = node.childElements("tie").any { it.getAttribute("type") == "start" }
-                            val tieStop = node.childElements("tie").any { it.getAttribute("type") == "stop" }
+                            val tiedElems = notationsElem?.childElements("tied").orEmpty()
+                            val tieStart = node.childElements("tie").any { it.getAttribute("type") == "start" } ||
+                                tiedElems.any { it.getAttribute("type") == "start" }
+                            val tieStop = node.childElements("tie").any { it.getAttribute("type") == "stop" } ||
+                                tiedElems.any { it.getAttribute("type") == "stop" }
+                            val scoreNote = ScoreNote(pitch = pitch, tieStart = tieStart, tieStop = tieStop)
 
                             if (isChord && list.isNotEmpty() && list.last() is ScoreEvent.NoteGroup) {
                                 val prev = list.removeAt(list.lastIndex) as ScoreEvent.NoteGroup
-                                list += prev.copy(pitches = prev.pitches + pitch)
+                                list += prev.copy(
+                                    notes = prev.notes + scoreNote,
+                                    slurs = if (slurs.isEmpty()) prev.slurs else prev.slurs + slurs
+                                )
                             } else {
                                 list += ScoreEvent.NoteGroup(
-                                    pitches = listOf(pitch),
+                                    notes = listOf(scoreNote),
                                     durationTicks = duration,
                                     noteType = type,
                                     dots = dots,
-                                    tieStart = tieStart,
-                                    tieStop = tieStop
+                                    graceType = graceType,
+                                    tuplet = tupletInfo,
+                                    tupletMarks = tupletMarks,
+                                    slurs = slurs,
+                                    articulations = articulations,
+                                    ornaments = ornamentsList,
+                                    hasFermata = hasFermata,
+                                    tremolo = tremoloStrokes,
+                                    glissandoType = glissandoType
                                 )
                             }
                         }
@@ -304,7 +428,9 @@ object MusicXmlParser {
             endingStartNumber = endingStartNumber,
             endingStopType = endingStopType,
             endingText = endingText,
+            barStyleRight = barStyleRight,
             rehearsalMark = rehearsalMark,
+            directions = directions,
             voices = voices
         )
     }

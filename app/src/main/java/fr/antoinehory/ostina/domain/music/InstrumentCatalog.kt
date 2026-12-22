@@ -355,6 +355,21 @@ object InstrumentCatalog {
         keywords = listOf("basson", "bassoon", "fagott")
     )
 
+    val BAGPIPE = InstrumentProfile(
+        id = "bagpipe",
+        displayName = "Cornemuse (Bagpipe)",
+        shortName = "Corn.",
+        family = InstrumentFamily.WOODWIND,
+        writtenOffsetSemitones = 0,
+        writtenOffsetDiatonic = 0,
+        fifthsOffset = 0,
+        defaultClef = ClefSpec("G", 2),
+        comfortRangeMidi = 67..81,
+        extremeRangeMidi = 65..84,
+        midiPrograms = setOf(109),
+        keywords = listOf("cornemuse", "bagpipe", "bagpipes", "biniou", "dudelsack", "gaita", "cabrette")
+    )
+
     val VIOLIN = InstrumentProfile(
         id = "violin",
         displayName = "Violon / Vielle à roue (Ut)",
@@ -512,6 +527,7 @@ object InstrumentCatalog {
         RECORDER_ALTO,
         OBOE,
         BASSOON,
+        BAGPIPE,
         VIOLIN,
         VIOLA,
         CELLO,
@@ -592,6 +608,7 @@ object InstrumentCatalog {
         if (lower.contains("flûte") || lower.contains("flute")) return FLUTE_C
         if (lower.contains("hautbois") || lower.contains("oboe")) return OBOE
         if (lower.contains("basson") || lower.contains("bassoon")) return BASSOON
+        if (lower.contains("cornemuse") || lower.contains("bagpipe") || lower.contains("biniou") || lower.contains("dudelsack") || lower.contains("gaita") || lower.contains("cabrette")) return BAGPIPE
         if (lower.contains("violoncelle") || lower.contains("cello")) return CELLO
         if (lower.contains("viola") || (lower.contains("alto") && clefSign.equals("C", ignoreCase = true))) return VIOLA
         if (lower.contains("violon") || lower.contains("violin") || lower.contains("vielle")) return VIOLIN

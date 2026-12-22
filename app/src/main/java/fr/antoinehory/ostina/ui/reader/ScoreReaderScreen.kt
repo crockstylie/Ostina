@@ -104,7 +104,9 @@ fun ScoreReaderRoute(
     nearbySyncLeaderName: String? = null,
     isNearbySyncPaused: Boolean = false,
     onToggleNearbySyncPause: () -> Unit = {},
-    onRejoinNearbySync: () -> Unit = {}
+    onRejoinNearbySync: () -> Unit = {},
+    keepScreenOnEnabled: Boolean = true,
+    ecoModeEnabled: Boolean = true
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val renderRequest by viewModel.renderRequest.collectAsStateWithLifecycle()
@@ -182,6 +184,8 @@ fun ScoreReaderRoute(
         onRejoinNearbySync = onRejoinNearbySync,
         audioEngine = viewModel.audioEngine,
         viewportEngine = viewModel.viewportEngine as? VerovioViewportEngine,
+        keepScreenOnEnabled = keepScreenOnEnabled,
+        ecoModeEnabled = ecoModeEnabled,
         modifier = modifier
     )
 }
@@ -257,7 +261,9 @@ fun ScoreReaderScreen(
     onToggleNearbySyncPause: () -> Unit = {},
     onRejoinNearbySync: () -> Unit = {},
     audioEngine: ScoreAudioEngine? = null,
-    viewportEngine: VerovioViewportEngine? = null
+    viewportEngine: VerovioViewportEngine? = null,
+    keepScreenOnEnabled: Boolean = true,
+    ecoModeEnabled: Boolean = true
 ) {
     val sheetBg = if (uiState.sheetTheme == SheetThemeMode.NIGHT) {
         OstinaColors.SheetNight
@@ -267,18 +273,18 @@ fun ScoreReaderScreen(
 
     // Mode Éco Pupitre : abaisse la luminosité à 15 % après 120 s en pause
     val isPlaying = uiState.playbackStatus == PlaybackStatus.PLAYING
-    LaunchedEffect(isPlaying, uiState.isEcoDimmed, uiState.scoreDocument) {
-        if (!isPlaying && !uiState.isEcoDimmed && uiState.scoreDocument != null) {
+    LaunchedEffect(isPlaying, uiState.isEcoDimmed, uiState.scoreDocument, ecoModeEnabled) {
+        if (ecoModeEnabled && !isPlaying && !uiState.isEcoDimmed && uiState.scoreDocument != null) {
             delay(120_000L.milliseconds)
             onEcoDimmedChanged(true)
         }
     }
     val context = LocalContext.current
-    DisposableEffect(uiState.isEcoDimmed) {
+    DisposableEffect(uiState.isEcoDimmed, ecoModeEnabled) {
         val window = (context as? Activity)?.window
         if (window != null) {
             val params = window.attributes
-            params.screenBrightness = if (uiState.isEcoDimmed) {
+            params.screenBrightness = if (ecoModeEnabled && uiState.isEcoDimmed) {
                 0.15f
             } else {
                 WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
@@ -297,7 +303,7 @@ fun ScoreReaderScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .keepScreenOn()
+            .then(if (keepScreenOnEnabled) Modifier.keepScreenOn() else Modifier)
             .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {

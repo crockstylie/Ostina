@@ -1,0 +1,18 @@
+Ostina é uma estante digital 100 % offline criada para bandas, grupos, orquestras e músicos a solo.
+
+Importe partituras MusicXML (.musicxml, .xml, .mxl) e MuseScore (.mscz, .mscx v3/v4), leia com gravação vetorial Verovio, isole a sua voz num toque com o misturador Focus e partilhe setlists diretamente no ensaio sem Internet nem contas na nuvem.
+
+FUNCIONALIDADES
+• Gravação vetorial Verovio (temas Papel e Noite independentes, zoom infinito)
+• Motor nativo C++ TinySoundFont + AAudio (SoundFonts .sf2 próprias + teste Lá 440)
+• Misturador acústico Focus 1 toque (curva dB + compensação 1/√N, Solo, Silenciar, Pan)
+• Loops A→B, secções, metrónomo, contagem inicial e treinador de tempo
+• Assistente de Transposição (30 instrumentos / 5 famílias) com tessitura e sugestão ±8va
+• Setlists ordenadas, grupos, favoritos e importação em lote (99+ ficheiros, pastas, .zip)
+• Suporte a pedais Bluetooth HID com antirresalto e mapeamento configurável
+• Conforto em estante: ecrã ligado, modo Eco e bloqueio tátil
+• Partilha local Nearby P2P (salas PIN, Maestro/Colab, Sync) e arquivos .ostina
+
+PRIVACIDADE E CÓDIGO ABERTO
+• Sem permissão INTERNET, sem anúncios, sem rastreadores, sem Firebase, sem contas
+• Software livre sob licença GNU GPLv3

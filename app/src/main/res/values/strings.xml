@@ -98,8 +98,8 @@
     <string name="library_group_hint">Group (e.g. Fanfare, Medieval…)</string>
     <string name="library_delete_score">Delete score</string>
     <string name="library_add_to_setlist">Add to setlist</string>
-    <string name="library_settings_soon">Settings (Lot 6)</string>
-    <string name="library_info_soon">About (Lot 6)</string>
+    <string name="library_settings_soon">Settings</string>
+    <string name="library_info_soon">About</string>
 
     <string name="playlists_title">Setlists</string>
     <string name="playlists_new">New</string>
@@ -231,4 +231,79 @@
     <string name="library_rename_group_label">New group name</string>
     <string name="playlists_rename">Rename</string>
     <string name="playlists_rename_title">Rename setlist</string>
+
+    <!-- Lot 6: ShareScreen, SettingsScreen, InfoScreen & Instrument Families -->
+    <string name="nav_share">Share</string>
+    <string name="share_title">Share &amp; Export</string>
+    <string name="share_subtitle_connected">Nearby P2P connected • .ostina export ready</string>
+    <string name="share_subtitle_offline">Offline • .ostina export always available</string>
+    <string name="share_search_hint">Search score, setlist, group…</string>
+
+    <string name="nearby_offline_badge">100% Offline • Nearby P2P</string>
+    <string name="nearby_edit_profile_hint">Tap to edit your musician profile in Settings</string>
+
+    <string name="instrument_family_brass">Brass</string>
+    <string name="instrument_family_woodwind">Woodwinds</string>
+    <string name="instrument_family_strings">Strings</string>
+    <string name="instrument_family_keyboard_fretted">Keyboard &amp; Plucked</string>
+    <string name="instrument_family_voice">Voice</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="settings_preview_title">Live theme preview</string>
+    <string name="settings_section_profile">Musician profile</string>
+    <string name="settings_choose_instrument">Choose instrument</string>
+    <string name="settings_custom_instrument">Custom instrument name</string>
+    <string name="settings_change">Change</string>
+    <string name="settings_section_display">Display &amp; Themes</string>
+    <string name="settings_ui_theme">App theme</string>
+    <string name="settings_theme_obsidian">Obsidian</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_default_sheet_theme">Default score theme</string>
+    <string name="settings_default_zoom">Default zoom</string>
+    <string name="settings_autoscroll">Anticipated auto-scroll</string>
+    <string name="settings_autoscroll_sub">Smoothly scrolls ahead of the playback cursor</string>
+    <string name="settings_section_stand">Stand &amp; Battery</string>
+    <string name="settings_keep_screen_on">Keep screen on</string>
+    <string name="settings_keep_screen_on_sub">Prevents sleep while reading a score</string>
+    <string name="settings_eco_mode">Eco stand mode</string>
+    <string name="settings_eco_mode_sub">Dims to 15% after 120s paused; first tap wakes</string>
+    <string name="settings_default_touch_lock">Start with touch lock</string>
+    <string name="settings_default_touch_lock_sub">Disables accidental zoom and loop taps</string>
+    <string name="settings_section_audio">Audio &amp; Practice</string>
+    <string name="settings_test_a440">Test A440</string>
+    <string name="settings_test_a440_error">Could not play test tone</string>
+    <string name="settings_sf2_external_hint">Download open-source SoundFonts (browser), then import .sf2:</string>
+    <string name="settings_default_enharmonic">Default enharmonic spelling</string>
+    <string name="settings_pedal_title">Bluetooth HID pedal mapping</string>
+    <string name="settings_pedal_next">Right / Page Down</string>
+    <string name="settings_pedal_prev">Left / Page Up</string>
+    <string name="settings_pedal_center">Space / Enter</string>
+    <string name="settings_pedal_action_prev">Prev</string>
+    <string name="settings_pedal_action_play">Play</string>
+    <string name="settings_pedal_action_next">Next</string>
+    <string name="settings_section_backup">Backups &amp; Restore</string>
+    <string name="settings_last_backup">Last export: %1$s</string>
+    <string name="settings_never_backed_up">No backup exported yet</string>
+    <string name="settings_backup_reminder">Backup advised</string>
+    <string name="settings_restore_backup">Restore .ostina</string>
+    <string name="settings_section_language">Language</string>
+    <string name="settings_reset_only">Reset settings (keep library)</string>
+    <string name="settings_reset_confirm_title">Reset all settings?</string>
+    <string name="settings_reset_confirm_msg">Only app preferences will be reset. Your Room library, scores, setlists, and presets stay untouched.</string>
+    <string name="settings_reset_action">Reset</string>
+    <string name="settings_reset_done">Settings reset</string>
+
+    <string name="info_title">About Ostina</string>
+    <string name="info_version_label">Version %1$s</string>
+    <string name="info_tagline">Offline music stand, Focus mixer &amp; local rehearsal sharing</string>
+    <string name="info_support_title">Support &amp; Rating</string>
+    <string name="info_rate_play">Rate 5 stars on Google Play</string>
+    <string name="info_donate_paypal">Support via PayPal</string>
+    <string name="info_author_title">Author &amp; Links</string>
+    <string name="info_more_apps">More apps by Crock on Play Store</string>
+    <string name="info_privacy_title">100% Offline Privacy</string>
+    <string name="info_privacy_body">Ostina has no INTERNET permission, no ads, no trackers, no Firebase, and no cloud accounts. Nearby Connections is strictly local peer-to-peer and only requested when you open a rehearsal room.</string>
+    <string name="info_licenses_title">Open Source &amp; Credits</string>
+    <string name="info_license_gpl">Ostina is free software licensed under GNU GPLv3.</string>
 </resources>

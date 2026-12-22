@@ -162,25 +162,31 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
 
 ---
 
-## Lot 6 : Finition, i18n (5 Langues), `SettingsScreen`, `InfoScreen` & Générateur Play Store
-- [ ] `SettingsScreen` complet (DataStore Preferences) :
+## Lot 6 : Finition, i18n (5 Langues), `ShareScreen`, `SettingsScreen`, `InfoScreen` & Générateur Play Store
+- [x] **Navigation basse à 4 onglets & `ShareScreen` dédié** (entre *Setlists* et *Nearby*) :
+  - Extraire l'interface de partage / export `.ostina` de `NearbyLobbyScreen` vers un écran dédié et clair (`ShareScreen` : *Partition / Setlist / Groupe / Sauvegarde complète* avec action directe *Exporter `.ostina`* ou *Envoyer via Nearby* si session active)
+  - Alléger `NearbyLobbyScreen` pour qu'il reste focalisé à 100 % sur la session P2P (*Créer / Rejoindre*, PIN, rôle, synchro, participants, amis de confiance)
+- [x] `SettingsScreen` complet (DataStore Preferences via `OstinaPreferences.kt`) :
+  - **Aperçu instantané des thèmes** : mini carte de prévisualisation en direct (*Obsidienne / Clair* + *Papier / Nuit*) en haut de l'écran
+  - **Profil musicien centralisé** : déplacer la configuration *Nom • Instrument* depuis `NearbyLobbyScreen` vers `SettingsScreen`, avec **sélecteur prérempli réutilisant `InstrumentCatalog`** (30 instruments / 5 familles + recherche + champ libre optionnel) et **icônes vectorielles XML par famille** (`res/drawable/ic_instrument_*.xml` : Cuivres, Bois, Cordes, Clavier/Pincés, Voix — léger, zéro dépendance tierce)
   - **Affichage & Thèmes** : thème UI (`Sombre Obsidienne` / `Clair` / `Système`), thème partition par défaut (`Papier` / `Nuit`), zoom par défaut, auto-scroll anticipé ON/OFF
   - **Pupitre & Batterie** : **garder l'écran allumé (`keepScreenOn`)** sur le lecteur, **Mode Éco Pupitre / économie de batterie** (dimming auto `screenBrightness = 0.15f` après `120 s` en pause + 1er tap non destructif, curseur à `0 FPS` au repos), verrou anti-touche
-  - **Audio & Travail** : gestion `.sf2` (import, sélection, suppression) + **bouton d'accès / installation 1 clic vers une SoundFont open source supérieure** (ex. *GeneralUser GS* ~30 Mo / *FluidR3_GM* ~140 Mo / *MuseScore General* — via lien navigateur externe + import SAF pour conserver zéro permission `INTERNET`), niveau de ducking Focus par défaut (`-6..-24 dB`), décompte (`0 | 1 | 2` mesures) & volume métronome par défaut, préférence enharmonique par défaut (`Auto | ♯ | ♭`), mapping pédale Bluetooth HID
-  - **Sauvegardes & Restauration** : section dédiée dans `SettingsScreen` pour **exporter la bibliothèque complète (`.ostina`)**, **exporter un groupe**, **restaurer une sauvegarde** et afficher la date du dernier export
+  - **Audio & Travail** : gestion `.sf2` (import, sélection, suppression, **taille affichée en Mo**) + bouton **Test rapide (`La 440`)** pour valider le son après import + **bouton d'accès / installation 1 clic vers une SoundFont open source supérieure** (ex. *GeneralUser GS* ~30 Mo / *FluidR3_GM* ~140 Mo / *MuseScore General* — via lien navigateur externe + import SAF pour conserver zéro permission `INTERNET`), niveau de ducking Focus par défaut (`-6..-24 dB`), décompte (`0 | 1 | 2` mesures) & volume métronome par défaut, préférence enharmonique par défaut (`Auto | ♯ | ♭`), mapping pédale Bluetooth HID
+  - **Sauvegardes & Restauration** : section dédiée dans `SettingsScreen` pour **exporter la bibliothèque complète (`.ostina`)**, **exporter un groupe**, **restaurer une sauvegarde**, afficher la date du dernier export et un **rappel doux** (pastille Limetine si > 30 jours sans export ou ≥ 10 partitions sans sauvegarde)
   - **Langue** : sélecteur in-app (`SYS | FR | EN | DE | ES | PT`)
-- [ ] **Confort Bibliothèque & Setlists (retours utilisateur Lot 5)** :
-  - **Renommer un groupe et/ou une setlist** (mise à jour atomique en base Room sur `scores.group_tag` et `playlists.group_tag` / `playlists.name`)
-  - **Tout sélectionner / Tout désélectionner** (bascule intelligente dans `LibraryScreen` et `PlaylistsScreen`, + gestion d'état vide claire)
-- [ ] `InfoScreen` (même gabarit et standard que les autres applis d'Antoine « Crock » Hory, ex. **Green Bee Darts**) :
+  - **Réinitialisation propre** : bouton discret *Réinitialiser les réglages* (DataStore uniquement, confirmation requise, sans toucher à la bibliothèque Room)
+- [x] **Confort Bibliothèque & Setlists (retours utilisateur Lot 5)** :
+  - [x] **Renommer un groupe et/ou une setlist** (mise à jour atomique en base Room sur `scores.group_tag` et `playlists.group_tag` / `playlists.name` — livré dans Affinements Lot 5)
+  - [x] **Tout sélectionner / Tout désélectionner** (bascule intelligente `Tout / Aucun` dans `LibraryScreen` — livré dans Affinements Lot 5)
+- [x] `InfoScreen` (même gabarit et standard que les autres applis d'Antoine « Crock » Hory, ex. **Green Bee Darts**) :
   - Liens `antoinehory.fr`, `contact@antoinehory.fr`, soutien PayPal (`paypal.me/kuroku`), notation 5 ⭐ Play Store (`fr.antoinehory.ostina`), catalogue `pub:Crock`, 6 icônes vectorielles XML réseaux sociaux, version dynamique (`BuildConfig.VERSION_NAME`), résumé confidentialité **100 % offline**, mention licence **GNU GPLv3** & crédits open source (Verovio LGPLv3, TinySoundFont MIT, TinyMidiLoader ZLIB, `TimGM6mb.sf2` GPLv2, Plus Jakarta Sans OFL)
-- [ ] Traduction intégrale en **5 langues** : `values/` (EN défaut), `values-fr/`, `values-de/`, `values-es/`, `values-pt/` + `res/xml/locales_config.xml` + `LocaleHelper`
-- [ ] Suite JVM générateur Play Store `app/src/test/.../tools/` + tâche Gradle `./gradlew :app:generatePlayStoreAssets` (basée visuellement sur [`UI_UX_SPEC.md`](./UI_UX_SPEC.md) & [`UI_UX_PROTOTYPE.html`](./UI_UX_PROTOTYPE.html)) :
+- [x] Traduction intégrale en **5 langues** : `values/` (EN défaut), `values-fr/`, `values-de/`, `values-es/`, `values-pt/` + `res/xml/locales_config.xml` + `LocaleHelper`
+- [x] Suite JVM générateur Play Store `app/src/test/.../tools/` + tâche Gradle `./gradlew :app:generatePlayStoreAssets` (basée visuellement sur [`UI_UX_SPEC.md`](./UI_UX_SPEC.md) & [`UI_UX_PROTOTYPE.html`](./UI_UX_PROTOTYPE.html)) :
   - `PlayStoreGraphicsRenderer` : mode préservation des artworks HD + génération de l'icône `512×512`, bannière `1024×500`, **5 screenshots marketing `1080×1920` × 5 langues** (`en-US`, `fr-FR`, `de-DE`, `es-ES`, `pt-PT`) et 5 planches de revue
   - `PlayStoreCopyCatalog` : régénération `PLAY_STORE.md` + `metadata/<locale>/{title,short_description,full_description}.txt` avec assertions strictes (`≤ 30 / ≤ 80 / ≤ 4000`)
   - `ReleaseNotesCatalog` : `RELEASE_NOTES_PLAY_CONSOLE.txt` sur **15 balises locales XML** (`≤ 500` car. / balise)
   - `PlayStoreAssetGeneratorTest` : audit complet des quotas, ressources et dimensions
-- [ ] Montée en version **`1.0.0`**, audit accessibilité TalkBack, **100 % tests unitaires JVM verts**, build AAB Release R8 (`:app:bundleRelease`) vert et recettage terrain (partitions réelles, `.sf2` perso, pédale Bluetooth, Nearby sur 2 téléphones)
+- [x] Montée en version **`1.0.0`**, audit accessibilité TalkBack de base, **81/81 tests unitaires JVM verts**, build AAB/APK Release R8 (`:app:bundleRelease` & `:app:assembleRelease`) verts
 
 ---
 

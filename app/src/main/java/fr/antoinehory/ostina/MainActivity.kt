@@ -25,6 +25,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
@@ -43,9 +44,14 @@ import androidx.core.content.FileProvider
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import fr.antoinehory.ostina.data.engine.tsf.SoundFontTestTone
 import fr.antoinehory.ostina.data.engine.tsf.TsfNativeAudioEngine
+import fr.antoinehory.ostina.data.preferences.AppSettings
+import fr.antoinehory.ostina.data.preferences.AppThemeMode
+import fr.antoinehory.ostina.data.preferences.OstinaPreferences
 import fr.antoinehory.ostina.data.repository.LibraryRepository
 import fr.antoinehory.ostina.data.storage.SoundFontStorage
+import fr.antoinehory.ostina.ui.info.InfoScreen
 import fr.antoinehory.ostina.ui.library.BatchImportOptionsDialog
 import fr.antoinehory.ostina.ui.library.BatchImportProgressDialog
 import fr.antoinehory.ostina.ui.library.BatchImportReportDialog
@@ -63,8 +69,11 @@ import fr.antoinehory.ostina.ui.reader.PedalAction
 import fr.antoinehory.ostina.ui.reader.PedalKeyHandler
 import fr.antoinehory.ostina.ui.reader.ScoreReaderRoute
 import fr.antoinehory.ostina.ui.reader.ScoreReaderViewModel
+import fr.antoinehory.ostina.ui.settings.SettingsScreen
+import fr.antoinehory.ostina.ui.share.ShareScreen
 import fr.antoinehory.ostina.ui.theme.OstinaColors
 import fr.antoinehory.ostina.ui.theme.OstinaTheme
+import fr.antoinehory.ostina.ui.util.LocaleHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -80,16 +89,21 @@ class MainActivity : ComponentActivity() {
     private val nearbyViewModel: NearbyLobbyViewModel by viewModels()
     private val pedalKeyHandler = PedalKeyHandler()
     private var isReaderVisible: Boolean = false
+    private lateinit var preferences: OstinaPreferences
+    private lateinit var soundFontStorage: SoundFontStorage
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
+        preferences = OstinaPreferences(applicationContext)
+        soundFontStorage = SoundFontStorage(applicationContext)
+
         libraryViewModel.attachRepository(applicationContext)
         (readerViewModel.audioEngine as? TsfNativeAudioEngine)
             ?.attachContext(applicationContext)
-        readerViewModel.attachSoundFontStorage(SoundFontStorage(applicationContext))
+        readerViewModel.attachSoundFontStorage(soundFontStorage)
         libraryViewModel.getRepository()?.let { repo ->
             readerViewModel.attachLibraryRepository(repo)
             nearbyViewModel.attach(applicationContext, repo)
@@ -99,13 +113,23 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
+            val readerState by readerViewModel.uiState.collectAsStateWithLifecycle()
             val nearbyState by nearbyViewModel.sessionState.collectAsStateWithLifecycle()
             val trustedPeers by nearbyViewModel.trustedPeers.collectAsStateWithLifecycle()
+            val settings by preferences.appSettingsFlow.collectAsStateWithLifecycle(initialValue = AppSettings())
             var selectedTab by rememberSaveable { mutableStateOf(OstinaTab.LIBRARY) }
             var showReader by rememberSaveable { mutableStateOf(false) }
+            var showSettings by rememberSaveable { mutableStateOf(false) }
+            var showInfo by rememberSaveable { mutableStateOf(false) }
             var showImportChooser by remember { mutableStateOf(false) }
             isReaderVisible = showReader
             val snackbarHostState = remember { SnackbarHostState() }
+
+            LaunchedEffect(settings.pedalNextAction, settings.pedalPrevAction, settings.pedalCenterAction) {
+                pedalKeyHandler.nextKeyAction = settings.pedalNextAction
+                pedalKeyHandler.prevKeyAction = settings.pedalPrevAction
+                pedalKeyHandler.centerKeyAction = settings.pedalCenterAction
+            }
 
             val importMultiLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.OpenMultipleDocuments()
@@ -121,6 +145,11 @@ class MainActivity : ComponentActivity() {
                 contract = ActivityResultContracts.OpenDocument()
             ) { uri: Uri? ->
                 if (uri != null) handleSoundFontImportUri(uri)
+            }
+            val restoreBackupLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.OpenDocument()
+            ) { uri: Uri? ->
+                if (uri != null) handleRestoreBackupUri(uri)
             }
 
             LaunchedEffect(Unit) {
@@ -140,7 +169,12 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 nearbyViewModel.events.collect { event ->
                     when (event) {
-                        is NearbyUiEvent.ExportReady -> shareOstinaFile(event.file, event.title)
+                        is NearbyUiEvent.ExportReady -> {
+                            if (event.title == "Ostina Backup") {
+                                lifecycleScope.launch { preferences.recordBackupNow() }
+                            }
+                            shareOstinaFile(event.file, event.title)
+                        }
                         is NearbyUiEvent.Message -> snackbarHostState.showSnackbar(event.text)
                         is NearbyUiEvent.SyncReceived -> {
                             val sync = event.syncState
@@ -165,7 +199,13 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            OstinaTheme(darkTheme = true) {
+            val darkTheme = when (settings.appThemeMode) {
+                AppThemeMode.DARK -> true
+                AppThemeMode.LIGHT -> false
+                AppThemeMode.SYSTEM -> isSystemInDarkTheme()
+            }
+
+            OstinaTheme(darkTheme = darkTheme) {
                 if (showReader) {
                     BackHandler {
                         readerViewModel.closeReader()
@@ -183,8 +223,113 @@ class MainActivity : ComponentActivity() {
                             ?.takeIf { nearbyState.mode == fr.antoinehory.ostina.data.nearby.NearbySessionMode.CONNECTED_CLIENT },
                         isNearbySyncPaused = nearbyState.isLocalSyncPaused,
                         onToggleNearbySyncPause = nearbyViewModel::toggleLocalSyncPause,
-                        onRejoinNearbySync = nearbyViewModel::rejoinSync
+                        onRejoinNearbySync = nearbyViewModel::rejoinSync,
+                        keepScreenOnEnabled = settings.keepScreenOn,
+                        ecoModeEnabled = settings.ecoModeEnabled
                     )
+                } else if (showSettings) {
+                    BackHandler { showSettings = false }
+                    SettingsScreen(
+                        settings = settings,
+                        soundFonts = readerState.soundFonts,
+                        scoreCount = libraryState.allScores.size,
+                        groupTags = libraryState.groupTags,
+                        onBackClick = { showSettings = false },
+                        onUpdateProfile = { name, instrument ->
+                            nearbyViewModel.updateProfile(name, instrument)
+                        },
+                        onUpdateAppThemeMode = { mode ->
+                            lifecycleScope.launch { preferences.updateAppThemeMode(mode) }
+                        },
+                        onUpdateDefaultSheetTheme = { mode ->
+                            lifecycleScope.launch { preferences.updateDefaultSheetTheme(mode) }
+                        },
+                        onUpdateDefaultZoomScale = { zoom ->
+                            lifecycleScope.launch { preferences.updateDefaultZoomScale(zoom) }
+                        },
+                        onUpdateAutoScrollAnticipated = { enabled ->
+                            lifecycleScope.launch { preferences.updateAutoScrollAnticipated(enabled) }
+                        },
+                        onUpdateKeepScreenOn = { enabled ->
+                            lifecycleScope.launch { preferences.updateKeepScreenOn(enabled) }
+                        },
+                        onUpdateEcoModeEnabled = { enabled ->
+                            lifecycleScope.launch { preferences.updateEcoModeEnabled(enabled) }
+                        },
+                        onUpdateDefaultTouchLock = { enabled ->
+                            lifecycleScope.launch { preferences.updateDefaultTouchLock(enabled) }
+                        },
+                        onSelectSoundFont = { id ->
+                            readerViewModel.selectSoundFont(id)
+                            lifecycleScope.launch { preferences.updateActiveSoundFontId(id) }
+                        },
+                        onImportSoundFontClick = { sf2ImportLauncher.launch(arrayOf("*/*")) },
+                        onDeleteSoundFont = { id -> readerViewModel.deleteCustomSoundFont(id) },
+                        onTestSoundFontA440 = { id ->
+                            lifecycleScope.launch {
+                                val result = soundFontStorage.loadSoundFontBytes(id)
+                                result.onSuccess { bytes ->
+                                    SoundFontTestTone.playA440(bytes)
+                                        .onFailure { err ->
+                                            Toast.makeText(
+                                                this@MainActivity,
+                                                err.message ?: getString(R.string.settings_test_a440_error),
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                }.onFailure { err ->
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        err.message ?: getString(R.string.settings_test_a440_error),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        },
+                        onUpdateFocusDuckDb = { db ->
+                            lifecycleScope.launch { preferences.updateDefaultFocusDuckDb(db) }
+                        },
+                        onUpdateCountInBars = { bars ->
+                            lifecycleScope.launch { preferences.updateDefaultCountInBars(bars) }
+                        },
+                        onUpdateMetronomeVolume = { vol ->
+                            lifecycleScope.launch { preferences.updateDefaultMetronomeVolume(vol) }
+                        },
+                        onUpdateEnharmonic = { pref ->
+                            lifecycleScope.launch { preferences.updateDefaultEnharmonic(pref) }
+                        },
+                        onUpdatePedalNextAction = { act ->
+                            lifecycleScope.launch { preferences.updatePedalNextAction(act) }
+                        },
+                        onUpdatePedalPrevAction = { act ->
+                            lifecycleScope.launch { preferences.updatePedalPrevAction(act) }
+                        },
+                        onUpdatePedalCenterAction = { act ->
+                            lifecycleScope.launch { preferences.updatePedalCenterAction(act) }
+                        },
+                        onExportFullBackup = { nearbyViewModel.exportFullBackupFile() },
+                        onExportGroup = { tag -> nearbyViewModel.exportGroupFile(tag) },
+                        onRestoreBackupClick = { restoreBackupLauncher.launch(arrayOf("*/*")) },
+                        onUpdateLanguageTag = { tag ->
+                            lifecycleScope.launch {
+                                preferences.updateLanguageTag(tag)
+                                LocaleHelper.applyRuntimeLocale(this@MainActivity, tag)
+                            }
+                        },
+                        onResetSettingsOnly = {
+                            lifecycleScope.launch {
+                                preferences.resetSettingsOnly()
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    getString(R.string.settings_reset_done),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
+                    )
+                } else if (showInfo) {
+                    BackHandler { showInfo = false }
+                    InfoScreen(onBackClick = { showInfo = false })
                 } else {
                     if (selectedTab == OstinaTab.LIBRARY && libraryState.isSelectionMode) {
                         BackHandler { libraryViewModel.onClearSelection() }
@@ -253,20 +398,8 @@ class MainActivity : ComponentActivity() {
                                     onDeleteScore = libraryViewModel::deleteScore,
                                     onAddScoreToPlaylist = libraryViewModel::addScoreToPlaylist,
                                     onImportClick = { showImportChooser = true },
-                                    onSettingsPlaceholderClick = {
-                                        Toast.makeText(
-                                            this@MainActivity,
-                                            getString(R.string.library_settings_soon),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    },
-                                    onInfoPlaceholderClick = {
-                                        Toast.makeText(
-                                            this@MainActivity,
-                                            getString(R.string.library_info_soon),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
+                                    onSettingsPlaceholderClick = { showSettings = true },
+                                    onInfoPlaceholderClick = { showInfo = true }
                                 )
 
                                 OstinaTab.PLAYLISTS -> PlaylistsScreen(
@@ -284,32 +417,36 @@ class MainActivity : ComponentActivity() {
                                     }
                                 )
 
-                                OstinaTab.NEARBY -> NearbyLobbyScreen(
-                                    state = nearbyState,
-                                    trustedPeers = trustedPeers,
+                                OstinaTab.SHARE -> ShareScreen(
+                                    hasPeers = nearbyState.connectedPeers.isNotEmpty(),
                                     scores = libraryState.allScores,
                                     setlists = libraryState.setlists,
                                     groupTags = libraryState.groupTags,
+                                    onShareScoreP2p = nearbyViewModel::shareScoreP2p,
+                                    onShareSetlistP2p = nearbyViewModel::shareSetlistP2p,
+                                    onShareGroupP2p = { groupTag -> nearbyViewModel.shareGroupP2p(groupTag, libraryState.allScores) },
+                                    onShareBackupP2p = { nearbyViewModel.shareFullBackupP2p(libraryState.allScores) },
+                                    onExportScoreFile = libraryViewModel::exportScore,
+                                    onExportSetlistFile = libraryViewModel::exportPlaylist,
+                                    onExportGroupFile = nearbyViewModel::exportGroupFile,
+                                    onExportBackupFile = nearbyViewModel::exportFullBackupFile
+                                )
+
+                                OstinaTab.NEARBY -> NearbyLobbyScreen(
+                                    state = nearbyState,
+                                    trustedPeers = trustedPeers,
                                     onCreateRoom = nearbyViewModel::createRoom,
                                     onStartDiscovery = nearbyViewModel::startDiscovery,
                                     onConnectToHost = nearbyViewModel::connectToHost,
                                     onLeaveRoom = nearbyViewModel::leaveRoom,
                                     onUpdateRoomName = nearbyViewModel::updateRoomName,
-                                    onUpdateProfile = nearbyViewModel::updateProfile,
                                     onUpdateRoomMode = nearbyViewModel::updateRoomMode,
                                     onUpdateRole = nearbyViewModel::updateRole,
                                     onRegeneratePin = nearbyViewModel::regeneratePin,
                                     onToggleSyncEnabled = nearbyViewModel::toggleSyncEnabled,
                                     onToggleTrustedPeer = nearbyViewModel::toggleTrustedPeer,
                                     onRemoveTrustedPeer = nearbyViewModel::removeTrustedPeer,
-                                    onShareScoreP2p = nearbyViewModel::shareScoreP2p,
-                                    onShareSetlistP2p = nearbyViewModel::shareSetlistP2p,
-                                    onShareGroupP2p = { groupTag -> nearbyViewModel.shareGroupP2p(groupTag, libraryState.allScores) },
-                                    onShareFullBackupP2p = { nearbyViewModel.shareFullBackupP2p(libraryState.allScores) },
-                                    onExportScoreFile = libraryViewModel::exportScore,
-                                    onExportSetlistFile = libraryViewModel::exportPlaylist,
-                                    onExportGroupFile = nearbyViewModel::exportGroupFile,
-                                    onExportFullBackupFile = nearbyViewModel::exportFullBackupFile
+                                    onOpenSettingsClick = { showSettings = true }
                                 )
                             }
                         }
@@ -560,6 +697,14 @@ class MainActivity : ComponentActivity() {
             contentResolver.openInputStream(uri)?.use { it.readBytes() }
         }.getOrNull() ?: return
         readerViewModel.importSoundFont(fileName, bytes)
+    }
+
+    private fun handleRestoreBackupUri(uri: Uri) {
+        val fileName = queryDisplayName(uri) ?: uri.lastPathSegment ?: "backup.ostina"
+        val bytes = runCatching {
+            contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        }.getOrNull() ?: return
+        libraryViewModel.importFileBytes(fileName, bytes, openAfterImport = false)
     }
 
     private fun shareOstinaFile(file: File, title: String) {

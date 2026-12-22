@@ -5,6 +5,25 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [1.0.0] - Lot 6 Clôturé (Finition, 4 onglets, `ShareScreen`, `SettingsScreen`, `InfoScreen`, i18n 5 langues & Play Store)
+- **Navigation basse à 4 onglets & `ShareScreen` dédié** :
+  - Nouvel onglet `SHARE` (*Partage*) entre *Setlists* et *Nearby* avec 4 onglets (*Partitions / Setlists / Groupes / Sauvegarde complète*), recherche instantanée, export `.ostina` toujours disponible et envoi Nearby P2P actif si des pairs sont connectés.
+  - `NearbyLobbyScreen` allégé pour rester focalisé à 100 % sur la session P2P, avec lien discret vers `SettingsScreen` pour modifier le profil musicien.
+- **Icônes vectorielles XML** : 5 icônes monochromes par famille d'instrument (`ic_instrument_*.xml` + `InstrumentIconHelper`) et 6 icônes réseaux sociaux pour `InfoScreen`.
+- **`SettingsScreen` complet branché sur `OstinaPreferences`** :
+  - Aperçu instantané des thèmes (*Obsidienne / Clair* + *Papier / Nuit*).
+  - Profil musicien centralisé avec sélecteur `InstrumentCatalog` (30 instruments / 5 familles + recherche + champ libre).
+  - Affichage & thèmes, pupitre & batterie (`keepScreenOn`, Mode Éco dimming 15 % après 120 s, verrou anti-touche).
+  - Audio & travail : gestion `.sf2` avec taille en Mo + **Test rapide (`La 440`)** via `SoundFontTestTone`, liens navigateur externes vers SoundFonts open source (*GeneralUser GS*, *FluidR3 GM*, *MuseScore*), ducking Focus, décompte, métronome, enharmonie et mapping pédale Bluetooth HID configurable.
+  - Sauvegardes & restauration `.ostina` avec rappel doux Limetine (> 30 jours ou ≥ 10 partitions sans sauvegarde).
+  - Sélecteur de langue in-app (`SYS | FR | EN | DE | ES | PT`) et réinitialisation propre (DataStore uniquement).
+- **`InfoScreen`** : standard Antoine « Crock » Hory (`antoinehory.fr`, `contact@antoinehory.fr`, PayPal, Play Store 5⭐, catalogue `pub:Crock`, 6 réseaux sociaux, version dynamique `BuildConfig.VERSION_NAME`, confidentialité 100 % offline, licence GNU GPLv3 et crédits open source).
+- **i18n intégrale (5 langues)** : `values/` (EN), `values-fr/`, `values-de/`, `values-es/`, `values-pt/`, `res/xml/locales_config.xml` et `LocaleHelper`.
+- **Générateur Play Store à la volée (`:app:generatePlayStoreAssets`)** : suite JVM `tools/` générant icône `512×512`, bannière `1024×500`, 5×5 screenshots `1080×1920`, 5 planches de revue, `PLAY_STORE.md`, `metadata/` et `RELEASE_NOTES_PLAY_CONSOLE.txt` (15 balises XML).
+- **Version `1.0.0`** : **81/81 tests unitaires JVM verts**, `:app:generatePlayStoreAssets`, `:app:bundleRelease` et `:app:assembleRelease` R8 verts.
+
+---
+
 ## [Unreleased] - Affinements Lot 5 / Pré-Lot 6 (Finition Nearby, DataStore & Confort Bibliothèque)
 - **Permissions découplées & robustesse Nearby** :
   - Les exports/sauvegardes `.ostina` restent accessibles même sans permissions Bluetooth/Wi-Fi ; seule la radio P2P (*Créer un pupitre* / *Rejoindre*) les requiert.

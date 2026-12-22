@@ -98,8 +98,8 @@
     <string name="library_group_hint">Groupe (ex. Fanfare, Médiéval…)</string>
     <string name="library_delete_score">Supprimer la partition</string>
     <string name="library_add_to_setlist">Ajouter à une setlist</string>
-    <string name="library_settings_soon">Réglages (Lot 6)</string>
-    <string name="library_info_soon">À propos (Lot 6)</string>
+    <string name="library_settings_soon">Réglages</string>
+    <string name="library_info_soon">À propos</string>
 
     <string name="playlists_title">Setlists</string>
     <string name="playlists_new">Nouvelle</string>
@@ -231,4 +231,79 @@
     <string name="library_rename_group_label">Nouveau nom du groupe</string>
     <string name="playlists_rename">Renommer</string>
     <string name="playlists_rename_title">Renommer la setlist</string>
+
+    <!-- Lot 6 : ShareScreen, SettingsScreen, InfoScreen & Familles d'instruments -->
+    <string name="nav_share">Partage</string>
+    <string name="share_title">Partage &amp; Export</string>
+    <string name="share_subtitle_connected">Nearby P2P connecté • export .ostina prêt</string>
+    <string name="share_subtitle_offline">Hors-ligne • export .ostina toujours disponible</string>
+    <string name="share_search_hint">Rechercher partition, setlist, groupe…</string>
+
+    <string name="nearby_offline_badge">100 % Hors-ligne • Nearby P2P</string>
+    <string name="nearby_edit_profile_hint">Touchez pour modifier votre profil dans les Réglages</string>
+
+    <string name="instrument_family_brass">Cuivres</string>
+    <string name="instrument_family_woodwind">Bois</string>
+    <string name="instrument_family_strings">Cordes</string>
+    <string name="instrument_family_keyboard_fretted">Clavier &amp; Pincés</string>
+    <string name="instrument_family_voice">Voix</string>
+
+    <string name="settings_title">Réglages</string>
+    <string name="settings_preview_title">Aperçu des thèmes en direct</string>
+    <string name="settings_section_profile">Profil musicien</string>
+    <string name="settings_choose_instrument">Choisir un instrument</string>
+    <string name="settings_custom_instrument">Nom d’instrument personnalisé</string>
+    <string name="settings_change">Modifier</string>
+    <string name="settings_section_display">Affichage &amp; Thèmes</string>
+    <string name="settings_ui_theme">Thème de l’app</string>
+    <string name="settings_theme_obsidian">Obsidienne</string>
+    <string name="settings_theme_light">Clair</string>
+    <string name="settings_theme_system">Système</string>
+    <string name="settings_default_sheet_theme">Thème partition par défaut</string>
+    <string name="settings_default_zoom">Zoom par défaut</string>
+    <string name="settings_autoscroll">Auto-scroll anticipé</string>
+    <string name="settings_autoscroll_sub">Défile en douceur avant le curseur</string>
+    <string name="settings_section_stand">Pupitre &amp; Batterie</string>
+    <string name="settings_keep_screen_on">Garder l’écran allumé</string>
+    <string name="settings_keep_screen_on_sub">Empêche la veille pendant la lecture</string>
+    <string name="settings_eco_mode">Mode Éco Pupitre</string>
+    <string name="settings_eco_mode_sub">Luminosité 15 % après 120 s en pause ; 1er tap réveille</string>
+    <string name="settings_default_touch_lock">Verrou anti-touche par défaut</string>
+    <string name="settings_default_touch_lock_sub">Évite les zooms et boucles accidentels</string>
+    <string name="settings_section_audio">Audio &amp; Travail</string>
+    <string name="settings_test_a440">Test La 440</string>
+    <string name="settings_test_a440_error">Impossible de jouer le La 440</string>
+    <string name="settings_sf2_external_hint">Télécharger une SoundFont open source (navigateur), puis importer .sf2 :</string>
+    <string name="settings_default_enharmonic">Préférence enharmonique</string>
+    <string name="settings_pedal_title">Mapping pédale Bluetooth HID</string>
+    <string name="settings_pedal_next">Droite / Page Bas</string>
+    <string name="settings_pedal_prev">Gauche / Page Haut</string>
+    <string name="settings_pedal_center">Espace / Entrée</string>
+    <string name="settings_pedal_action_prev">Préc.</string>
+    <string name="settings_pedal_action_play">Play</string>
+    <string name="settings_pedal_action_next">Suiv.</string>
+    <string name="settings_section_backup">Sauvegardes &amp; Restauration</string>
+    <string name="settings_last_backup">Dernier export : %1$s</string>
+    <string name="settings_never_backed_up">Aucune sauvegarde exportée</string>
+    <string name="settings_backup_reminder">Sauvegarde conseillée</string>
+    <string name="settings_restore_backup">Restaurer .ostina</string>
+    <string name="settings_section_language">Langue</string>
+    <string name="settings_reset_only">Réinitialiser les réglages (garder la bibliothèque)</string>
+    <string name="settings_reset_confirm_title">Réinitialiser les réglages ?</string>
+    <string name="settings_reset_confirm_msg">Seules les préférences seront réinitialisées. Votre bibliothèque Room, vos partitions, setlists et presets restent intacts.</string>
+    <string name="settings_reset_action">Réinitialiser</string>
+    <string name="settings_reset_done">Réglages réinitialisés</string>
+
+    <string name="info_title">À propos d’Ostina</string>
+    <string name="info_version_label">Version %1$s</string>
+    <string name="info_tagline">Pupitre hors-ligne, mixer Focus &amp; partage local en répétition</string>
+    <string name="info_support_title">Soutien &amp; Notation</string>
+    <string name="info_rate_play">Noter 5 étoiles sur Google Play</string>
+    <string name="info_donate_paypal">Soutenir via PayPal</string>
+    <string name="info_author_title">Auteur &amp; Liens</string>
+    <string name="info_more_apps">Autres applis de Crock sur le Play Store</string>
+    <string name="info_privacy_title">Confidentialité 100 % hors-ligne</string>
+    <string name="info_privacy_body">Ostina n’a aucune permission INTERNET, aucune pub, aucun traceur, aucun Firebase et aucun compte cloud. Nearby Connections est strictement P2P local et demandé uniquement à l’ouverture d’un salon.</string>
+    <string name="info_licenses_title">Open Source &amp; Crédits</string>
+    <string name="info_license_gpl">Ostina est un logiciel libre sous licence GNU GPLv3.</string>
 </resources>

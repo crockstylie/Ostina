@@ -168,6 +168,13 @@ app/src/test/java/fr/antoinehory/ostina/
 | `docs/DECISIONS.md` | Journal des décisions d'architecture (ADR-001 à ADR-017) | Actif |
 | `README.md` | Présentation générale, licence GPLv3 et commandes Gradle | Actif |
 | `CHANGELOG.md` | Historique des versions | Actif |
+| `app/src/main/java/fr/antoinehory/ostina/ui/share/ShareScreen.kt` | Écran Partage & Export `.ostina` (4 onglets, recherche, Nearby P2P optionnel) | Actif (Lot 6) |
+| `app/src/main/java/fr/antoinehory/ostina/ui/settings/SettingsScreen.kt` | Réglages complets DataStore (aperçu thèmes, profil `InstrumentCatalog`, `.sf2` + La 440, pupitre, pédale HID, sauvegardes, langue, reset) | Actif (Lot 6) |
+| `app/src/main/java/fr/antoinehory/ostina/ui/info/InfoScreen.kt` | À propos (standard Antoine « Crock » Hory, confidentialité 100 % offline, GPLv3 & crédits) | Actif (Lot 6) |
+| `app/src/main/java/fr/antoinehory/ostina/ui/components/InstrumentIconHelper.kt` | Mapping `InstrumentFamily` → icônes vectorielles XML `ic_instrument_*.xml` & libellés | Actif (Lot 6) |
+| `app/src/main/java/fr/antoinehory/ostina/ui/util/LocaleHelper.kt` | Application dynamique de la langue in-app (`SYS / FR / EN / DE / ES / PT`) | Actif (Lot 6) |
+| `app/src/main/java/fr/antoinehory/ostina/data/engine/tsf/SoundFontTestTone.kt` | Génération & lecture d'un `La 440` SMF éphémère pour tester toute SoundFont `.sf2` | Actif (Lot 6) |
+| `app/src/test/java/fr/antoinehory/ostina/tools/*` | Générateur d'assets Play Store (`:app:generatePlayStoreAssets`) : icône, bannière, 5×5 screenshots, `PLAY_STORE.md`, metadata & release notes | Actif (Lot 6) |
 | `PLAY_STORE.md` | Fiche Play Store 5 langues (`en`, `fr`, `de`, `es`, `pt`) | Actif |
 | `docs/play_store_assets/RELEASE_NOTES_PLAY_CONSOLE.txt` | Notes de version multi-locales Play Console (15 balises) | Actif |
 | `POLITIQUE_DE_CONFIDENTIALITE.md` | Politique de confidentialité officielle (100 % offline) | Actif |

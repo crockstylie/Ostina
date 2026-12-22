@@ -3,12 +3,21 @@ package fr.antoinehory.ostina.data.preferences
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import fr.antoinehory.ostina.data.nearby.NearbyRole
 import fr.antoinehory.ostina.data.nearby.NearbyRoomMode
+import fr.antoinehory.ostina.data.storage.SoundFontStorage
+import fr.antoinehory.ostina.domain.mixer.MixerGainCalculator
+import fr.antoinehory.ostina.domain.model.SheetThemeMode
+import fr.antoinehory.ostina.domain.music.EnharmonicPreference
+import fr.antoinehory.ostina.ui.reader.PedalAction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
@@ -20,6 +29,13 @@ private val Context.ostinaDataStore: DataStore<Preferences> by preferencesDataSt
     name = "ostina_preferences"
 )
 
+/** Thème global de l'application (indépendant du thème Papier/Nuit de la partition). */
+enum class AppThemeMode {
+    DARK,
+    LIGHT,
+    SYSTEM
+}
+
 /** Préférences Nearby & profil musicien persistées localement dans DataStore. */
 data class NearbyPreferences(
     val peerId: String = "",
@@ -30,8 +46,31 @@ data class NearbyPreferences(
     val role: NearbyRole = NearbyRole.LEADER_READ_ONLY
 )
 
+/** Préférences globales complètes d'Ostina (Lot 6). */
+data class AppSettings(
+    val appThemeMode: AppThemeMode = AppThemeMode.DARK,
+    val defaultSheetTheme: SheetThemeMode = SheetThemeMode.PAPER,
+    val defaultZoomScale: Float = 1.0f,
+    val autoScrollAnticipated: Boolean = true,
+    val keepScreenOn: Boolean = true,
+    val ecoModeEnabled: Boolean = true,
+    val defaultTouchLock: Boolean = false,
+    val activeSoundFontId: String = SoundFontStorage.BUILT_IN_ID,
+    val defaultFocusDuckDb: Float = MixerGainCalculator.DEFAULT_FOCUS_DUCK_DB,
+    val defaultCountInBars: Int = 0,
+    val defaultMetronomeVolume: Float = 0.0f,
+    val defaultEnharmonic: EnharmonicPreference = EnharmonicPreference.AUTO,
+    val pedalNextAction: PedalAction = PedalAction.NEXT_PAGE_OR_SCORE,
+    val pedalPrevAction: PedalAction = PedalAction.PREVIOUS_PAGE_OR_SCORE,
+    val pedalCenterAction: PedalAction = PedalAction.TOGGLE_PLAY_PAUSE,
+    val lastBackupEpochMs: Long = 0L,
+    val languageTag: String = "",
+    val displayName: String = "Musicien",
+    val instrumentLabel: String = "Instrument"
+)
+
 /**
- * Socle DataStore Preferences central d'Ostina (réutilisable par `SettingsScreen` au Lot 6).
+ * Socle DataStore Preferences central d'Ostina (Nearby + SettingsScreen Lot 6).
  */
 class OstinaPreferences(context: Context) {
 
@@ -39,11 +78,7 @@ class OstinaPreferences(context: Context) {
 
     val nearbyPreferencesFlow: Flow<NearbyPreferences> = dataStore.data
         .catch { exception ->
-            if (exception is IOException) {
-                emit(emptyPreferences())
-            } else {
-                throw exception
-            }
+            if (exception is IOException) emit(emptyPreferences()) else throw exception
         }
         .map { prefs ->
             val roomModeRaw = prefs[Keys.NEARBY_ROOM_MODE]
@@ -59,6 +94,36 @@ class OstinaPreferences(context: Context) {
                 role = runCatching {
                     if (roleRaw != null) NearbyRole.valueOf(roleRaw) else NearbyRole.LEADER_READ_ONLY
                 }.getOrDefault(NearbyRole.LEADER_READ_ONLY)
+            )
+        }
+
+    val appSettingsFlow: Flow<AppSettings> = dataStore.data
+        .catch { exception ->
+            if (exception is IOException) emit(emptyPreferences()) else throw exception
+        }
+        .map { prefs ->
+            AppSettings(
+                appThemeMode = enumOrDefault(prefs[Keys.APP_THEME_MODE], AppThemeMode.DARK),
+                defaultSheetTheme = enumOrDefault(prefs[Keys.DEFAULT_SHEET_THEME], SheetThemeMode.PAPER),
+                defaultZoomScale = (prefs[Keys.DEFAULT_ZOOM_SCALE] ?: 1.0f).coerceIn(0.6f, 1.8f),
+                autoScrollAnticipated = prefs[Keys.AUTO_SCROLL_ANTICIPATED] ?: true,
+                keepScreenOn = prefs[Keys.KEEP_SCREEN_ON] ?: true,
+                ecoModeEnabled = prefs[Keys.ECO_MODE_ENABLED] ?: true,
+                defaultTouchLock = prefs[Keys.DEFAULT_TOUCH_LOCK] ?: false,
+                activeSoundFontId = prefs[Keys.ACTIVE_SOUNDFONT_ID].orEmpty()
+                    .ifBlank { SoundFontStorage.BUILT_IN_ID },
+                defaultFocusDuckDb = (prefs[Keys.DEFAULT_FOCUS_DUCK_DB]
+                    ?: MixerGainCalculator.DEFAULT_FOCUS_DUCK_DB).coerceIn(-24f, -6f),
+                defaultCountInBars = (prefs[Keys.DEFAULT_COUNT_IN_BARS] ?: 0).coerceIn(0, 2),
+                defaultMetronomeVolume = (prefs[Keys.DEFAULT_METRONOME_VOLUME] ?: 0.0f).coerceIn(0f, 1f),
+                defaultEnharmonic = enumOrDefault(prefs[Keys.DEFAULT_ENHARMONIC], EnharmonicPreference.AUTO),
+                pedalNextAction = enumOrDefault(prefs[Keys.PEDAL_NEXT_ACTION], PedalAction.NEXT_PAGE_OR_SCORE),
+                pedalPrevAction = enumOrDefault(prefs[Keys.PEDAL_PREV_ACTION], PedalAction.PREVIOUS_PAGE_OR_SCORE),
+                pedalCenterAction = enumOrDefault(prefs[Keys.PEDAL_CENTER_ACTION], PedalAction.TOGGLE_PLAY_PAUSE),
+                lastBackupEpochMs = prefs[Keys.LAST_BACKUP_EPOCH_MS] ?: 0L,
+                languageTag = prefs[Keys.LANGUAGE_TAG].orEmpty(),
+                displayName = prefs[Keys.NEARBY_DISPLAY_NAME].orEmpty().ifBlank { "Musicien" },
+                instrumentLabel = prefs[Keys.NEARBY_INSTRUMENT].orEmpty().ifBlank { "Instrument" }
             )
         }
 
@@ -95,6 +160,92 @@ class OstinaPreferences(context: Context) {
         }
     }
 
+    suspend fun updateAppThemeMode(mode: AppThemeMode) {
+        dataStore.edit { it[Keys.APP_THEME_MODE] = mode.name }
+    }
+
+    suspend fun updateDefaultSheetTheme(mode: SheetThemeMode) {
+        dataStore.edit { it[Keys.DEFAULT_SHEET_THEME] = mode.name }
+    }
+
+    suspend fun updateDefaultZoomScale(zoom: Float) {
+        dataStore.edit { it[Keys.DEFAULT_ZOOM_SCALE] = zoom.coerceIn(0.6f, 1.8f) }
+    }
+
+    suspend fun updateAutoScrollAnticipated(enabled: Boolean) {
+        dataStore.edit { it[Keys.AUTO_SCROLL_ANTICIPATED] = enabled }
+    }
+
+    suspend fun updateKeepScreenOn(enabled: Boolean) {
+        dataStore.edit { it[Keys.KEEP_SCREEN_ON] = enabled }
+    }
+
+    suspend fun updateEcoModeEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.ECO_MODE_ENABLED] = enabled }
+    }
+
+    suspend fun updateDefaultTouchLock(enabled: Boolean) {
+        dataStore.edit { it[Keys.DEFAULT_TOUCH_LOCK] = enabled }
+    }
+
+    suspend fun updateActiveSoundFontId(id: String) {
+        dataStore.edit { it[Keys.ACTIVE_SOUNDFONT_ID] = id }
+    }
+
+    suspend fun updateDefaultFocusDuckDb(db: Float) {
+        dataStore.edit { it[Keys.DEFAULT_FOCUS_DUCK_DB] = db.coerceIn(-24f, -6f) }
+    }
+
+    suspend fun updateDefaultCountInBars(bars: Int) {
+        dataStore.edit { it[Keys.DEFAULT_COUNT_IN_BARS] = bars.coerceIn(0, 2) }
+    }
+
+    suspend fun updateDefaultMetronomeVolume(volume: Float) {
+        dataStore.edit { it[Keys.DEFAULT_METRONOME_VOLUME] = volume.coerceIn(0f, 1f) }
+    }
+
+    suspend fun updateDefaultEnharmonic(pref: EnharmonicPreference) {
+        dataStore.edit { it[Keys.DEFAULT_ENHARMONIC] = pref.name }
+    }
+
+    suspend fun updatePedalNextAction(action: PedalAction) {
+        dataStore.edit { it[Keys.PEDAL_NEXT_ACTION] = action.name }
+    }
+
+    suspend fun updatePedalPrevAction(action: PedalAction) {
+        dataStore.edit { it[Keys.PEDAL_PREV_ACTION] = action.name }
+    }
+
+    suspend fun updatePedalCenterAction(action: PedalAction) {
+        dataStore.edit { it[Keys.PEDAL_CENTER_ACTION] = action.name }
+    }
+
+    suspend fun recordBackupNow() {
+        dataStore.edit { it[Keys.LAST_BACKUP_EPOCH_MS] = System.currentTimeMillis() }
+    }
+
+    suspend fun updateLanguageTag(tag: String) {
+        dataStore.edit { it[Keys.LANGUAGE_TAG] = tag }
+    }
+
+    /**
+     * Réinitialise uniquement les réglages DataStore (préserve `NEARBY_PEER_ID` et ne touche jamais Room).
+     */
+    suspend fun resetSettingsOnly() {
+        dataStore.edit { prefs ->
+            val peerId = prefs[Keys.NEARBY_PEER_ID]
+            prefs.clear()
+            if (!peerId.isNullOrBlank()) {
+                prefs[Keys.NEARBY_PEER_ID] = peerId
+            }
+        }
+    }
+
+    private inline fun <reified T : Enum<T>> enumOrDefault(raw: String?, default: T): T {
+        if (raw == null) return default
+        return runCatching { enumValueOf<T>(raw) }.getOrDefault(default)
+    }
+
     private object Keys {
         val NEARBY_PEER_ID = stringPreferencesKey("nearby_peer_id")
         val NEARBY_DISPLAY_NAME = stringPreferencesKey("nearby_display_name")
@@ -102,5 +253,23 @@ class OstinaPreferences(context: Context) {
         val NEARBY_ROOM_NAME = stringPreferencesKey("nearby_room_name")
         val NEARBY_ROOM_MODE = stringPreferencesKey("nearby_room_mode")
         val NEARBY_ROLE = stringPreferencesKey("nearby_role")
+
+        val APP_THEME_MODE = stringPreferencesKey("app_theme_mode")
+        val DEFAULT_SHEET_THEME = stringPreferencesKey("default_sheet_theme")
+        val DEFAULT_ZOOM_SCALE = floatPreferencesKey("default_zoom_scale")
+        val AUTO_SCROLL_ANTICIPATED = booleanPreferencesKey("auto_scroll_anticipated")
+        val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
+        val ECO_MODE_ENABLED = booleanPreferencesKey("eco_mode_enabled")
+        val DEFAULT_TOUCH_LOCK = booleanPreferencesKey("default_touch_lock")
+        val ACTIVE_SOUNDFONT_ID = stringPreferencesKey("active_soundfont_id")
+        val DEFAULT_FOCUS_DUCK_DB = floatPreferencesKey("default_focus_duck_db")
+        val DEFAULT_COUNT_IN_BARS = intPreferencesKey("default_count_in_bars")
+        val DEFAULT_METRONOME_VOLUME = floatPreferencesKey("default_metronome_volume")
+        val DEFAULT_ENHARMONIC = stringPreferencesKey("default_enharmonic")
+        val PEDAL_NEXT_ACTION = stringPreferencesKey("pedal_next_action")
+        val PEDAL_PREV_ACTION = stringPreferencesKey("pedal_prev_action")
+        val PEDAL_CENTER_ACTION = stringPreferencesKey("pedal_center_action")
+        val LAST_BACKUP_EPOCH_MS = longPreferencesKey("last_backup_epoch_ms")
+        val LANGUAGE_TAG = stringPreferencesKey("language_tag")
     }
 }

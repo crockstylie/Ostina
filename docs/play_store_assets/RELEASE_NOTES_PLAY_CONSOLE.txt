@@ -1,105 +1,105 @@
 <en-US>
-🎵 Welcome to Ostina v1.0.0!
-• Open-source (GPLv3), 100% offline vector sheet music practice player for MusicXML & MuseScore (.mscz/.mscx).
-• 1-tap Voice Focus mixer with acoustic background balancing, real-time C++ audio, tempo, metronome, count-in & custom .sf2 SoundFonts.
-• Smart A/B & progressive loops, Instrument Transposition Helper with range alerts & ±8va.
-• Organized library, setlists, Bluetooth pedal support & offline local Nearby sharing.
+Ostina 1.0.0 — First public release!
+• 100% offline MusicXML & MuseScore (.mscz/.mscx) stand with Verovio vector engraving.
+• TinySoundFont + AAudio native engine with custom .sf2 import & A440 quick test.
+• 1-tap Focus mixer (dB + 1/√N), loops A→B, Speed Trainer & transposition helper.
+• Dedicated Share tab (.ostina & Nearby P2P), full Settings, Info & 5 languages.
 </en-US>
 <en-GB>
-🎵 Welcome to Ostina v1.0.0!
-• Open-source (GPLv3), 100% offline vector sheet music practice player for MusicXML & MuseScore (.mscz/.mscx).
-• 1-tap Voice Focus mixer with acoustic background balancing, real-time C++ audio, tempo, metronome, count-in & custom .sf2 SoundFonts.
-• Smart A/B & progressive loops, Instrument Transposition Helper with range alerts & ±8va.
-• Organised library, setlists, Bluetooth pedal support & offline local Nearby sharing.
+Ostina 1.0.0 — First public release!
+• 100% offline MusicXML & MuseScore (.mscz/.mscx) stand with Verovio vector engraving.
+• TinySoundFont + AAudio native engine with custom .sf2 import & A440 quick test.
+• 1-tap Focus mixer (dB + 1/√N), loops A→B, Speed Trainer & transposition helper.
+• Dedicated Share tab (.ostina & Nearby P2P), full Settings, Info & 5 languages.
 </en-GB>
 <en-AU>
-🎵 Welcome to Ostina v1.0.0!
-• Open-source (GPLv3), 100% offline vector sheet music practice player for MusicXML & MuseScore (.mscz/.mscx).
-• 1-tap Voice Focus mixer with acoustic background balancing, real-time C++ audio, tempo, metronome, count-in & custom .sf2 SoundFonts.
-• Smart A/B & progressive loops, Instrument Transposition Helper with range alerts & ±8va.
-• Organised library, setlists, Bluetooth pedal support & offline local Nearby sharing.
+Ostina 1.0.0 — First public release!
+• 100% offline MusicXML & MuseScore (.mscz/.mscx) stand with Verovio vector engraving.
+• TinySoundFont + AAudio native engine with custom .sf2 import & A440 quick test.
+• 1-tap Focus mixer (dB + 1/√N), loops A→B, Speed Trainer & transposition helper.
+• Dedicated Share tab (.ostina & Nearby P2P), full Settings, Info & 5 languages.
 </en-AU>
 <en-CA>
-🎵 Welcome to Ostina v1.0.0!
-• Open-source (GPLv3), 100% offline vector sheet music practice player for MusicXML & MuseScore (.mscz/.mscx).
-• 1-tap Voice Focus mixer with acoustic background balancing, real-time C++ audio, tempo, metronome, count-in & custom .sf2 SoundFonts.
-• Smart A/B & progressive loops, Instrument Transposition Helper with range alerts & ±8va.
-• Organized library, setlists, Bluetooth pedal support & offline local Nearby sharing.
+Ostina 1.0.0 — First public release!
+• 100% offline MusicXML & MuseScore (.mscz/.mscx) stand with Verovio vector engraving.
+• TinySoundFont + AAudio native engine with custom .sf2 import & A440 quick test.
+• 1-tap Focus mixer (dB + 1/√N), loops A→B, Speed Trainer & transposition helper.
+• Dedicated Share tab (.ostina & Nearby P2P), full Settings, Info & 5 languages.
 </en-CA>
-<en-IN>
-🎵 Welcome to Ostina v1.0.0!
-• Open-source (GPLv3), 100% offline vector sheet music practice player for MusicXML & MuseScore (.mscz/.mscx).
-• 1-tap Voice Focus mixer with acoustic background balancing, real-time C++ audio, tempo, metronome, count-in & custom .sf2 SoundFonts.
-• Smart A/B & progressive loops, Instrument Transposition Helper with range alerts & ±8va.
-• Organized library, setlists, Bluetooth pedal support & offline local Nearby sharing.
-</en-IN>
-<en-SG>
-🎵 Welcome to Ostina v1.0.0!
-• Open-source (GPLv3), 100% offline vector sheet music practice player for MusicXML & MuseScore (.mscz/.mscx).
-• 1-tap Voice Focus mixer with acoustic background balancing, real-time C++ audio, tempo, metronome, count-in & custom .sf2 SoundFonts.
-• Smart A/B & progressive loops, Instrument Transposition Helper with range alerts & ±8va.
-• Organised library, setlists, Bluetooth pedal support & offline local Nearby sharing.
-</en-SG>
-<en-ZA>
-🎵 Welcome to Ostina v1.0.0!
-• Open-source (GPLv3), 100% offline vector sheet music practice player for MusicXML & MuseScore (.mscz/.mscx).
-• 1-tap Voice Focus mixer with acoustic background balancing, real-time C++ audio, tempo, metronome, count-in & custom .sf2 SoundFonts.
-• Smart A/B & progressive loops, Instrument Transposition Helper with range alerts & ±8va.
-• Organised library, setlists, Bluetooth pedal support & offline local Nearby sharing.
-</en-ZA>
 <fr-FR>
-🎵 Bienvenue dans Ostina v1.0.0 !
-• Lecteur de partitions vectoriel libre (GPLv3), 100 % hors-ligne : MusicXML, MuseScore (.mscz/.mscx) & paquets .ostina.
-• Mixer Focus voix en 1 clic (équilibrage acoustique auto), moteur audio natif C++, tempo à la volée, métronome, décompte et import .sf2.
-• Boucles A/B & progressives, Transposition Helper par instrument avec alerte de tessiture et ±8va.
-• Bibliothèque, playlists, support pédales Bluetooth et partage local Nearby sans Internet.
+Ostina 1.0.0 — Première version publique !
+• Pupitre 100 % hors-ligne MusicXML & MuseScore (.mscz/.mscx) gravé par Verovio.
+• Moteur natif TinySoundFont + AAudio (.sf2 perso + test rapide La 440).
+• Mixer Focus 1 clic (dB + 1/√N), boucles A→B, Speed Trainer et assistant transpo.
+• Onglet Partage dédié (.ostina & Nearby P2P), Réglages complets, Infos & 5 langues.
 </fr-FR>
 <fr-CA>
-🎵 Bienvenue dans Ostina v1.0.0 !
-• Lecteur de partitions vectoriel libre (GPLv3), 100 % hors-ligne : MusicXML, MuseScore (.mscz/.mscx) & paquets .ostina.
-• Mixer Focus voix en 1 clic (équilibrage acoustique auto), moteur audio natif C++, tempo à la volée, métronome, décompte et import .sf2.
-• Boucles A/B & progressives, Transposition Helper par instrument avec alerte de tessiture et ±8va.
-• Bibliothèque, playlists, support pédales Bluetooth et partage local Nearby sans Internet.
+Ostina 1.0.0 — Première version publique !
+• Pupitre 100 % hors-ligne MusicXML & MuseScore (.mscz/.mscx) gravé par Verovio.
+• Moteur natif TinySoundFont + AAudio (.sf2 perso + test rapide La 440).
+• Mixer Focus 1 clic (dB + 1/√N), boucles A→B, Speed Trainer et assistant transpo.
+• Onglet Partage dédié (.ostina & Nearby P2P), Réglages complets, Infos & 5 langues.
 </fr-CA>
 <de-DE>
-🎵 Willkommen bei Ostina v1.0.0!
-• Open-Source (GPLv3) & 100 % offline Vektor-Notenplayer für MusicXML, MuseScore (.mscz/.mscx) & .ostina-Pakete.
-• 1-Tap-Stimmenfokus-Mixer mit akustischem Ausgleich, nativer C++-Audio-Engine, Echtzeit-Tempo, Metronom & eigenen .sf2-SoundFonts.
-• A/B- & progressive Loops, Instrumenten-Transponierhelfer mit Tonumfang-Warnung & ±8va.
-• Bibliothek, Setlists, Bluetooth-Pedal-Support & lokales Offline-Teilen per Nearby.
+Ostina 1.0.0 — Erste öffentliche Version!
+• 100 % Offline-Notenständer für MusicXML & MuseScore (.mscz/.mscx) mit Verovio.
+• Nativer TinySoundFont + AAudio Engine (.sf2 Import & A440-Test).
+• 1-Tipp-Fokus-Mixer (dB + 1/√N), Schleifen A→B, Tempo-Trainer & Transposition.
+• Eigener Teilen-Tab (.ostina & Nearby P2P), Einstellungen, Info & 5 Sprachen.
 </de-DE>
 <es-ES>
-🎵 ¡Bienvenido a Ostina v1.0.0!
-• Lector vectorial de partituras libre (GPLv3) y 100 % offline para MusicXML, MuseScore (.mscz/.mscx) y paquetes .ostina.
-• Mezclador Focus de voz en 1 toque, audio nativo C++, tempo al vuelo, metrónomo, cuenta atrás y SoundFonts .sf2 propias.
-• Bucles A/B y progresivos, asistente de transposición por instrumento con alerta de tesitura y ±8va.
-• Biblioteca, playlists, soporte de pedales Bluetooth y compartición local Nearby sin Internet.
+Ostina 1.0.0 — ¡Primera versión pública!
+• Atril 100 % offline MusicXML y MuseScore (.mscz/.mscx) con Verovio.
+• Motor nativo TinySoundFont + AAudio (.sf2 propia y prueba La 440).
+• Mezclador Focus 1 toque (dB + 1/√N), bucles A→B, Tempo-Trainer y transposición.
+• Pestaña Compartir (.ostina y Nearby P2P), Ajustes, Info y 5 idiomas.
 </es-ES>
 <es-419>
-🎵 ¡Bienvenido a Ostina v1.0.0!
-• Lector vectorial de partituras libre (GPLv3) y 100 % offline para MusicXML, MuseScore (.mscz/.mscx) y paquetes .ostina.
-• Mezclador Focus de voz en 1 toque, audio nativo C++, tempo al vuelo, metrónomo, cuenta atrás y SoundFonts .sf2 propias.
-• Bucles A/B y progresivos, asistente de transposición por instrumento con alerta de tesitura y ±8va.
-• Biblioteca, playlists, soporte de pedales Bluetooth y compartición local Nearby sin Internet.
+Ostina 1.0.0 — ¡Primera versión pública!
+• Atril 100 % offline MusicXML y MuseScore (.mscz/.mscx) con Verovio.
+• Motor nativo TinySoundFont + AAudio (.sf2 propia y prueba La 440).
+• Mezclador Focus 1 toque (dB + 1/√N), bucles A→B, Tempo-Trainer y transposición.
+• Pestaña Compartir (.ostina y Nearby P2P), Ajustes, Info y 5 idiomas.
 </es-419>
 <es-US>
-🎵 ¡Bienvenido a Ostina v1.0.0!
-• Lector vectorial de partituras libre (GPLv3) y 100 % offline para MusicXML, MuseScore (.mscz/.mscx) y paquetes .ostina.
-• Mezclador Focus de voz en 1 toque, audio nativo C++, tempo al vuelo, metrónomo, cuenta atrás y SoundFonts .sf2 propias.
-• Bucles A/B y progresivos, asistente de transposición por instrumento con alerta de tesitura y ±8va.
-• Biblioteca, playlists, soporte de pedales Bluetooth y compartición local Nearby sin Internet.
+Ostina 1.0.0 — ¡Primera versión pública!
+• Atril 100 % offline MusicXML y MuseScore (.mscz/.mscx) con Verovio.
+• Motor nativo TinySoundFont + AAudio (.sf2 propia y prueba La 440).
+• Mezclador Focus 1 toque (dB + 1/√N), bucles A→B, Tempo-Trainer y transposición.
+• Pestaña Compartir (.ostina y Nearby P2P), Ajustes, Info y 5 idiomas.
 </es-US>
 <pt-PT>
-🎵 Bem-vindo ao Ostina v1.0.0!
-• Leitor vetorial de partituras livre (GPLv3) e 100 % offline para MusicXML, MuseScore (.mscz/.mscx) e pacotes .ostina.
-• Misturador Foco de voz em 1 toque, áudio nativo C++, andamento em tempo real, metrónomo, contagem inicial e SoundFonts .sf2 próprias.
-• Loops A/B e progressivos, assistente de transposição por instrumento com alerta de tessitura e ±8va.
-• Biblioteca, playlists, suporte a pedais Bluetooth e partilha local Nearby sem Internet.
+Ostina 1.0.0 — Primeira versão pública!
+• Estante 100 % offline MusicXML e MuseScore (.mscz/.mscx) com Verovio.
+• Motor nativo TinySoundFont + AAudio (.sf2 própria e teste Lá 440).
+• Misturador Focus 1 toque (dB + 1/√N), loops A→B, tempo e transposição.
+• Separador Partilha (.ostina e Nearby P2P), Definições, Info e 5 idiomas.
 </pt-PT>
 <pt-BR>
-🎵 Bem-vindo ao Ostina v1.0.0!
-• Leitor vetorial de partituras livre (GPLv3) e 100 % offline para MusicXML, MuseScore (.mscz/.mscx) e pacotes .ostina.
-• Mixer Foco de voz em 1 toque, áudio nativo C++, andamento em tempo real, metrônomo, contagem inicial e SoundFonts .sf2 próprias.
-• Loops A/B e progressivos, assistente de transposição por instrumento com alerta de tessitura e ±8va.
-• Biblioteca, playlists, suporte a pedais Bluetooth e compartilhamento local Nearby sem Internet.
+Ostina 1.0.0 — Primeira versão pública!
+• Estante 100 % offline MusicXML e MuseScore (.mscz/.mscx) com Verovio.
+• Motor nativo TinySoundFont + AAudio (.sf2 própria e teste Lá 440).
+• Misturador Focus 1 toque (dB + 1/√N), loops A→B, tempo e transposição.
+• Aba Compartilhar (.ostina e Nearby P2P), Configurações, Info e 5 idiomas.
 </pt-BR>
+<it-IT>
+Ostina 1.0.0 — First public release!
+• 100% offline MusicXML & MuseScore (.mscz/.mscx) stand with Verovio.
+• TinySoundFont + AAudio native engine with custom .sf2 import & A440 test.
+• 1-tap Focus mixer (dB + 1/√N), loops A→B, Speed Trainer & transposition.
+• Dedicated Share tab (.ostina & Nearby P2P), Settings, Info & 5 languages.
+</it-IT>
+<nl-NL>
+Ostina 1.0.0 — First public release!
+• 100% offline MusicXML & MuseScore (.mscz/.mscx) stand with Verovio.
+• TinySoundFont + AAudio native engine with custom .sf2 import & A440 test.
+• 1-tap Focus mixer (dB + 1/√N), loops A→B, Speed Trainer & transposition.
+• Dedicated Share tab (.ostina & Nearby P2P), Settings, Info & 5 languages.
+</nl-NL>
+<pl-PL>
+Ostina 1.0.0 — First public release!
+• 100% offline MusicXML & MuseScore (.mscz/.mscx) stand with Verovio.
+• TinySoundFont + AAudio native engine with custom .sf2 import & A440 test.
+• 1-tap Focus mixer (dB + 1/√N), loops A→B, Speed Trainer & transposition.
+• Dedicated Share tab (.ostina & Nearby P2P), Settings, Info & 5 languages.
+</pl-PL>

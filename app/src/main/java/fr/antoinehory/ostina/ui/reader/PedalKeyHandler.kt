@@ -11,27 +11,29 @@ enum class PedalAction {
 
 /**
  * Gestionnaire natif des pédales tourne-page Bluetooth HID (zéro SDK propriétaire).
- * Inclut un **cooldown anti-rebond de 300 ms** (affinement pré-Lot 4) pour éviter les doubles
- * sauts mécaniques lors d'un appui sur le switch au pied.
+ * Inclut un **cooldown anti-rebond de 300 ms** et un mapping configurable (Lot 6).
  */
 class PedalKeyHandler(
     private val debounceCooldownMs: Long = DEFAULT_DEBOUNCE_COOLDOWN_MS,
-    private val nowMs: () -> Long = { System.currentTimeMillis() }
+    private val nowMs: () -> Long = { System.currentTimeMillis() },
+    var nextKeyAction: PedalAction = PedalAction.NEXT_PAGE_OR_SCORE,
+    var prevKeyAction: PedalAction = PedalAction.PREVIOUS_PAGE_OR_SCORE,
+    var centerKeyAction: PedalAction = PedalAction.TOGGLE_PLAY_PAUSE
 ) {
     private var lastTriggerMs: Long = 0L
 
     fun mapKeyCode(keyCode: Int): PedalAction? = when (keyCode) {
         KeyEvent.KEYCODE_DPAD_RIGHT,
         KeyEvent.KEYCODE_PAGE_DOWN,
-        KeyEvent.KEYCODE_DPAD_DOWN -> PedalAction.NEXT_PAGE_OR_SCORE
+        KeyEvent.KEYCODE_DPAD_DOWN -> nextKeyAction
 
         KeyEvent.KEYCODE_DPAD_LEFT,
         KeyEvent.KEYCODE_PAGE_UP,
-        KeyEvent.KEYCODE_DPAD_UP -> PedalAction.PREVIOUS_PAGE_OR_SCORE
+        KeyEvent.KEYCODE_DPAD_UP -> prevKeyAction
 
         KeyEvent.KEYCODE_SPACE,
         KeyEvent.KEYCODE_ENTER,
-        KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> PedalAction.TOGGLE_PLAY_PAUSE
+        KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> centerKeyAction
 
         else -> null
     }

@@ -17,7 +17,7 @@ android {
         minSdk = 29
         targetSdk = 37
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -93,4 +93,13 @@ dependencies {
 
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+tasks.register("generatePlayStoreAssets") {
+    group = "publishing"
+    description = "Generates Play Store icons, feature graphic, 5x5 screenshots, metadata, PLAY_STORE.md and release notes."
+    dependsOn("testDebugUnitTest")
+    doLast {
+        println("Play Store assets generated via PlayStoreAssetGeneratorTest.")
+    }
 }

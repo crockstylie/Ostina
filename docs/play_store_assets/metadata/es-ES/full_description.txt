@@ -1,0 +1,18 @@
+Ostina es un atril digital 100 % sin conexión diseñado para bandas, conjuntos, orquestas y músicos solistas.
+
+Importa tus partituras MusicXML (.musicxml, .xml, .mxl) y MuseScore (.mscz, .mscx v3/v4), lee con grabado vectorial Verovio nítido, aísla tu voz en un toque con el mezclador Focus y comparte setlists directamente en el ensayo sin Internet ni cuentas.
+
+CARACTERÍSTICAS
+• Grabado vectorial Verovio (temas Papel y Noche independientes, zoom infinito)
+• Motor nativo C++ TinySoundFont + AAudio (SoundFonts .sf2 propias + prueba La 440)
+• Mezclador acústico Focus 1 toque (curva dB + compensación 1/√N, Solo, Silenciar, Pan)
+• Bucles A→B, marcas de sección, metrónomo, cuenta atrás y entrenador de tempo
+• Asistente de Transposición (30 instrumentos / 5 familias) con tesitura y sugerencia ±8va
+• Setlists ordenadas, grupos, favoritos e importación por lotes (99+ archivos, carpetas, .zip)
+• Soporte para pedales Bluetooth HID con antirrebote y mapeo configurable
+• Comodidad de atril: pantalla encendida, modo Eco y bloqueo táctil
+• Compartición local Nearby P2P (salas PIN, Director/Colab, Sync) y archivos .ostina
+
+PRIVACIDAD Y CÓDIGO ABIERTO
+• Sin permiso INTERNET, sin anuncios, sin rastreadores, sin Firebase, sin cuentas
+• Software libre bajo licencia GNU GPLv3

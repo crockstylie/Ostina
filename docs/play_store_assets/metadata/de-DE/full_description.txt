@@ -1,0 +1,18 @@
+Ostina ist ein 100 % offline nutzbarer digitaler Notenständer für Blasmusik, Ensembles, Orchester und Solisten.
+
+Importiere MusicXML- (.musicxml, .xml, .mxl) und MuseScore-Partituren (.mscz, .mscx v3/v4), übe mit gestochen scharfem Verovio-Vektorsatz, isoliere deine Stimme mit einem Tipp im Fokus-Mixer und teile Setlists direkt lokal ohne Internet oder Cloud.
+
+FUNKTIONEN
+• Verovio-Vektorgravur (Papier- & Nachtdesign unabhängig, stufenloser Zoom)
+• Nativer C++ TinySoundFont + AAudio Audio-Engine (.sf2 Import + schneller A440-Test)
+• Akustischer Fokus-Mixer (dB-Kurve + 1/√N-Kompensation, Solo, Mute, Pan)
+• Schleifen A→B, Abschnittsmarken, Metronom, Vorzähler & Tempo-Trainer
+• Transpositionshelfer (30 Instrumente / 5 Familien) mit Tonumfang-Anzeige & ±8va-Vorschlag
+• Geordnete Setlists, Gruppen, Favoriten & Stapelimport (99+ Dateien, Ordner, .zip)
+• Bluetooth-HID-Pedalunterstützung mit Entprellung & freier Tastenbelegung
+• Komfort: Bildschirm aktiv, Öko-Modus (15 % nach 120 s Pause), Tastensperre
+• Lokales Nearby-P2P-Teilen (PIN-Räume, Leitung/Kollaborativ, Pult-Sync) & .ostina-Archive
+
+DATENSCHUTZ & OPEN SOURCE
+• Keine INTERNET-Berechtigung, keine Werbung, keine Tracker, kein Cloud-Konto
+• Freie Software unter GNU GPLv3

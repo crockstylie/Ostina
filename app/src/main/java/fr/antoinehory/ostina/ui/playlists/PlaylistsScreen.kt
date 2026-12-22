@@ -2,9 +2,12 @@ package fr.antoinehory.ostina.ui.playlists
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,6 +41,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -73,6 +78,7 @@ import fr.antoinehory.ostina.ui.theme.OstinaColors
 @Composable
 fun PlaylistsScreen(
     uiState: LibraryUiState,
+    onGroupSelected: (String?) -> Unit,
     onCreatePlaylist: (name: String, groupTag: String, scoreIds: List<String>) -> Unit,
     onDuplicatePlaylist: (String) -> Unit,
     onDeletePlaylist: (String) -> Unit,
@@ -122,7 +128,38 @@ fun PlaylistsScreen(
             }
         }
 
-        if (uiState.setlists.isEmpty()) {
+        if (uiState.groupTags.isNotEmpty()) {
+            val chipTags = listOf<String?>(null) + uiState.groupTags
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                chipTags.forEach { tag ->
+                    val selected = uiState.selectedPlaylistGroupTag == tag
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onGroupSelected(tag) },
+                        label = {
+                            Text(
+                                text = tag ?: stringResource(R.string.library_filter_all),
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                            )
+                        },
+                        shape = CircleShape,
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = OstinaColors.Limetine,
+                            selectedLabelColor = OstinaColors.Obsidian
+                        )
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+        }
+
+        if (uiState.filteredSetlists.isEmpty()) {
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -160,7 +197,7 @@ fun PlaylistsScreen(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(items = uiState.setlists, key = { it.id }) { setlist ->
+                items(items = uiState.filteredSetlists, key = { it.id }) { setlist ->
                     SetlistCard(
                         setlist = setlist,
                         onLaunch = { onLaunchSetlist(setlist) },
@@ -177,6 +214,8 @@ fun PlaylistsScreen(
     if (showCreateDialog) {
         CreateSetlistDialog(
             availableScores = uiState.allScores,
+            existingTags = uiState.groupTags,
+            initialGroupTag = uiState.selectedPlaylistGroupTag.orEmpty(),
             onDismiss = { showCreateDialog = false },
             onCreate = { name, group, ids ->
                 onCreatePlaylist(name, group, ids)
@@ -358,14 +397,17 @@ private fun SetlistCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CreateSetlistDialog(
     availableScores: List<LibraryScore>,
+    existingTags: List<String>,
+    initialGroupTag: String,
     onDismiss: () -> Unit,
     onCreate: (name: String, groupTag: String, scoreIds: List<String>) -> Unit
 ) {
     var name by remember { mutableStateOf("") }
-    var groupTag by remember { mutableStateOf("") }
+    var groupTag by remember(initialGroupTag) { mutableStateOf(initialGroupTag) }
     val selectedIds = remember { mutableStateListOf<String>() }
 
     AlertDialog(
@@ -381,14 +423,38 @@ private fun CreateSetlistDialog(
                     onValueChange = { name = it },
                     label = { Text(stringResource(R.string.playlists_name_hint)) },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
                 )
+                Text(
+                    text = stringResource(R.string.batch_options_group_section),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = OstinaColors.Limetine
+                )
+                if (existingTags.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        existingTags.take(8).forEach { tag ->
+                            FilterChip(
+                                selected = groupTag.equals(tag, ignoreCase = true),
+                                onClick = {
+                                    groupTag = if (groupTag.equals(tag, ignoreCase = true)) "" else tag
+                                },
+                                label = { Text(tag, maxLines = 1) }
+                            )
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = groupTag,
                     onValueChange = { groupTag = it },
-                    label = { Text(stringResource(R.string.library_group_hint)) },
+                    label = { Text(stringResource(R.string.batch_options_group_new_hint)) },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
                 )
                 if (availableScores.isNotEmpty()) {
                     HorizontalDivider()

@@ -64,7 +64,16 @@ class LibraryRepository(
         entities.map(::toDomain)
     }
 
-    val groupTagsFlow: Flow<List<String>> = scoreDao.observeGroupTags()
+    val groupTagsFlow: Flow<List<String>> = combine(
+        scoreDao.observeGroupTags(),
+        playlistDao.observeGroupTags()
+    ) { scoreTags, playlistTags ->
+        (scoreTags + playlistTags)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }
+            .sortedBy { it.lowercase() }
+    }
 
     val setlistsFlow: Flow<List<Setlist>> = combine(
         playlistDao.observeAllPlaylists(),
@@ -378,11 +387,35 @@ class LibraryRepository(
         scoreDao.updateGroupTag(scoreId, groupTag.trim())
     }
 
+    suspend fun updateScoresGroupTag(scoreIds: Collection<String>, groupTag: String) {
+        if (scoreIds.isEmpty()) return
+        scoreDao.updateGroupTags(scoreIds.toList(), groupTag.trim())
+    }
+
+    suspend fun setScoreFavorite(scoreId: String, isFavorite: Boolean) {
+        scoreDao.updateFavorite(scoreId, isFavorite)
+    }
+
+    suspend fun setScoresFavorite(scoreIds: Collection<String>, isFavorite: Boolean) {
+        if (scoreIds.isEmpty()) return
+        scoreDao.updateFavorites(scoreIds.toList(), isFavorite)
+    }
+
     suspend fun deleteScore(scoreId: String) {
         val existing = scoreDao.getById(scoreId) ?: return
         scoreDao.deleteById(scoreId)
         fileStorage.deleteScoreFile(existing.relativeFilePath)
         existing.cachedXmlPath?.let { fileStorage.deleteScoreFile(it) }
+    }
+
+    suspend fun deleteScores(scoreIds: Collection<String>) = withContext(Dispatchers.IO) {
+        if (scoreIds.isEmpty()) return@withContext
+        val targets = scoreIds.mapNotNull { scoreDao.getById(it) }
+        scoreDao.deleteByIds(targets.map { it.id })
+        targets.forEach { existing ->
+            fileStorage.deleteScoreFile(existing.relativeFilePath)
+            existing.cachedXmlPath?.let { fileStorage.deleteScoreFile(it) }
+        }
     }
 
     suspend fun createPlaylist(
@@ -452,9 +485,16 @@ class LibraryRepository(
     }
 
     suspend fun addScoreToPlaylist(playlistId: String, scoreId: String) {
+        addScoresToPlaylist(playlistId, listOf(scoreId))
+    }
+
+    suspend fun addScoresToPlaylist(playlistId: String, scoreIds: Collection<String>) {
+        if (scoreIds.isEmpty()) return
         val existing = playlistDao.getItemsForPlaylist(playlistId).sortedBy { it.position }
-        val nextIds = existing.map { it.scoreId } + scoreId
-        setPlaylistScores(playlistId, nextIds)
+        val existingSet = existing.map { it.scoreId }.toSet()
+        val toAdd = scoreIds.filterNot { it in existingSet }.distinct()
+        if (toAdd.isEmpty()) return
+        setPlaylistScores(playlistId, existing.map { it.scoreId } + toAdd)
     }
 
     /** Exporte une partition (+ preset) dans un fichier temporaire `.ostina` prêt au partage. */
@@ -540,7 +580,8 @@ class LibraryRepository(
             createdAtEpochMs = e.createdAt,
             preset = PracticePresetCodec.decode(e.presetJson),
             contentHash = e.contentHash,
-            cachedXmlPath = e.cachedXmlPath
+            cachedXmlPath = e.cachedXmlPath,
+            isFavorite = e.isFavorite
         )
     }
 

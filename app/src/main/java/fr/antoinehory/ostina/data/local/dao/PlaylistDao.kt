@@ -16,6 +16,9 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlists ORDER BY updated_at DESC, created_at DESC")
     fun observeAllPlaylists(): Flow<List<PlaylistEntity>>
 
+    @Query("SELECT DISTINCT group_tag FROM playlists WHERE group_tag != '' ORDER BY group_tag ASC")
+    fun observeGroupTags(): Flow<List<String>>
+
     @Query("SELECT * FROM playlist_items ORDER BY playlist_id ASC, position ASC")
     fun observeAllItems(): Flow<List<PlaylistItemEntity>>
 

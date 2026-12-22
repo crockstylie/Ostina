@@ -155,4 +155,24 @@
     <string name="batch_report_duplicates_header">Duplicates skipped</string>
     <string name="batch_report_errors_header">Errors</string>
     <string name="library_duplicate_skipped">Already in library: %1$s</string>
+    <string name="batch_scanning_folder">Scanning folder…</string>
+    <string name="batch_reading_files">Reading %1$d / %2$d…</string>
+    <string name="batch_folder_empty">No supported score found in this folder.</string>
+    <string name="batch_read_failed">Unable to read selected files (%1$s)</string>
+    <string name="batch_options_group_section">Group (folder parent)</string>
+    <string name="batch_options_group_new_hint">New group or edit name…</string>
+    <string name="batch_options_setlist_sub">When unchecked, scores are assigned to the group only</string>
+
+    <!-- Favorites & Multi-select -->
+    <string name="library_filter_favorites">Favorites</string>
+    <string name="library_favorite_toggle">Toggle favorite</string>
+    <string name="library_selected_count">%1$d selected</string>
+    <string name="library_select_all">Select all</string>
+    <string name="library_action_group">Group</string>
+    <string name="library_action_setlist">Setlist</string>
+    <string name="library_action_favorites">Favorite</string>
+    <string name="library_action_delete">Delete</string>
+    <string name="library_delete_selected_title">Delete %1$d score(s)?</string>
+    <string name="library_delete_selected_msg">This will remove the selected scores and their cached files from your device.</string>
+    <string name="library_new_setlist_from_selection">Create a new setlist</string>
 </resources>

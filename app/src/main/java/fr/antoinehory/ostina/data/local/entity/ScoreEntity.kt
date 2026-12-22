@@ -48,5 +48,7 @@ data class ScoreEntity(
     @ColumnInfo(name = "content_hash", defaultValue = "")
     val contentHash: String = "",
     @ColumnInfo(name = "cached_xml_path")
-    val cachedXmlPath: String? = null
+    val cachedXmlPath: String? = null,
+    @ColumnInfo(name = "is_favorite", defaultValue = "0")
+    val isFavorite: Boolean = false
 )

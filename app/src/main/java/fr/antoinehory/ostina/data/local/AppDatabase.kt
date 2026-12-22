@@ -15,7 +15,7 @@ import fr.antoinehory.ostina.data.local.entity.ScoreEntity
 import fr.antoinehory.ostina.data.local.entity.TrustedPeerEntity
 
 /**
- * Base de données locale Room v2 (100 % hors-ligne, schémas exportés dans `app/schemas/`).
+ * Base de données locale Room v3 (100 % hors-ligne, schémas exportés dans `app/schemas/`).
  * Ne stocke aucun blob XML lourd : uniquement les métadonnées indexées, SHA-256 et chemins relatifs.
  */
 @Database(
@@ -25,7 +25,7 @@ import fr.antoinehory.ostina.data.local.entity.TrustedPeerEntity
         PlaylistItemEntity::class,
         TrustedPeerEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -52,6 +52,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Migration explicite v2 → v3 :
+         * - Ajoute `is_favorite` (favoris utilisateur pour la puce `★ Favoris` et les actions en lot)
+         */
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE scores ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         @Volatile
         private var instance: AppDatabase? = null
 
@@ -62,7 +72,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { instance = it }
             }

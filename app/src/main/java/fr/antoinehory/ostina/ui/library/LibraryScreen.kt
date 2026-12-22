@@ -1,8 +1,10 @@
 package fr.antoinehory.ostina.ui.library
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,19 +25,25 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Label
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.automirrored.rounded.Label
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -78,11 +86,22 @@ import fr.antoinehory.ostina.ui.theme.OstinaColors
  * - Carte Hero « Reprendre la répétition » (`Mes. X / Y` + barre Limetine)
  * - Liste des partitions avec pastilles de presets mémorisés et menu `.ostina`
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LibraryScreen(
     uiState: LibraryUiState,
     onSearchQueryChanged: (String) -> Unit,
     onGroupSelected: (String?) -> Unit,
+    onFavoritesFilterToggled: () -> Unit,
+    onToggleFavorite: (LibraryScore) -> Unit,
+    onToggleScoreSelection: (String) -> Unit,
+    onSelectAllFiltered: () -> Unit,
+    onClearSelection: () -> Unit,
+    onBatchToggleFavorites: () -> Unit,
+    onBatchAssignGroup: (String) -> Unit,
+    onBatchAddToPlaylist: (String) -> Unit,
+    onBatchCreatePlaylist: (name: String, groupTag: String) -> Unit,
+    onBatchDeleteSelected: () -> Unit,
     onOpenScore: (LibraryScore) -> Unit,
     onExportScore: (LibraryScore) -> Unit,
     onUpdateScoreGroup: (String, String) -> Unit,
@@ -95,59 +114,91 @@ fun LibraryScreen(
 ) {
     var editingGroupScore by remember { mutableStateOf<LibraryScore?>(null) }
     var addingToSetlistScore by remember { mutableStateOf<LibraryScore?>(null) }
+    var showBatchGroupDialog by remember { mutableStateOf(false) }
+    var showBatchSetlistDialog by remember { mutableStateOf(false) }
+    var showBatchDeleteConfirm by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // En-tête minimaliste
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Box(
+        // En-tête minimaliste ou barre contextuelle de sélection multiple
+        if (uiState.isSelectionMode) {
+            Row(
                 modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(OstinaColors.SurfaceVariantDark),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_launcher_monochrome),
-                    contentDescription = null,
-                    tint = OstinaColors.Limetine,
-                    modifier = Modifier.size(28.dp)
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
+                IconButton(onClick = onClearSelection) {
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.close))
+                }
                 Text(
-                    text = stringResource(R.string.library_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                    text = stringResource(R.string.library_selected_count, uiState.selectedScoreIds.size),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = OstinaColors.Limetine,
+                    modifier = Modifier.weight(1f)
                 )
-                Text(
-                    text = stringResource(R.string.library_count_scores, uiState.allScores.size),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                TextButton(onClick = onSelectAllFiltered) {
+                    Icon(Icons.Rounded.SelectAll, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(4.dp))
+                    Text(stringResource(R.string.library_select_all))
+                }
             }
-            IconButton(onClick = onSettingsPlaceholderClick) {
-                Icon(
-                    imageVector = Icons.Rounded.Settings,
-                    contentDescription = stringResource(R.string.library_settings_soon),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            IconButton(onClick = onInfoPlaceholderClick) {
-                Icon(
-                    imageVector = Icons.Rounded.Info,
-                    contentDescription = stringResource(R.string.library_info_soon),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(OstinaColors.SurfaceVariantDark),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_launcher_monochrome),
+                        contentDescription = null,
+                        tint = OstinaColors.Limetine,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.library_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = stringResource(R.string.library_count_scores, uiState.allScores.size),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = onSettingsPlaceholderClick) {
+                    Icon(
+                        imageVector = Icons.Rounded.Settings,
+                        contentDescription = stringResource(R.string.library_settings_soon),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = onInfoPlaceholderClick) {
+                    Icon(
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = stringResource(R.string.library_info_soon),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
 
@@ -173,8 +224,7 @@ fun LibraryScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Puces de filtres Groupes / Tags
-        val chipTags = listOf<String?>(null) + uiState.groupTags
+        // Puces de filtres : Tous • ★ Favoris • Groupes partagés
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -182,14 +232,56 @@ fun LibraryScreen(
                 .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            chipTags.forEach { tag ->
+            val allSelected = uiState.selectedGroupTag == null && !uiState.favoritesOnly
+            FilterChip(
+                selected = allSelected,
+                onClick = {
+                    if (uiState.favoritesOnly) onFavoritesFilterToggled()
+                    onGroupSelected(null)
+                },
+                label = {
+                    Text(
+                        text = stringResource(R.string.library_filter_all),
+                        fontWeight = if (allSelected) FontWeight.SemiBold else FontWeight.Medium
+                    )
+                },
+                shape = CircleShape,
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = OstinaColors.Limetine,
+                    selectedLabelColor = OstinaColors.Obsidian
+                )
+            )
+            FilterChip(
+                selected = uiState.favoritesOnly,
+                onClick = onFavoritesFilterToggled,
+                leadingIcon = {
+                    Icon(
+                        imageVector = if (uiState.favoritesOnly) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                },
+                label = {
+                    Text(
+                        text = stringResource(R.string.library_filter_favorites),
+                        fontWeight = if (uiState.favoritesOnly) FontWeight.SemiBold else FontWeight.Medium
+                    )
+                },
+                shape = CircleShape,
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = OstinaColors.Limetine,
+                    selectedLabelColor = OstinaColors.Obsidian,
+                    selectedLeadingIconColor = OstinaColors.Obsidian
+                )
+            )
+            uiState.groupTags.forEach { tag ->
                 val selected = uiState.selectedGroupTag == tag
                 FilterChip(
                     selected = selected,
-                    onClick = { onGroupSelected(tag) },
+                    onClick = { onGroupSelected(if (selected) null else tag) },
                     label = {
                         Text(
-                            text = tag ?: stringResource(R.string.library_filter_all),
+                            text = tag,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                         )
                     },
@@ -261,12 +353,16 @@ fun LibraryScreen(
                     start = 16.dp,
                     end = 16.dp,
                     top = 4.dp,
-                    bottom = 96.dp
+                    bottom = if (uiState.isSelectionMode) 24.dp else 96.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 // Carte Hero « Reprendre la répétition »
-                if (uiState.searchQuery.isBlank() && uiState.selectedGroupTag == null) {
+                if (!uiState.isSelectionMode &&
+                    uiState.searchQuery.isBlank() &&
+                    uiState.selectedGroupTag == null &&
+                    !uiState.favoritesOnly
+                ) {
                     uiState.resumeScore?.let { hero ->
                         item(key = "hero_resume") {
                             ResumeHeroCard(
@@ -278,9 +374,20 @@ fun LibraryScreen(
                 }
 
                 items(items = uiState.filteredScores, key = { it.id }) { score ->
+                    val isSelected = score.id in uiState.selectedScoreIds
                     ScoreLibraryCard(
                         score = score,
-                        onOpen = { onOpenScore(score) },
+                        isSelectionMode = uiState.isSelectionMode,
+                        isSelected = isSelected,
+                        onOpen = {
+                            if (uiState.isSelectionMode) {
+                                onToggleScoreSelection(score.id)
+                            } else {
+                                onOpenScore(score)
+                            }
+                        },
+                        onLongClick = { onToggleScoreSelection(score.id) },
+                        onToggleFavorite = { onToggleFavorite(score) },
                         onExport = { onExportScore(score) },
                         onEditGroup = { editingGroupScore = score },
                         onAddToSetlist = { addingToSetlistScore = score },
@@ -289,6 +396,231 @@ fun LibraryScreen(
                 }
             }
         }
+
+        // Barre d'actions contextuelle en bas pendant la sélection multiple
+        if (uiState.isSelectionMode) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 6.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = onBatchToggleFavorites) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.Rounded.Star, null, tint = OstinaColors.Limetine)
+                            Text(
+                                stringResource(R.string.library_action_favorites),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
+                    TextButton(onClick = { showBatchGroupDialog = true }) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.AutoMirrored.Rounded.Label, null)
+                            Text(
+                                stringResource(R.string.library_action_group),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
+                    TextButton(onClick = { showBatchSetlistDialog = true }) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null)
+                            Text(
+                                stringResource(R.string.library_action_setlist),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
+                    TextButton(onClick = { showBatchDeleteConfirm = true }) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                Icons.Rounded.Delete,
+                                null,
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                            Text(
+                                stringResource(R.string.library_action_delete),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showBatchGroupDialog) {
+        var groupText by remember { mutableStateOf(uiState.selectedGroupTag.orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { showBatchGroupDialog = false },
+            title = { Text(stringResource(R.string.library_edit_group)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (uiState.groupTags.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            uiState.groupTags.take(8).forEach { tag ->
+                                FilterChip(
+                                    selected = groupText.equals(tag, ignoreCase = true),
+                                    onClick = { groupText = tag },
+                                    label = { Text(tag, maxLines = 1) }
+                                )
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = groupText,
+                        onValueChange = { groupText = it },
+                        placeholder = { Text(stringResource(R.string.library_group_hint)) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onBatchAssignGroup(groupText)
+                        showBatchGroupDialog = false
+                    }
+                ) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBatchGroupDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showBatchSetlistDialog) {
+        var creatingNew by remember { mutableStateOf(uiState.setlists.isEmpty()) }
+        var newName by remember { mutableStateOf("") }
+        var newGroup by remember { mutableStateOf(uiState.selectedGroupTag.orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { showBatchSetlistDialog = false },
+            title = { Text(stringResource(R.string.library_add_to_setlist)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!creatingNew) {
+                        uiState.setlists.forEach { pl ->
+                            Surface(
+                                onClick = {
+                                    onBatchAddToPlaylist(pl.id)
+                                    showBatchSetlistDialog = false
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(pl.name, fontWeight = FontWeight.Medium)
+                                    Text(
+                                        text = "${pl.scoreCount}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                        TextButton(onClick = { creatingNew = true }) {
+                            Icon(Icons.Rounded.Add, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.size(4.dp))
+                            Text(stringResource(R.string.library_new_setlist_from_selection))
+                        }
+                    } else {
+                        OutlinedTextField(
+                            value = newName,
+                            onValueChange = { newName = it },
+                            label = { Text(stringResource(R.string.playlists_name_hint)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (uiState.groupTags.isNotEmpty()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                uiState.groupTags.take(8).forEach { tag ->
+                                    FilterChip(
+                                        selected = newGroup.equals(tag, ignoreCase = true),
+                                        onClick = { newGroup = tag },
+                                        label = { Text(tag, maxLines = 1) }
+                                    )
+                                }
+                            }
+                        }
+                        OutlinedTextField(
+                            value = newGroup,
+                            onValueChange = { newGroup = it },
+                            label = { Text(stringResource(R.string.batch_options_group_new_hint)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                if (creatingNew) {
+                    Button(
+                        onClick = {
+                            onBatchCreatePlaylist(newName, newGroup)
+                            showBatchSetlistDialog = false
+                        }
+                    ) { Text(stringResource(R.string.create)) }
+                } else {
+                    TextButton(onClick = { showBatchSetlistDialog = false }) {
+                        Text(stringResource(R.string.close))
+                    }
+                }
+            },
+            dismissButton = {
+                if (creatingNew) {
+                    TextButton(onClick = { showBatchSetlistDialog = false }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                }
+            }
+        )
+    }
+
+    if (showBatchDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showBatchDeleteConfirm = false },
+            title = {
+                Text(stringResource(R.string.library_delete_selected_title, uiState.selectedScoreIds.size))
+            },
+            text = { Text(stringResource(R.string.library_delete_selected_msg)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onBatchDeleteSelected()
+                        showBatchDeleteConfirm = false
+                    }
+                ) { Text(stringResource(R.string.library_action_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBatchDeleteConfirm = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
     }
 
     editingGroupScore?.let { score ->
@@ -421,11 +753,15 @@ private fun ResumeHeroCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun ScoreLibraryCard(
     score: LibraryScore,
+    isSelectionMode: Boolean,
+    isSelected: Boolean,
     onOpen: () -> Unit,
+    onLongClick: () -> Unit,
+    onToggleFavorite: () -> Unit,
     onExport: () -> Unit,
     onEditGroup: () -> Unit,
     onAddToSetlist: () -> Unit,
@@ -436,10 +772,22 @@ private fun ScoreLibraryCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onOpen),
+            .combinedClickable(
+                onClick = onOpen,
+                onLongClick = onLongClick
+            ),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        colors = CardDefaults.cardColors(
+            containerColor = if (isSelected) {
+                OstinaColors.Limetine.copy(alpha = 0.08f)
+            } else {
+                MaterialTheme.colorScheme.surface
+            }
+        ),
+        border = BorderStroke(
+            width = if (isSelected) 1.5.dp else 1.dp,
+            color = if (isSelected) OstinaColors.Limetine else MaterialTheme.colorScheme.outline
+        )
     ) {
         Column(
             modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
@@ -449,6 +797,16 @@ private fun ScoreLibraryCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (isSelectionMode) {
+                    Icon(
+                        imageVector = if (isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                        contentDescription = null,
+                        tint = if (isSelected) OstinaColors.Limetine else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .padding(end = 10.dp)
+                            .size(22.dp)
+                    )
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = score.title,
@@ -479,14 +837,22 @@ private fun ScoreLibraryCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Box {
-                    IconButton(onClick = { menuExpanded = true }) {
+                if (!isSelectionMode) {
+                    IconButton(onClick = onToggleFavorite) {
                         Icon(
-                            imageVector = Icons.Rounded.MoreVert,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            imageVector = if (score.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                            contentDescription = stringResource(R.string.library_favorite_toggle),
+                            tint = if (score.isFavorite) OstinaColors.Limetine else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    Box {
+                        IconButton(onClick = { menuExpanded = true }) {
+                            Icon(
+                                imageVector = Icons.Rounded.MoreVert,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     DropdownMenu(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false }
@@ -523,6 +889,7 @@ private fun ScoreLibraryCard(
                                 onDelete()
                             }
                         )
+                    }
                     }
                 }
             }

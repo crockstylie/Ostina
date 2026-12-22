@@ -168,6 +168,12 @@ class AppDatabaseTest {
             assertTrue(indexes.contains("index_scores_content_hash"))
         }
 
+        AppDatabase.MIGRATION_2_3.migrate(rawDb)
+        rawDb.query("SELECT is_favorite FROM scores WHERE id = 'legacy1'").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(0, cursor.getInt(0))
+        }
+
         helper.close()
         context.deleteDatabase(dbName)
     }

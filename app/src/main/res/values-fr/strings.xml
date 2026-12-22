@@ -155,4 +155,24 @@
     <string name="batch_report_duplicates_header">Doublons ignorés</string>
     <string name="batch_report_errors_header">Erreurs</string>
     <string name="library_duplicate_skipped">Déjà dans la bibliothèque : %1$s</string>
+    <string name="batch_scanning_folder">Analyse du dossier…</string>
+    <string name="batch_reading_files">Lecture %1$d / %2$d…</string>
+    <string name="batch_folder_empty">Aucune partition compatible trouvée dans ce dossier.</string>
+    <string name="batch_read_failed">Impossible de lire les fichiers sélectionnés (%1$s)</string>
+    <string name="batch_options_group_section">Groupe (dossier parent)</string>
+    <string name="batch_options_group_new_hint">Nouveau groupe ou modifier…</string>
+    <string name="batch_options_setlist_sub">Si décoché, le lot est assigné au groupe uniquement</string>
+
+    <!-- Favoris & Sélection multiple -->
+    <string name="library_filter_favorites">Favoris</string>
+    <string name="library_favorite_toggle">Ajouter ou retirer des favoris</string>
+    <string name="library_selected_count">%1$d sélectionnée(s)</string>
+    <string name="library_select_all">Tout</string>
+    <string name="library_action_group">Groupe</string>
+    <string name="library_action_setlist">Setlist</string>
+    <string name="library_action_favorites">Favori</string>
+    <string name="library_action_delete">Supprimer</string>
+    <string name="library_delete_selected_title">Supprimer %1$d partition(s) ?</string>
+    <string name="library_delete_selected_msg">Les partitions sélectionnées et leur cache seront retirés de l’appareil.</string>
+    <string name="library_new_setlist_from_selection">Créer une nouvelle setlist</string>
 </resources>

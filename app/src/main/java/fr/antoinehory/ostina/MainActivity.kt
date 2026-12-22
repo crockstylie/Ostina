@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import android.util.Log
 import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -45,10 +46,10 @@ import androidx.lifecycle.lifecycleScope
 import fr.antoinehory.ostina.data.engine.tsf.TsfNativeAudioEngine
 import fr.antoinehory.ostina.data.repository.LibraryRepository
 import fr.antoinehory.ostina.data.storage.SoundFontStorage
-import fr.antoinehory.ostina.domain.storage.BatchImportEntry
 import fr.antoinehory.ostina.ui.library.BatchImportOptionsDialog
 import fr.antoinehory.ostina.ui.library.BatchImportProgressDialog
 import fr.antoinehory.ostina.ui.library.BatchImportReportDialog
+import fr.antoinehory.ostina.ui.library.BatchImportSource
 import fr.antoinehory.ostina.ui.library.ImportSourceChooserDialog
 import fr.antoinehory.ostina.ui.library.LibraryEvent
 import fr.antoinehory.ostina.ui.library.LibraryScreen
@@ -64,7 +65,11 @@ import fr.antoinehory.ostina.ui.theme.OstinaColors
 import fr.antoinehory.ostina.ui.theme.OstinaTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 class MainActivity : ComponentActivity() {
 
@@ -148,10 +153,13 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                 } else {
+                    if (selectedTab == OstinaTab.LIBRARY && libraryState.isSelectionMode) {
+                        BackHandler { libraryViewModel.onClearSelection() }
+                    }
                     Scaffold(
                         snackbarHost = { SnackbarHost(snackbarHostState) },
                         floatingActionButton = {
-                            if (selectedTab == OstinaTab.LIBRARY) {
+                            if (selectedTab == OstinaTab.LIBRARY && !libraryState.isSelectionMode) {
                                 ExtendedFloatingActionButton(
                                     onClick = { showImportChooser = true },
                                     containerColor = OstinaColors.Limetine,
@@ -192,6 +200,16 @@ class MainActivity : ComponentActivity() {
                                     uiState = libraryState,
                                     onSearchQueryChanged = libraryViewModel::onSearchQueryChanged,
                                     onGroupSelected = libraryViewModel::onGroupSelected,
+                                    onFavoritesFilterToggled = libraryViewModel::onFavoritesFilterToggled,
+                                    onToggleFavorite = libraryViewModel::toggleScoreFavorite,
+                                    onToggleScoreSelection = libraryViewModel::onToggleScoreSelection,
+                                    onSelectAllFiltered = libraryViewModel::onSelectAllFiltered,
+                                    onClearSelection = libraryViewModel::onClearSelection,
+                                    onBatchToggleFavorites = libraryViewModel::toggleSelectedFavorites,
+                                    onBatchAssignGroup = libraryViewModel::assignGroupToSelected,
+                                    onBatchAddToPlaylist = libraryViewModel::addSelectedToPlaylist,
+                                    onBatchCreatePlaylist = libraryViewModel::createPlaylistFromSelected,
+                                    onBatchDeleteSelected = libraryViewModel::deleteSelectedScores,
                                     onOpenScore = { score ->
                                         readerViewModel.openLibraryScore(score)
                                         showReader = true
@@ -219,6 +237,7 @@ class MainActivity : ComponentActivity() {
 
                                 OstinaTab.PLAYLISTS -> PlaylistsScreen(
                                     uiState = libraryState,
+                                    onGroupSelected = libraryViewModel::onPlaylistGroupSelected,
                                     onCreatePlaylist = libraryViewModel::createPlaylist,
                                     onDuplicatePlaylist = libraryViewModel::duplicatePlaylist,
                                     onDeletePlaylist = libraryViewModel::deletePlaylist,
@@ -250,7 +269,7 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
-                libraryState.pendingBatchEntries?.let { pending ->
+                libraryState.pendingBatchSources?.let { pending ->
                     BatchImportOptionsDialog(
                         fileCount = pending.size,
                         existingTags = libraryState.groupTags,
@@ -262,7 +281,10 @@ class MainActivity : ComponentActivity() {
                 }
 
                 libraryState.batchImportProgress?.let { progress ->
-                    BatchImportProgressDialog(progress = progress)
+                    BatchImportProgressDialog(
+                        progress = progress,
+                        onCancel = libraryViewModel::cancelActiveBatchImport
+                    )
                 }
 
                 libraryState.batchImportReport?.let { report ->
@@ -324,37 +346,107 @@ class MainActivity : ComponentActivity() {
 
     private fun handleMultipleIncomingUris(uris: List<Uri>) {
         lifecycleScope.launch(Dispatchers.IO) {
-            val entries = uris.mapNotNull { uri ->
-                val name = queryDisplayName(uri) ?: uri.lastPathSegment ?: return@mapNotNull null
-                val bytes = runCatching {
-                    contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                }.getOrNull() ?: return@mapNotNull null
-                BatchImportEntry(fileName = name, bytes = bytes)
+            val sources = uris.mapIndexed { idx, uri ->
+                val name = queryDisplayName(uri) ?: uri.lastPathSegment ?: "score_$idx"
+                BatchImportSource(
+                    fileName = name,
+                    readBytes = { readUriBytesWithTimeout(uri, name) }
+                )
             }
-            if (entries.isNotEmpty()) {
-                libraryViewModel.prepareBatchImport(entries)
+            if (sources.isNotEmpty()) {
+                libraryViewModel.prepareBatchSources(sources)
+            } else {
+                libraryViewModel.finishScanningWithError(getString(R.string.batch_folder_empty))
             }
         }
     }
 
     private fun handleFolderTreeUri(treeUri: Uri) {
+        libraryViewModel.updateScanningProgress(0, 0, treeUri.lastPathSegment.orEmpty())
         lifecycleScope.launch(Dispatchers.IO) {
-            val rootDocId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull() ?: return@launch
+            Log.i(TAG_IMPORT, "Scanning tree URI: $treeUri")
+            val rootDocId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }
+                .onFailure { Log.w(TAG_IMPORT, "getTreeDocumentId failed", it) }
+                .getOrNull()
+            if (rootDocId == null) {
+                libraryViewModel.finishScanningWithError(
+                    getString(R.string.batch_read_failed, "invalid folder URI")
+                )
+                return@launch
+            }
             val folderName = queryTreeDisplayName(treeUri, rootDocId)
                 ?: treeUri.lastPathSegment?.substringAfterLast(':').orEmpty()
-            val collected = mutableListOf<BatchImportEntry>()
-            collectTreeEntries(treeUri, rootDocId, collected, maxDepth = 4)
-            if (collected.isNotEmpty()) {
-                libraryViewModel.prepareBatchImport(collected, defaultSetlistName = folderName)
+
+            val discovered = mutableListOf<Pair<Uri, String>>()
+            var queryError: String? = null
+            collectTreeCandidates(treeUri, rootDocId, discovered, maxDepth = 4) { err ->
+                queryError = err.message ?: err.javaClass.simpleName
+                Log.w(TAG_IMPORT, "Tree query error: $queryError", err)
             }
+            Log.i(TAG_IMPORT, "Discovered ${discovered.size} candidate file(s) in '$folderName'")
+
+            if (discovered.isEmpty()) {
+                libraryViewModel.finishScanningWithError(
+                    if (queryError != null) {
+                        getString(R.string.batch_read_failed, queryError)
+                    } else {
+                        getString(R.string.batch_folder_empty)
+                    }
+                )
+                return@launch
+            }
+
+            // Ouvre immédiatement le dialogue d'options sans attendre le téléchargement Drive de 99 fichiers !
+            val sources = discovered.map { (docUri, name) ->
+                BatchImportSource(
+                    fileName = name,
+                    readBytes = { readUriBytesWithTimeout(docUri, name) }
+                )
+            }
+            libraryViewModel.prepareBatchSources(sources, defaultSetlistName = folderName)
         }
     }
 
-    private fun collectTreeEntries(
+    /**
+     * Lit un URI SAF (y compris Google Drive) avec timeout strict de 15 s sur un thread dédié
+     * afin d'éviter tout blocage infini si le cloud provider ne répond pas.
+     */
+    private suspend fun readUriBytesWithTimeout(
+        uri: Uri,
+        label: String,
+        timeoutMs: Long = READ_TIMEOUT_MS
+    ): Result<ByteArray> = withContext(Dispatchers.IO) {
+        val started = System.currentTimeMillis()
+        Log.i(TAG_IMPORT, "Reading '$label'...")
+        val executor = Executors.newSingleThreadExecutor()
+        val future = executor.submit<ByteArray> {
+            contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                ?: error("Empty input stream")
+        }
+        try {
+            val bytes = future.get(timeoutMs, TimeUnit.MILLISECONDS)
+            val elapsed = System.currentTimeMillis() - started
+            Log.i(TAG_IMPORT, "Read '$label' OK (${bytes.size} bytes in ${elapsed} ms)")
+            Result.success(bytes)
+        } catch (_: TimeoutException) {
+            future.cancel(true)
+            Log.w(TAG_IMPORT, "Timeout reading '$label' after ${timeoutMs} ms")
+            Result.failure(TimeoutException("Timeout after ${timeoutMs / 1000}s"))
+        } catch (err: Exception) {
+            val cause = err.cause ?: err
+            Log.w(TAG_IMPORT, "Error reading '$label': ${cause.message}", cause)
+            Result.failure(cause)
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    private fun collectTreeCandidates(
         treeUri: Uri,
         parentDocId: String,
-        out: MutableList<BatchImportEntry>,
-        maxDepth: Int
+        out: MutableList<Pair<Uri, String>>,
+        maxDepth: Int,
+        onError: (Throwable) -> Unit
     ) {
         if (maxDepth < 0) return
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
@@ -364,27 +456,33 @@ class MainActivity : ComponentActivity() {
             DocumentsContract.Document.COLUMN_MIME_TYPE
         )
         runCatching {
-            contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
-                while (cursor.moveToNext()) {
-                    val docId = cursor.getString(0) ?: continue
-                    val name = cursor.getString(1) ?: continue
-                    val mime = cursor.getString(2) ?: ""
+            val cursor = contentResolver.query(childrenUri, projection, null, null, null)
+            if (cursor == null) {
+                Log.w(TAG_IMPORT, "Null cursor for $childrenUri")
+                return@runCatching
+            }
+            cursor.use { c ->
+                Log.i(TAG_IMPORT, "Listed ${c.count} item(s) in $parentDocId")
+                while (c.moveToNext()) {
+                    val docId = c.getString(0) ?: continue
+                    val name = c.getString(1) ?: continue
+                    val mime = c.getString(2) ?: ""
                     if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                        collectTreeEntries(treeUri, docId, out, maxDepth - 1)
+                        collectTreeCandidates(treeUri, docId, out, maxDepth - 1, onError)
                     } else if (LibraryRepository.isSupportedImportFileName(name) ||
                         name.endsWith(".zip", ignoreCase = true)
                     ) {
                         val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
-                        val bytes = runCatching {
-                            contentResolver.openInputStream(docUri)?.use { it.readBytes() }
-                        }.getOrNull()
-                        if (bytes != null) {
-                            out.add(BatchImportEntry(fileName = name, bytes = bytes))
-                        }
+                        out.add(docUri to name)
                     }
                 }
             }
-        }
+        }.onFailure(onError)
+    }
+
+    companion object {
+        private const val TAG_IMPORT = "OstinaImport"
+        private const val READ_TIMEOUT_MS = 15_000L
     }
 
     private fun queryTreeDisplayName(treeUri: Uri, docId: String): String? {

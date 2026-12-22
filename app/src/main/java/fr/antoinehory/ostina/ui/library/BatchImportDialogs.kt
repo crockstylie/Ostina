@@ -43,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import fr.antoinehory.ostina.R
 import fr.antoinehory.ostina.domain.storage.BatchImportOptions
 import fr.antoinehory.ostina.domain.storage.BatchImportProgress
@@ -147,34 +148,42 @@ fun BatchImportOptionsDialog(
         title = { Text(stringResource(R.string.batch_options_title, fileCount)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = groupTag,
-                    onValueChange = { groupTag = it },
-                    label = { Text(stringResource(R.string.batch_options_group_hint)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                Text(
+                    text = stringResource(R.string.batch_options_group_section),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = OstinaColors.Limetine
                 )
                 if (existingTags.isNotEmpty()) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        existingTags.take(6).forEach { tag ->
+                        existingTags.take(8).forEach { tag ->
                             FilterChip(
                                 selected = groupTag.equals(tag, ignoreCase = true),
-                                onClick = { groupTag = tag },
+                                onClick = {
+                                    groupTag = if (groupTag.equals(tag, ignoreCase = true)) "" else tag
+                                },
                                 label = { Text(tag, maxLines = 1) }
                             )
                         }
                     }
                 }
+                OutlinedTextField(
+                    value = groupTag,
+                    onValueChange = { groupTag = it },
+                    label = { Text(stringResource(R.string.batch_options_group_new_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
                             createSetlist = !createSetlist
                             if (createSetlist && setlistName.isBlank()) {
-                                setlistName = groupTag.ifBlank { defaultSetlistName }
+                                setlistName = defaultSetlistName.ifBlank { groupTag }
                             }
                         },
                     verticalAlignment = Alignment.CenterVertically
@@ -184,14 +193,21 @@ fun BatchImportOptionsDialog(
                         onCheckedChange = {
                             createSetlist = it
                             if (it && setlistName.isBlank()) {
-                                setlistName = groupTag.ifBlank { defaultSetlistName }
+                                setlistName = defaultSetlistName.ifBlank { groupTag }
                             }
                         }
                     )
-                    Text(
-                        text = stringResource(R.string.batch_options_create_setlist),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.batch_options_create_setlist),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            text = stringResource(R.string.batch_options_setlist_sub),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 if (createSetlist) {
                     OutlinedTextField(
@@ -228,28 +244,46 @@ fun BatchImportOptionsDialog(
     )
 }
 
-/** Barre de progression `Import X / N…` pendant le traitement du lot. */
+/** Barre de progression `Import X / N…` (non fermable par tap extérieur, bouton Annuler explicite). */
 @Composable
-fun BatchImportProgressDialog(progress: BatchImportProgress) {
+fun BatchImportProgressDialog(
+    progress: BatchImportProgress,
+    onCancel: () -> Unit = {}
+) {
     AlertDialog(
         onDismissRequest = {},
+        properties = DialogProperties(
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false
+        ),
         title = {
             Text(
-                text = stringResource(
-                    R.string.batch_progress_title,
-                    progress.currentIndex.coerceAtLeast(1),
-                    progress.totalCount.coerceAtLeast(1)
-                ),
+                text = if (progress.totalCount <= 0) {
+                    stringResource(R.string.batch_scanning_folder)
+                } else {
+                    stringResource(
+                        R.string.batch_progress_title,
+                        progress.currentIndex.coerceAtLeast(1),
+                        progress.totalCount.coerceAtLeast(1)
+                    )
+                },
                 style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum")
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                LinearProgressIndicator(
-                    progress = { progress.fraction },
-                    modifier = Modifier.fillMaxWidth(),
-                    color = OstinaColors.Limetine
-                )
+                if (progress.totalCount <= 0) {
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = OstinaColors.Limetine
+                    )
+                } else {
+                    LinearProgressIndicator(
+                        progress = { progress.fraction },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = OstinaColors.Limetine
+                    )
+                }
                 if (progress.currentFileName.isNotBlank()) {
                     Text(
                         text = progress.currentFileName,
@@ -261,7 +295,12 @@ fun BatchImportProgressDialog(progress: BatchImportProgress) {
                 }
             }
         },
-        confirmButton = {}
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onCancel) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
     )
 }
 

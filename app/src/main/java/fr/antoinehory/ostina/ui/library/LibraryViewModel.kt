@@ -7,10 +7,13 @@ import fr.antoinehory.ostina.data.repository.LibraryImportResult
 import fr.antoinehory.ostina.data.repository.LibraryRepository
 import fr.antoinehory.ostina.domain.model.LibraryScore
 import fr.antoinehory.ostina.domain.model.Setlist
+import fr.antoinehory.ostina.domain.storage.BatchImportDetail
 import fr.antoinehory.ostina.domain.storage.BatchImportEntry
 import fr.antoinehory.ostina.domain.storage.BatchImportOptions
 import fr.antoinehory.ostina.domain.storage.BatchImportProgress
 import fr.antoinehory.ostina.domain.storage.BatchImportReport
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -22,23 +25,38 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
 
+/**
+ * Source paresseuse pour l'import en lot (ne charge les octets qu'un fichier à la fois).
+ * Évite de bloquer l'UI et de saturer la RAM lors de l'import d'un dossier Google Drive (99+ fichiers).
+ */
+data class BatchImportSource(
+    val fileName: String,
+    val readBytes: suspend () -> Result<ByteArray>
+)
+
 /** État immuable de la Bibliothèque & des Setlists (Room Single Source of Truth). */
 data class LibraryUiState(
     val allScores: List<LibraryScore> = emptyList(),
     val filteredScores: List<LibraryScore> = emptyList(),
     val groupTags: List<String> = emptyList(),
     val selectedGroupTag: String? = null,
+    val favoritesOnly: Boolean = false,
     val searchQuery: String = "",
     val resumeScore: LibraryScore? = null,
     val setlists: List<Setlist> = emptyList(),
+    val selectedPlaylistGroupTag: String? = null,
+    val filteredSetlists: List<Setlist> = emptyList(),
+    val selectedScoreIds: Set<String> = emptySet(),
     val isImporting: Boolean = false,
-    val pendingBatchEntries: List<BatchImportEntry>? = null,
+    val pendingBatchSources: List<BatchImportSource>? = null,
     val pendingBatchDefaultSetlistName: String = "",
     val batchImportProgress: BatchImportProgress? = null,
     val batchImportReport: BatchImportReport? = null,
     val statusMessage: String? = null,
     val errorMessage: String? = null
-)
+) {
+    val isSelectionMode: Boolean get() = selectedScoreIds.isNotEmpty()
+}
 
 sealed interface LibraryEvent {
     data class OpenScore(val score: LibraryScore) : LibraryEvent
@@ -48,9 +66,13 @@ sealed interface LibraryEvent {
 class LibraryViewModel : ViewModel() {
 
     private var repository: LibraryRepository? = null
+    private var batchImportJob: Job? = null
 
     private val searchQuery = MutableStateFlow("")
     private val selectedGroup = MutableStateFlow<String?>(null)
+    private val favoritesOnly = MutableStateFlow(false)
+    private val selectedPlaylistGroup = MutableStateFlow<String?>(null)
+    private val selectedScoreIds = MutableStateFlow<Set<String>>(emptySet())
 
     private val _uiState = MutableStateFlow(LibraryUiState())
     val uiState: StateFlow<LibraryUiState> = _uiState.asStateFlow()
@@ -68,38 +90,65 @@ class LibraryViewModel : ViewModel() {
         if (repository != null) return
         repository = repo
         viewModelScope.launch {
+            val libraryFiltersFlow = combine(
+                searchQuery,
+                selectedGroup,
+                favoritesOnly,
+                selectedPlaylistGroup,
+                selectedScoreIds
+            ) { query, group, favOnly, plGroup, selectedIds ->
+                LibraryFilters(query, group, favOnly, plGroup, selectedIds)
+            }
+
             combine(
                 repo.scoresFlow,
                 repo.groupTagsFlow,
                 repo.setlistsFlow,
-                searchQuery,
-                selectedGroup
-            ) { scores, tags, setlists, query, group ->
-                val normalized = query.trim().lowercase()
+                libraryFiltersFlow
+            ) { scores, tags, setlists, filters ->
+                val normalized = filters.query.trim().lowercase()
+                val validIds = scores.map { it.id }.toSet()
+                val cleanedSelection = filters.selectedIds.intersect(validIds)
                 val filtered = scores.filter { s ->
-                    val matchesGroup = group == null || s.groupTag.equals(group, ignoreCase = true)
+                    val matchesGroup = filters.group == null || s.groupTag.equals(filters.group, ignoreCase = true)
+                    val matchesFav = !filters.favOnly || s.isFavorite
                     val matchesQuery = normalized.isEmpty() ||
                         s.title.lowercase().contains(normalized) ||
                         s.composer.lowercase().contains(normalized) ||
                         s.instrumentsSummary.lowercase().contains(normalized) ||
                         s.groupTag.lowercase().contains(normalized)
-                    matchesGroup && matchesQuery
+                    matchesGroup && matchesFav && matchesQuery
+                }
+                val filteredSetlists = setlists.filter { pl ->
+                    filters.plGroup == null || pl.groupTag.equals(filters.plGroup, ignoreCase = true)
                 }
                 val current = _uiState.value
                 current.copy(
                     allScores = scores,
                     filteredScores = filtered,
                     groupTags = tags,
-                    selectedGroupTag = group,
-                    searchQuery = query,
-                    resumeScore = scores.firstOrNull(),
-                    setlists = setlists
+                    selectedGroupTag = filters.group,
+                    favoritesOnly = filters.favOnly,
+                    searchQuery = filters.query,
+                    resumeScore = scores.firstOrNull { it.isFavorite } ?: scores.firstOrNull(),
+                    setlists = setlists,
+                    selectedPlaylistGroupTag = filters.plGroup,
+                    filteredSetlists = filteredSetlists,
+                    selectedScoreIds = cleanedSelection
                 )
             }.collect { updated ->
                 _uiState.value = updated
             }
         }
     }
+
+    private data class LibraryFilters(
+        val query: String,
+        val group: String?,
+        val favOnly: Boolean,
+        val plGroup: String?,
+        val selectedIds: Set<String>
+    )
 
     fun getRepository(): LibraryRepository? = repository
 
@@ -109,6 +158,101 @@ class LibraryViewModel : ViewModel() {
 
     fun onGroupSelected(groupTag: String?) {
         selectedGroup.value = groupTag
+    }
+
+    fun onFavoritesFilterToggled() {
+        favoritesOnly.value = !favoritesOnly.value
+    }
+
+    fun onPlaylistGroupSelected(groupTag: String?) {
+        selectedPlaylistGroup.value = groupTag
+    }
+
+    fun onToggleScoreSelection(scoreId: String) {
+        selectedScoreIds.update { current ->
+            if (scoreId in current) current - scoreId else current + scoreId
+        }
+    }
+
+    fun onSelectAllFiltered() {
+        val visibleIds = _uiState.value.filteredScores.map { it.id }.toSet()
+        selectedScoreIds.update { current ->
+            if (visibleIds.isNotEmpty() && visibleIds.all { it in current }) {
+                emptySet()
+            } else {
+                visibleIds
+            }
+        }
+    }
+
+    fun onClearSelection() {
+        selectedScoreIds.value = emptySet()
+    }
+
+    fun toggleScoreFavorite(score: LibraryScore) {
+        val repo = repository ?: return
+        viewModelScope.launch {
+            repo.setScoreFavorite(score.id, !score.isFavorite)
+        }
+    }
+
+    fun toggleSelectedFavorites() {
+        val repo = repository ?: return
+        val ids = selectedScoreIds.value
+        if (ids.isEmpty()) return
+        val selectedScores = _uiState.value.allScores.filter { it.id in ids }
+        val targetFav = selectedScores.any { !it.isFavorite }
+        viewModelScope.launch {
+            repo.setScoresFavorite(ids, targetFav)
+            selectedScoreIds.value = emptySet()
+        }
+    }
+
+    fun assignGroupToSelected(groupTag: String) {
+        val repo = repository ?: return
+        val ids = selectedScoreIds.value
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            repo.updateScoresGroupTag(ids, groupTag)
+            selectedScoreIds.value = emptySet()
+            _uiState.update { it.copy(statusMessage = "${ids.size} score(s) updated") }
+        }
+    }
+
+    fun addSelectedToPlaylist(playlistId: String) {
+        val repo = repository ?: return
+        val ids = selectedScoreIds.value
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            repo.addScoresToPlaylist(playlistId, ids)
+            selectedScoreIds.value = emptySet()
+            _uiState.update { it.copy(statusMessage = "Added ${ids.size} score(s) to setlist") }
+        }
+    }
+
+    fun createPlaylistFromSelected(name: String, groupTag: String) {
+        val repo = repository ?: return
+        val ids = _uiState.value.filteredScores
+            .filter { it.id in selectedScoreIds.value }
+            .map { it.id }
+            .ifEmpty { selectedScoreIds.value.toList() }
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            repo.createPlaylist(name, groupTag, ids)
+            selectedScoreIds.value = emptySet()
+            _uiState.update { it.copy(statusMessage = "Setlist created: ${name.trim()}") }
+        }
+    }
+
+    fun deleteSelectedScores() {
+        val repo = repository ?: return
+        val ids = selectedScoreIds.value
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            repo.deleteScores(ids)
+            selectedScoreIds.value = emptySet()
+            _uiState.update { it.copy(statusMessage = "${ids.size} score(s) deleted") }
+        }
     }
 
     fun importFileBytes(fileName: String, bytes: ByteArray, openAfterImport: Boolean = true) {
@@ -151,49 +295,125 @@ class LibraryViewModel : ViewModel() {
         }
     }
 
-    /** Prépare un lot de fichiers et affiche le dialogue d'options (tag commun, nouvelle Setlist). */
-    fun prepareBatchImport(entries: List<BatchImportEntry>, defaultSetlistName: String = "") {
-        if (entries.isEmpty()) return
-        if (entries.size == 1 && !entries.first().fileName.lowercase().endsWith(".zip")) {
-            val single = entries.first()
-            importFileBytes(single.fileName, single.bytes, openAfterImport = true)
+    /** Prépare immédiatement un lot de sources paresseuses et ouvre le dialogue d'options. */
+    fun prepareBatchSources(sources: List<BatchImportSource>, defaultSetlistName: String = "") {
+        if (sources.isEmpty()) return
+        if (sources.size == 1 && !sources.first().fileName.lowercase().endsWith(".zip")) {
+            val single = sources.first()
+            viewModelScope.launch {
+                updateScanningProgress(1, 1, single.fileName)
+                single.readBytes()
+                    .onSuccess { bytes ->
+                        clearScanningState()
+                        importFileBytes(single.fileName, bytes, openAfterImport = true)
+                    }
+                    .onFailure { err ->
+                        finishScanningWithError(err.message ?: "Read failed")
+                    }
+            }
             return
         }
         _uiState.update {
             it.copy(
-                pendingBatchEntries = entries,
+                isImporting = false,
+                batchImportProgress = null,
+                pendingBatchSources = sources,
                 pendingBatchDefaultSetlistName = defaultSetlistName
             )
         }
     }
 
     fun cancelPendingBatchImport() {
-        _uiState.update { it.copy(pendingBatchEntries = null, pendingBatchDefaultSetlistName = "") }
+        _uiState.update { it.copy(pendingBatchSources = null, pendingBatchDefaultSetlistName = "") }
+    }
+
+    fun cancelActiveBatchImport() {
+        batchImportJob?.cancel()
     }
 
     fun startBatchImport(options: BatchImportOptions) {
         val repo = repository ?: return
-        val entries = _uiState.value.pendingBatchEntries ?: return
+        val sources = _uiState.value.pendingBatchSources ?: return
+        batchImportJob?.cancel()
         _uiState.update {
             it.copy(
-                pendingBatchEntries = null,
+                pendingBatchSources = null,
                 pendingBatchDefaultSetlistName = "",
                 isImporting = true,
-                batchImportProgress = BatchImportProgress(0, entries.size, ""),
+                batchImportProgress = BatchImportProgress(0, sources.size, ""),
                 batchImportReport = null,
                 errorMessage = null,
                 statusMessage = null
             )
         }
-        viewModelScope.launch {
-            val report = repo.importBatch(entries, options) { progress ->
-                _uiState.update { it.copy(batchImportProgress = progress) }
+        batchImportJob = viewModelScope.launch {
+            val importedIds = mutableListOf<String>()
+            val duplicates = mutableListOf<BatchImportDetail>()
+            val errors = mutableListOf<BatchImportDetail>()
+            var ignoredCount = 0
+            val normalizedTag = options.groupTag.trim()
+
+            try {
+                sources.forEachIndexed { index, source ->
+                    _uiState.update {
+                        it.copy(
+                            batchImportProgress = BatchImportProgress(
+                                currentIndex = index + 1,
+                                totalCount = sources.size,
+                                currentFileName = source.fileName
+                            )
+                        )
+                    }
+                    val bytesResult = source.readBytes()
+                    val bytes = bytesResult.getOrElse { err ->
+                        if (err is CancellationException) throw err
+                        errors.add(
+                            BatchImportDetail(
+                                source.fileName,
+                                err.message ?: err.javaClass.simpleName
+                            )
+                        )
+                        return@forEachIndexed
+                    }
+                    val subReport = repo.importBatch(
+                        entries = listOf(BatchImportEntry(source.fileName, bytes)),
+                        options = BatchImportOptions(groupTag = normalizedTag, createSetlist = false)
+                    )
+                    importedIds.addAll(subReport.importedScoreIds)
+                    duplicates.addAll(subReport.duplicates)
+                    errors.addAll(subReport.errors)
+                    ignoredCount += subReport.ignoredCount
+                }
+            } catch (_: CancellationException) {
+                // Annulation volontaire : on affiche tout de même le bilan partiel.
             }
+
+            var createdSetlistName: String? = null
+            if (options.createSetlist && importedIds.isNotEmpty()) {
+                val name = options.setlistName.trim()
+                    .ifEmpty { normalizedTag.ifEmpty { "Import (${importedIds.size})" } }
+                repo.createPlaylist(
+                    name = name,
+                    groupTag = normalizedTag,
+                    initialScoreIds = importedIds
+                )
+                createdSetlistName = name
+            }
+
             _uiState.update {
                 it.copy(
                     isImporting = false,
                     batchImportProgress = null,
-                    batchImportReport = report
+                    batchImportReport = BatchImportReport(
+                        importedCount = importedIds.size,
+                        duplicateCount = duplicates.size,
+                        ignoredCount = ignoredCount,
+                        errorCount = errors.size,
+                        createdSetlistName = createdSetlistName,
+                        importedScoreIds = importedIds,
+                        duplicates = duplicates,
+                        errors = errors
+                    )
                 )
             }
         }
@@ -201,6 +421,36 @@ class LibraryViewModel : ViewModel() {
 
     fun dismissBatchReport() {
         _uiState.update { it.copy(batchImportReport = null) }
+    }
+
+    /** Affiche une progression d'analyse/lecture SAF (dossier Drive ou sélection multiple). */
+    fun updateScanningProgress(current: Int, total: Int, label: String) {
+        _uiState.update {
+            it.copy(
+                isImporting = true,
+                batchImportProgress = BatchImportProgress(current, total, label)
+            )
+        }
+    }
+
+    /** Termine l'état d'analyse SAF et affiche éventuellement un message de retour utilisateur. */
+    fun finishScanningWithError(message: String) {
+        _uiState.update {
+            it.copy(
+                isImporting = false,
+                batchImportProgress = null,
+                errorMessage = message
+            )
+        }
+    }
+
+    fun clearScanningState() {
+        _uiState.update {
+            it.copy(
+                isImporting = false,
+                batchImportProgress = null
+            )
+        }
     }
 
     fun updateScoreGroup(scoreId: String, groupTag: String) {

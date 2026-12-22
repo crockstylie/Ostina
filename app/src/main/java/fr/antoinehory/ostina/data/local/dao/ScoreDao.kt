@@ -47,6 +47,15 @@ interface ScoreDao {
     @Query("UPDATE scores SET group_tag = :groupTag WHERE id = :scoreId")
     suspend fun updateGroupTag(scoreId: String, groupTag: String)
 
+    @Query("UPDATE scores SET group_tag = :groupTag WHERE id IN (:scoreIds)")
+    suspend fun updateGroupTags(scoreIds: List<String>, groupTag: String)
+
+    @Query("UPDATE scores SET is_favorite = :isFavorite WHERE id = :scoreId")
+    suspend fun updateFavorite(scoreId: String, isFavorite: Boolean)
+
+    @Query("UPDATE scores SET is_favorite = :isFavorite WHERE id IN (:scoreIds)")
+    suspend fun updateFavorites(scoreIds: List<String>, isFavorite: Boolean)
+
     @Query("UPDATE scores SET cached_xml_path = :cachedXmlPath WHERE id = :scoreId")
     suspend fun updateCachedXmlPath(scoreId: String, cachedXmlPath: String?)
 
@@ -61,4 +70,7 @@ interface ScoreDao {
 
     @Query("DELETE FROM scores WHERE id = :scoreId")
     suspend fun deleteById(scoreId: String)
+
+    @Query("DELETE FROM scores WHERE id IN (:scoreIds)")
+    suspend fun deleteByIds(scoreIds: List<String>)
 }

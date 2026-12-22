@@ -5,6 +5,24 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [Unreleased] - Itération UX Lecteur (Pré-Lot 4)
+- **Sélection tactile de boucle — Feedback immédiat & annulation** :
+  - Highlight `#loop-overlay` affiché dès le **1er tap** sur la mesure A (fond Limetine pâle + bordures gauche/droite `3px`) sans attendre la mesure B.
+  - Re-tap sur la mesure A pendant la sélection pour annuler immédiatement (`LoopController.onMeasureTap` + test unitaire `measureTap_retappingPendingA_cancelsSelection`).
+- **Adaptation Landscape sans coupure audio & Zoom manuel (`60 %..180 %`)** :
+  - Re-gravure **SVG uniquement** (`relayoutSvgOnly` dans `index.html`) sur changement de largeur `> 10 %` (rotation Portrait ↔ Landscape) et lors des changements de zoom, **sans rappeler `loadMidi` ni couper le stream AAudio**.
+  - Échelle Verovio adaptée au ratio paysage (`computeScale`) pour afficher plus de mesures par système, avec repositionnement auto du scroll et du curseur sur la mesure en cours.
+  - Contrôle de zoom manuel compact (`CompactZoomPill` `− 100% +`, `60 %..180 %`) superposé en haut à droite de la partition.
+- **Affichage sélectif des voix / pistes (SVG-only, Focus 1 clic intact)** :
+  - Nouveau filtre DOM MusicXML *in-place* pur Kotlin [`MusicXmlPartFilter.kt`](app/src/main/java/fr/antoinehory/ostina/domain/music/MusicXmlPartFilter.kt) (suppression des `<part-group>` vides, filtrage `<staff>` piano 2 portées avec recalcul `<attributes>`/`<clef>`/`<backup>`).
+  - Icône visibilité (œil ON/OFF) par piste dans `MixerSheet` (avec garde empêchant de masquer la dernière voix visible) et propagation via `ScoreRenderRequest.displayMusicXml` / `setDisplayXml` sans recharger le MIDI.
+- **Correctif curseur bloqué sur la 1re note de chaque mesure (reprises/voltas & pistes filtrées)** :
+  - Conservation des `noteIds` SVG compacts de la Passe 1 Verovio par `(measureIdx, relQ)` lors du dépliage audio des reprises/voltas (`index.html`).
+  - Progression linéaire fluide sur la largeur de la mesure (`getMeasureOccurrenceBounds` + `fromFallback`) lorsque les IDs de notes ne sont pas présents dans le SVG filtré (voix masquées).
+- **Tests, Build Release & Appareil** : **56/56 tests unitaires JVM verts** (`MusicXmlPartFilterTest` + `LoopControllerTest`), `:app:assembleRelease` R8 vert, et déploiement debug vérifié sur `R5GYA1HSSRN`.
+
+---
+
 ## [Unreleased] - Lot 3 Clôturé (Reprises & Voltas 1./2., Transposition Helper Organologique & Tessiture)
 - **Correctif Reprises & Voltas (`1.` / `2.`) (`ADR-017`)** :
   - Support complet des crochets de reprise mono- et multi-mesures dans `ScoreMeasure`, `MuseScoreParser` (`<Spanner type="Volta">` MS3/MS4, suppression de `VOLTA_APPROX`), `MusicXmlParser` et `MusicXmlSerializer` (`<barline><ending type="start|stop|discontinue" number="..."/>`).

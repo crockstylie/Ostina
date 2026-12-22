@@ -12,13 +12,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.SwapVert
@@ -99,6 +103,7 @@ fun ScoreReaderRoute(
         onTrackPanChanged = viewModel::onTrackPanChanged,
         onTrackFocusTapped = viewModel::onTrackFocusTapped,
         onTrackSoloToggled = viewModel::onTrackSoloToggled,
+        onTrackVisibilityToggled = viewModel::onTrackVisibilityToggled,
         onFocusDuckDbChanged = viewModel::setFocusDuckDb,
         onSelectSoundFont = viewModel::selectSoundFont,
         onDeleteSoundFont = viewModel::deleteCustomSoundFont,
@@ -130,6 +135,10 @@ fun ScoreReaderRoute(
         onEnharmonicPreferenceChanged = viewModel::onEnharmonicPreferenceChanged,
         onApplyTranspose = viewModel::applyTranspose,
         onResetTranspose = viewModel::resetTranspose,
+        // Zoom manuel (60 %..180 %)
+        onZoomIn = viewModel::zoomIn,
+        onZoomOut = viewModel::zoomOut,
+        onResetZoom = viewModel::resetZoom,
         audioEngine = viewModel.audioEngine,
         viewportEngine = viewModel.viewportEngine as? VerovioViewportEngine,
         modifier = modifier
@@ -161,6 +170,7 @@ fun ScoreReaderScreen(
     onFocusDuckDbChanged: (Float) -> Unit,
     onSelectSoundFont: (String) -> Unit,
     onDeleteSoundFont: (String) -> Unit,
+    onTrackVisibilityToggled: (Int) -> Unit = {},
     onOpenLoopSheet: () -> Unit,
     onDismissLoopSheet: () -> Unit,
     onToggleTapSelectMode: () -> Unit,
@@ -189,6 +199,9 @@ fun ScoreReaderScreen(
     onEnharmonicPreferenceChanged: (EnharmonicPreference) -> Unit = {},
     onApplyTranspose: () -> Unit = {},
     onResetTranspose: () -> Unit = {},
+    onZoomIn: () -> Unit = {},
+    onZoomOut: () -> Unit = {},
+    onResetZoom: () -> Unit = {},
     audioEngine: ScoreAudioEngine? = null,
     viewportEngine: VerovioViewportEngine? = null
 ) {
@@ -358,6 +371,16 @@ fun ScoreReaderScreen(
                         viewportEngine = viewportEngine,
                         onMeasureTapped = onMeasureTapped
                     )
+                    // Contrôle de zoom manuel compact (60 %..180 %) sans interruption audio
+                    CompactZoomPill(
+                        zoomScale = uiState.zoomScale,
+                        onZoomOut = onZoomOut,
+                        onResetZoom = onResetZoom,
+                        onZoomIn = onZoomIn,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp)
+                    )
                 }
             }
 
@@ -522,7 +545,9 @@ fun ScoreReaderScreen(
             onFocusDuckDbChanged = onFocusDuckDbChanged,
             onImportSoundFontClick = onImportSoundFontClick,
             onSelectSoundFont = onSelectSoundFont,
-            onDeleteSoundFont = onDeleteSoundFont
+            onDeleteSoundFont = onDeleteSoundFont,
+            hiddenTrackIndices = uiState.hiddenTrackIndices,
+            onTrackVisibilityToggled = onTrackVisibilityToggled
         )
     }
 
@@ -621,4 +646,63 @@ private fun CursorTickBadge(
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
+}
+
+@Composable
+private fun CompactZoomPill(
+    zoomScale: Float,
+    onZoomOut: () -> Unit,
+    onResetZoom: () -> Unit,
+    onZoomIn: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val pct = (zoomScale * 100f).roundToInt()
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(999.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+        tonalElevation = 2.dp,
+        shadowElevation = 2.dp
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)
+        ) {
+            IconButton(
+                onClick = onZoomOut,
+                enabled = zoomScale > ScoreReaderViewModel.MIN_ZOOM_SCALE + 0.01f,
+                modifier = Modifier.size(30.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Remove,
+                    contentDescription = stringResource(R.string.zoom_out),
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            TextButton(
+                onClick = onResetZoom,
+                modifier = Modifier.height(30.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+            ) {
+                Text(
+                    text = "$pct%",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = if (pct != 100) OstinaColors.Limetine else MaterialTheme.colorScheme.onSurface
+                )
+            }
+            IconButton(
+                onClick = onZoomIn,
+                enabled = zoomScale < ScoreReaderViewModel.MAX_ZOOM_SCALE - 0.01f,
+                modifier = Modifier.size(30.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = stringResource(R.string.zoom_in),
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+    }
 }

@@ -78,18 +78,18 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
 - [x] Tests unitaires JVM exhaustifs (`InstrumentCatalogTest`, `MusicXmlTransposerTest` incluant *Tuba Ut → Euphonium Sib Clé de Sol*, préservation des sons réels en mode piste, exclusion percussions, accords `<harmony>`, normalisation enharmonique `Si maj +2 → Réb maj` + `Auto/♯/♭`, altérations accidentelles par mesure et `TessituraReportTest` — **50/50 verts**, `:app:assembleRelease` R8 vert)
 - [x] Surlignage boucle `#loop-overlay` (fond Limetine pâle + bordure gauche sur mesure A / droite sur mesure B), recalcul géométrie sur `resize` & continuité audio/WebView Portrait ↔ Landscape (`configChanges` + `!isChangingConfigurations`)
 
-### Itération UX Lecteur (Pré-Lot 4 — Planifiée)
-- [ ] **Affichage sélectif des voix / pistes** (ex. afficher 1 voix sur 4) :
-  - Filtrage DOM MusicXML *in-place* par `<part>` (et `<staff>` pour les partitions piano 2 portées) pour ne graver que les voix visibles dans Verovio
-  - Audio et `timemap` conservés sur la partition complète afin de garder le mode *Focus 1 clic* opérationnel
-  - Icône visibilité (`👁`) par piste dans `MixerSheet` (ou sélecteur rapide *Toutes / Voix affichée*)
-- [ ] **Adaptation Landscape sans coupure audio** :
+### Itération UX Lecteur (Pré-Lot 4 — Terminée)
+- [x] **Affichage sélectif des voix / pistes** (ex. afficher 1 voix sur 4) :
+  - Filtrage DOM MusicXML *in-place* par `<part>` (et `<staff>` pour les partitions piano 2 portées) dans `domain/music/MusicXmlPartFilter.kt` pour ne graver que les voix visibles dans Verovio (+ tests unitaires JVM `MusicXmlPartFilterTest`)
+  - Audio et `timemap` conservés sur la partition complète afin de garder le mode *Focus 1 clic* opérationnel (`setDisplayMusicXml` / `setDisplayXml` SVG-only)
+  - Icône visibilité (œil ON/OFF) par piste dans `MixerSheet` (avec garde empêchant de masquer la dernière voix visible)
+- [x] **Adaptation Landscape sans coupure audio** :
   - Re-gravure **SVG uniquement** (sans `loadMidi` ni coupure `AAudio`) lorsque la largeur de la `WebView` varie de `> 10 %` lors d'une rotation Portrait ↔ Landscape
-  - `scale` Verovio adapté au ratio paysage pour afficher davantage de mesures par système et éviter un défilement trop rapide, avec repositionnement auto du scroll/curseur sur la mesure en cours
-  - *(Optionnel)* Contrôle de zoom manuel compact dans le lecteur (`60 %..180 %`)
-- [ ] **Sélection tactile de boucle — Feedback immédiat & annulation** :
-  - Afficher le highlight `#loop-overlay` dès le **1er tap** sur la mesure A (en attente de B), avec bordure gauche sur la 1re mesure sélectionnée et bordure droite sur la dernière
-  - Permettre de **retaper sur la mesure A** (pendant la sélection) pour annuler immédiatement la sélection de la boucle
+  - `scale` Verovio adapté au ratio paysage (`computeScale`) pour afficher davantage de mesures par système et éviter un défilement trop rapide, avec repositionnement auto du scroll/curseur sur la mesure en cours
+  - Contrôle de zoom manuel compact dans le lecteur (`60 %..180 %`, `CompactZoomPill` SVG-only sans interruption audio)
+- [x] **Sélection tactile de boucle — Feedback immédiat & annulation** :
+  - Afficher le highlight `#loop-overlay` dès le **1er tap** sur la mesure A (en attente de B), avec bordure gauche 3px sur la 1re mesure sélectionnée et bordure droite 3px sur la dernière
+  - Permettre de **retaper sur la mesure A** (pendant la sélection) pour annuler immédiatement la sélection de la boucle (`LoopControllerTest`)
 
 ---
 
@@ -107,8 +107,13 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
 - [ ] Confort Pupitre & Scène :
   - `keepScreenOn` intelligent + **Mode Éco Pupitre** (dimming `120 s` en pause + premier tap non destructif)
   - **Verrou anti-touche** pendant le jeu
-  - Support natif **Pédales tourne-page Bluetooth HID** (`PedalKeyHandler.kt` : Flèches, PageUp/Down, Espace, mappable dans les réglages)
+  - Support natif **Pédales tourne-page Bluetooth HID** (`PedalKeyHandler.kt` : Flèches, PageUp/Down, Espace, mappable dans les réglages, cooldown anti-rebond `300 ms`)
   - Adaptation Paysage / Tablette (`adaptive` skill : panneau latéral rétractable Mixer / Setlist)
+- [ ] **Affinements Pré-Lot 4 validés** :
+  - Persistance de `hiddenTrackIndices` et `zoomScale` dans le `PracticePreset` JSON Room par partition
+  - Option dans `MixerSheet` de synchronisation automatique **`FOCUS` → « Afficher ma voix seule »** (avec bascule 1 tap *Toutes / Voix en Focus*)
+  - Pré-calcul à l'import (`ScoreEntity`) de `measureCount`, `estimatedDurationSec` et `instrumentsSummary` pour des cartes Bibliothèque et Setlists instantanées
+  - Préchargement en arrière-plan du morceau `N+1` dans l'enchaînement Setlist « Prêt sur pupitre »
 - [ ] Tests unitaires JVM (`OstinaPackageTest`, `ZipSlipProtectionTest`) + tests instrumentés Room (`AppDatabaseTest`)
 
 ---

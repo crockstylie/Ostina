@@ -23,6 +23,7 @@ import fr.antoinehory.ostina.domain.model.SheetThemeMode
 import fr.antoinehory.ostina.domain.music.EnharmonicPreference
 import fr.antoinehory.ostina.domain.music.InstrumentCatalog
 import fr.antoinehory.ostina.domain.music.InstrumentProfile
+import fr.antoinehory.ostina.domain.music.MusicXmlPartFilter
 import fr.antoinehory.ostina.domain.music.MusicXmlTransposer
 import fr.antoinehory.ostina.domain.music.PitchMath
 import fr.antoinehory.ostina.domain.music.TessituraAnalyzer
@@ -104,7 +105,10 @@ data class ScoreReaderUiState(
     val soundFontMessage: String? = null,
     // Lot 3 : Transposition Helper & Tessiture
     val showTransposeSheet: Boolean = false,
-    val transposeState: TransposeUiState = TransposeUiState()
+    val transposeState: TransposeUiState = TransposeUiState(),
+    // Pré-Lot 4 : Zoom manuel compact (60 %..180 %) & visibilité sélective des pistes
+    val zoomScale: Float = 1.0f,
+    val hiddenTrackIndices: Set<Int> = emptySet()
 ) {
     val baseTempoBpm: Int get() = scoreDocument?.defaultTempoBpm ?: 120
     val effectiveTempoBpm: Int get() = (baseTempoBpm * tempoRatio).roundToInt().coerceAtLeast(20)
@@ -131,6 +135,7 @@ class ScoreReaderViewModel(
     private var soundFontStorage: SoundFontStorage? = null
     private var speedTrainerWatchJob: Job? = null
     private var baseCanonicalMusicXml: String? = null
+    private var activeFullMusicXml: String? = null
     private var cachedConcertNotesByPartId: Map<String, List<Pair<Int, Int>>> = emptyMap()
 
     init {
@@ -226,6 +231,7 @@ class ScoreReaderViewModel(
 
             result.onSuccess { (doc, canonicalXml) ->
                 baseCanonicalMusicXml = canonicalXml
+                activeFullMusicXml = canonicalXml
                 cachedConcertNotesByPartId = emptyMap()
                 val resolvedInitialTracks = MixerGainCalculator.resolveMixerTracks(doc.tracks, emptyList())
                 val initialTracks = resolvedInitialTracks.mapIndexed { idx, _ ->
@@ -243,6 +249,7 @@ class ScoreReaderViewModel(
                         tracks = resolvedInitialTracks,
                         trackMixerStates = initialTracks,
                         focusMode = FocusModeState.None,
+                        hiddenTrackIndices = emptySet(),
                         loopState = clearedLoop,
                         isLoopSelectMode = false,
                         transposeState = initialTranspose,
@@ -321,6 +328,23 @@ class ScoreReaderViewModel(
             )
         }
     }
+
+    // -------------------------------------------------------------------------
+    // Zoom manuel compact (60 %..180 %, SVG-only sans coupure audio)
+    // -------------------------------------------------------------------------
+
+    fun setZoomScale(scale: Float) {
+        val clamped = ((scale * 100f).roundToInt() / 100f).coerceIn(MIN_ZOOM_SCALE, MAX_ZOOM_SCALE)
+        if (kotlin.math.abs(clamped - _uiState.value.zoomScale) < 0.01f) return
+        _uiState.update { it.copy(zoomScale = clamped) }
+        viewportEngine.setZoom(clamped)
+    }
+
+    fun zoomIn() = setZoomScale(_uiState.value.zoomScale + ZOOM_STEP)
+
+    fun zoomOut() = setZoomScale(_uiState.value.zoomScale - ZOOM_STEP)
+
+    fun resetZoom() = setZoomScale(1.0f)
 
     // -------------------------------------------------------------------------
     // Tempo, métronome & count-in
@@ -426,11 +450,77 @@ class ScoreReaderViewModel(
         pushMixerToAudio(_uiState.value.trackMixerStates, updatedFocus)
     }
 
+    fun onTrackVisibilityToggled(trackIndex: Int) {
+        val tracks = _uiState.value.tracks
+        if (trackIndex !in tracks.indices) return
+        val currentHidden = _uiState.value.hiddenTrackIndices
+        val nextHidden = if (trackIndex in currentHidden) {
+            currentHidden - trackIndex
+        } else {
+            // Never allow hiding the last visible track
+            if (currentHidden.size >= tracks.size - 1) return
+            currentHidden + trackIndex
+        }
+        _uiState.update { it.copy(hiddenTrackIndices = nextHidden) }
+        applySelectivePartFilter(nextHidden)
+    }
+
+    private fun applySelectivePartFilter(hiddenIndices: Set<Int>) {
+        val fullXml = activeFullMusicXml ?: baseCanonicalMusicXml ?: return
+        val tracks = _uiState.value.tracks
+        val viewport = viewportEngine as? VerovioViewportEngine ?: return
+
+        if (hiddenIndices.isEmpty() || tracks.size <= 1) {
+            viewport.setDisplayMusicXml(null)
+            return
+        }
+
+        viewModelScope.launch(Dispatchers.Default) {
+            val filtered = computeFilteredDisplayXml(fullXml, tracks, hiddenIndices)
+            viewport.setDisplayMusicXml(if (filtered == fullXml) null else filtered)
+        }
+    }
+
+    private fun computeFilteredDisplayXml(
+        fullXml: String,
+        tracks: List<ScoreTrackInfo>,
+        hiddenIndices: Set<Int>
+    ): String {
+        // Group track indices by MusicXML partId to distinguish multi-part scores from multi-staff piano parts
+        val partGroups = tracks.indices.groupBy { idx ->
+            tracks[idx].partId.ifBlank { "P${idx + 1}" }
+        }
+        val visiblePartIds = mutableSetOf<String>()
+        val visibleStavesByPartId = mutableMapOf<String, Set<Int>>()
+
+        for ((partId, indices) in partGroups) {
+            val visibleIndices = indices.filter { it !in hiddenIndices }
+            if (visibleIndices.isEmpty()) continue
+            visiblePartIds.add(partId)
+            if (indices.size > 1 && visibleIndices.size < indices.size) {
+                // Multi-staff part (e.g. piano 2 staves): map local track order to 1-based staff numbers
+                visibleStavesByPartId[partId] = visibleIndices.map { indices.indexOf(it) + 1 }.toSet()
+            }
+        }
+        return MusicXmlPartFilter.filter(
+            xml = fullXml,
+            visiblePartIds = visiblePartIds,
+            visibleStavesByPartId = visibleStavesByPartId
+        )
+    }
+
     fun resetMixer() {
         val reset = _uiState.value.trackMixerStates.map {
             it.copy(slider01 = 1.0f, muted = false, pan = 0.0f, midiProgramOverride = null)
         }
-        _uiState.update { it.copy(trackMixerStates = reset, focusMode = FocusModeState.None) }
+        _uiState.update {
+            it.copy(
+                trackMixerStates = reset,
+                focusMode = FocusModeState.None,
+                hiddenTrackIndices = emptySet()
+            )
+        }
+        (viewportEngine as? VerovioViewportEngine)?.setDisplayMusicXml(null)
         pushMixerToAudio(reset, FocusModeState.None)
     }
 
@@ -457,7 +547,10 @@ class ScoreReaderViewModel(
         if (_uiState.value.isLoopSelectMode) {
             val prevPending = loopController.state.pendingStartMeasure
             val next = loopController.onMeasureTap(measureIndex, doc.measureCount)
-            val completed = prevPending != null && next.activeLoop != null
+            val safeIdx = measureIndex.coerceIn(0, (doc.measureCount - 1).coerceAtLeast(0))
+            val cancelled = prevPending != null && next.pendingStartMeasure == null && prevPending == safeIdx
+            val completed = prevPending != null && !cancelled && next.activeLoop != null
+            // Re-tapping A deselects A while staying in loop selection mode so user can pick another measure
             applyLoopState(next, disableSelectMode = completed)
         } else {
             val targetMs = (viewportEngine as? VerovioViewportEngine)?.measureStartTimeMs(measureIndex) ?: 0L
@@ -511,9 +604,18 @@ class ScoreReaderViewModel(
 
     private fun applyLoopState(next: LoopState, disableSelectMode: Boolean = false) {
         val active = next.activeLoop
-        viewportEngine.setHighlightedLoop(active)
+        val pendingA = next.pendingStartMeasure
+        val highlightRange = when {
+            pendingA != null -> LoopRange(
+                startMeasureIndex = pendingA,
+                endMeasureIndex = pendingA,
+                label = "A"
+            )
+            else -> active
+        }
+        viewportEngine.setHighlightedLoop(highlightRange)
         val viewport = viewportEngine as? VerovioViewportEngine
-        if (active != null && viewport != null) {
+        if (pendingA == null && active != null && viewport != null) {
             val startMs = viewport.measureStartTimeMs(active.startMeasureIndex)
             val endMs = resolveLoopEndTimeMs(viewport, active.endMeasureIndex)
             if (endMs > startMs) {
@@ -771,7 +873,13 @@ class ScoreReaderViewModel(
                 }
             }
             result.onSuccess { tr ->
-                viewportEngine.loadMusicXml(tr.xml, options)
+                activeFullMusicXml = tr.xml
+                val opts = options.copy(zoomScale = _uiState.value.zoomScale)
+                viewportEngine.loadMusicXml(tr.xml, opts)
+                val hidden = _uiState.value.hiddenTrackIndices
+                if (hidden.isNotEmpty()) {
+                    applySelectivePartFilter(hidden)
+                }
                 _uiState.update { state ->
                     state.copy(
                         isLoading = false,
@@ -792,8 +900,16 @@ class ScoreReaderViewModel(
 
     fun resetTranspose() {
         val baseXml = baseCanonicalMusicXml ?: return
-        val options = ScoreDisplayOptions(sheetTheme = _uiState.value.sheetTheme)
+        activeFullMusicXml = baseXml
+        val options = ScoreDisplayOptions(
+            sheetTheme = _uiState.value.sheetTheme,
+            zoomScale = _uiState.value.zoomScale
+        )
         viewportEngine.loadMusicXml(baseXml, options)
+        val hidden = _uiState.value.hiddenTrackIndices
+        if (hidden.isNotEmpty()) {
+            applySelectivePartFilter(hidden)
+        }
         val reset = _uiState.value.transposeState.copy(
             targetInstrument = _uiState.value.transposeState.sourceInstrument,
             octaveShift = 0,
@@ -904,5 +1020,11 @@ class ScoreReaderViewModel(
         super.onCleared()
         stopSpeedTrainerWatcher()
         audioEngine.release()
+    }
+
+    companion object {
+        const val MIN_ZOOM_SCALE = 0.60f
+        const val MAX_ZOOM_SCALE = 1.80f
+        const val ZOOM_STEP = 0.15f
     }
 }

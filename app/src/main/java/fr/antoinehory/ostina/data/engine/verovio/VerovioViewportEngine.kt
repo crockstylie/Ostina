@@ -50,7 +50,18 @@ class VerovioViewportEngine : ScoreViewportEngine {
         _timemapDurationMs.value = 0L
         _renderRequest.value = ScoreRenderRequest(
             musicXml = xml,
+            displayMusicXml = null,
             displayOptions = displayOptions,
+            revision = ++revisionCounter
+        )
+    }
+
+    /** Met à jour uniquement le SVG affiché (ex. filtre voix/portées) sans recharger le MIDI ni la timemap. */
+    fun setDisplayMusicXml(displayXml: String?) {
+        val current = _renderRequest.value
+        if (current.displayMusicXml == displayXml) return
+        _renderRequest.value = current.copy(
+            displayMusicXml = displayXml,
             revision = ++revisionCounter
         )
     }

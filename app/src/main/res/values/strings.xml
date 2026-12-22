@@ -31,7 +31,7 @@
     <string name="loop_button">Loop</string>
     <string name="loop_tap_select">Tap A → B</string>
     <string name="loop_tap_pick_a">Tap start measure A on the score</string>
-    <string name="loop_tap_pick_b">Measure A set (M.%1$d) — tap end measure B</string>
+    <string name="loop_tap_pick_b">A set (M.%1$d) — tap B (or A to cancel)</string>
     <string name="loop_active_range">Loop M.%1$d–%2$d</string>
     <string name="loop_whole_score">Whole score</string>
     <string name="loop_clear">Clear loop</string>
@@ -73,4 +73,9 @@
     <string name="octave_minus">-8va</string>
     <string name="octave_zero">0</string>
     <string name="octave_plus">+8va</string>
+
+    <!-- Pre-Lot 4: Zoom & selective track visibility -->
+    <string name="zoom_in">Zoom in</string>
+    <string name="zoom_out">Zoom out</string>
+    <string name="track_visibility_toggle">Toggle track visibility</string>
 </resources>

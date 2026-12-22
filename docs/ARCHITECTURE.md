@@ -212,6 +212,7 @@ app/src/test/java/fr/antoinehory/ostina/
 | `app/src/main/java/fr/antoinehory/ostina/domain/music/InstrumentCatalog.kt` | Catalogue organologique (cuivres, bois, cordes, diatonique, guitare, SATB) + auto-détection source | Actif (Lot 3) |
 | `app/src/main/java/fr/antoinehory/ostina/domain/music/TessituraReport.kt` | Analyseur de tessiture en MIDI concert (`% Confort/Tendu/Hors`, mesures critiques, recommandation `±8va`) | Actif (Lot 3) |
 | `app/src/main/java/fr/antoinehory/ostina/domain/music/MusicXmlTransposer.kt` | Transformation DOM MusicXML *in-place* sans perte (mode Instrument concert / Global sans percussions + `<harmony>`) | Actif (Lot 3) |
+| `app/src/main/java/fr/antoinehory/ostina/domain/music/MusicXmlPartFilter.kt` | Filtre DOM MusicXML *in-place* pur Kotlin par `<part>` et `<staff>` (SVG-only, audio complet conservé) | Actif (Pré-Lot 4) |
 | `app/src/main/java/fr/antoinehory/ostina/ui/reader/TransposeSheet.kt` | Feuille modale Transposition & Tessiture (`Mon instrument` / `Tonalité globale`, favoris, `-8va/0/+8va`, `Auto/♯/♭`) | Actif (Lot 3) |
 
 ---

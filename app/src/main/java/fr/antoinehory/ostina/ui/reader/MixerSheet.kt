@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,6 +19,8 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -31,6 +35,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,18 +76,24 @@ fun MixerSheet(
     onFocusDuckDbChanged: (Float) -> Unit,
     onImportSoundFontClick: () -> Unit,
     onSelectSoundFont: (String) -> Unit,
-    onDeleteSoundFont: (String) -> Unit
+    onDeleteSoundFont: (String) -> Unit,
+    hiddenTrackIndices: Set<Int> = emptySet(),
+    onTrackVisibilityToggled: (Int) -> Unit = {}
 ) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.statusBarsPadding()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
+                .navigationBarsPadding()
+                .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
@@ -134,11 +145,13 @@ fun MixerSheet(
                 val state = mixerStates.getOrNull(index) ?: TrackMixerState(trackIndex = index)
                 val isFocused = focusMode is FocusModeState.Focus && focusMode.trackIndex == index
                 val isSoloed = focusMode is FocusModeState.Solo && focusMode.trackIndex == index
+                val isVisible = index !in hiddenTrackIndices
+                val isLastVisible = isVisible && (tracks.size - hiddenTrackIndices.size) <= 1
                 val dbValue = MixerGainCalculator.sliderToDb(state.slider01)
                 val dbText = if (state.muted || dbValue.isInfinite()) "-∞ dB" else "${dbValue.roundToInt()} dB"
 
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isVisible) 0.45f else 0.25f),
                     shape = MaterialTheme.shapes.medium
                 ) {
                     Column(
@@ -150,14 +163,38 @@ fun MixerSheet(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            IconButton(
+                                onClick = { onTrackVisibilityToggled(index) },
+                                enabled = !isLastVisible
+                            ) {
+                                Icon(
+                                    imageVector = if (isVisible) {
+                                        Icons.Rounded.Visibility
+                                    } else {
+                                        Icons.Rounded.VisibilityOff
+                                    },
+                                    contentDescription = stringResource(R.string.track_visibility_toggle),
+                                    tint = if (isVisible) {
+                                        OstinaColors.Limetine
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = track.name.ifBlank { "Track ${index + 1}" },
                                     style = MaterialTheme.typography.titleSmall,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = if (isVisible) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
                                 )
                                 Text(
                                     text = dbText,

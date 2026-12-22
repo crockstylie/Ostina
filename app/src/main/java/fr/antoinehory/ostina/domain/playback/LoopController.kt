@@ -58,24 +58,27 @@ class LoopController(
     /**
      * Gère un tap tactile sur une mesure lors de la sélection A/B :
      * 1. Premier tap → mémorise la borne A ([LoopState.pendingStartMeasure]).
-     * 2. Second tap → crée la boucle `[min(A,B), max(A,B)]` et efface la borne en attente.
+     * 2. Re-tap sur la même mesure A → annule immédiatement la sélection en attente.
+     * 3. Second tap sur une autre mesure B → crée la boucle `[min(A,B), max(A,B)]` et efface la borne en attente.
      */
     fun onMeasureTap(measureIndex: Int, totalMeasures: Int? = null): LoopState {
         val safeMeasure = clampMeasure(measureIndex, totalMeasures)
         val pending = state.pendingStartMeasure
-        state = if (pending == null) {
-            state.copy(pendingStartMeasure = safeMeasure)
-        } else {
-            val range = LoopRange(
-                startMeasureIndex = min(pending, safeMeasure),
-                endMeasureIndex = max(pending, safeMeasure)
-            )
-            state.copy(
-                activeLoop = range,
-                pendingStartMeasure = null,
-                currentPassInStep = 0,
-                completedIterations = 0
-            )
+        state = when {
+            pending == null -> state.copy(pendingStartMeasure = safeMeasure)
+            safeMeasure == pending -> state.copy(pendingStartMeasure = null)
+            else -> {
+                val range = LoopRange(
+                    startMeasureIndex = min(pending, safeMeasure),
+                    endMeasureIndex = max(pending, safeMeasure)
+                )
+                state.copy(
+                    activeLoop = range,
+                    pendingStartMeasure = null,
+                    currentPassInStep = 0,
+                    completedIterations = 0
+                )
+            }
         }
         return state
     }

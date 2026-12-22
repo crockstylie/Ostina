@@ -62,14 +62,15 @@ fun VerovioScoreHostView(
     var pageReady by remember { mutableStateOf(false) }
 
     var lastRenderedXmlHash by remember { mutableStateOf(0) }
+    var lastRenderedDisplayXmlHash by remember { mutableStateOf(0) }
     var lastRenderedZoom by remember { mutableStateOf(1.0f) }
     var lastAppliedTheme by remember { mutableStateOf<SheetThemeMode?>(null) }
 
     val playbackState = audioEngine?.playbackState?.collectAsStateWithLifecycle()?.value
         ?: PlaybackStatus.IDLE
 
-    // 1. Trigger Verovio engraving only when XML or zoom actually changes
-    LaunchedEffect(pageReady, renderRequest.musicXml, renderRequest.displayOptions.zoomScale) {
+    // 1. Full Verovio engraving (MIDI + timemap + SVG) only when base MusicXML actually changes
+    LaunchedEffect(pageReady, renderRequest.musicXml) {
         val wv = webViewRef ?: return@LaunchedEffect
         val xml = renderRequest.musicXml ?: return@LaunchedEffect
         if (!pageReady) return@LaunchedEffect
@@ -78,13 +79,54 @@ fun VerovioScoreHostView(
         val zoom = renderRequest.displayOptions.zoomScale
         val themeStr = if (renderRequest.displayOptions.sheetTheme == SheetThemeMode.NIGHT) "NIGHT" else "PAPER"
 
-        if (xmlHash != lastRenderedXmlHash || kotlin.math.abs(zoom - lastRenderedZoom) > 0.02f) {
+        if (xmlHash != lastRenderedXmlHash) {
             lastRenderedXmlHash = xmlHash
+            lastRenderedDisplayXmlHash = renderRequest.displayMusicXml?.hashCode() ?: 0
             lastRenderedZoom = zoom
             lastAppliedTheme = renderRequest.displayOptions.sheetTheme
             val b64 = Base64.encodeToString(xml.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
             wv.evaluateJavascript(
                 "window.OstinaVerovio && window.OstinaVerovio.renderMusicXml('$b64','$themeStr',$zoom);",
+                null
+            )
+            // Apply selective part/staff SVG filter immediately after full render if active
+            renderRequest.displayMusicXml?.let { displayXml ->
+                val db64 = Base64.encodeToString(displayXml.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+                wv.evaluateJavascript(
+                    "window.OstinaVerovio && window.OstinaVerovio.setDisplayXml('$db64');",
+                    null
+                )
+            }
+        }
+    }
+
+    // 1b. Selective part/staff SVG-only filter without interrupting AAudio or losing Focus 1 clic
+    LaunchedEffect(pageReady, renderRequest.displayMusicXml) {
+        val wv = webViewRef ?: return@LaunchedEffect
+        if (!pageReady || lastRenderedXmlHash == 0) return@LaunchedEffect
+        val displayXml = renderRequest.displayMusicXml
+        val hash = displayXml?.hashCode() ?: 0
+        if (hash != lastRenderedDisplayXmlHash) {
+            lastRenderedDisplayXmlHash = hash
+            val db64 = displayXml?.let {
+                Base64.encodeToString(it.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+            }.orEmpty()
+            wv.evaluateJavascript(
+                "window.OstinaVerovio && window.OstinaVerovio.setDisplayXml('$db64');",
+                null
+            )
+        }
+    }
+
+    // 1c. Manual zoom (60%..180%): SVG-only relayout without reloading MIDI or cutting audio
+    LaunchedEffect(pageReady, renderRequest.displayOptions.zoomScale) {
+        val wv = webViewRef ?: return@LaunchedEffect
+        if (!pageReady || lastRenderedXmlHash == 0) return@LaunchedEffect
+        val zoom = renderRequest.displayOptions.zoomScale
+        if (kotlin.math.abs(zoom - lastRenderedZoom) > 0.01f) {
+            lastRenderedZoom = zoom
+            wv.evaluateJavascript(
+                "window.OstinaVerovio && window.OstinaVerovio.setZoom($zoom);",
                 null
             )
         }

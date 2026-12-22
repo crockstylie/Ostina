@@ -23,6 +23,18 @@ class LoopControllerTest {
     }
 
     @Test
+    fun measureTap_retappingPendingA_cancelsSelection() {
+        val controller = LoopController()
+        val afterA = controller.onMeasureTap(4, totalMeasures = 16)
+        assertEquals(4, afterA.pendingStartMeasure)
+        assertNull(afterA.activeLoop)
+
+        val afterCancel = controller.onMeasureTap(4, totalMeasures = 16)
+        assertNull(afterCancel.pendingStartMeasure)
+        assertNull(afterCancel.activeLoop)
+    }
+
+    @Test
     fun selectSection_andWholeScore_setExpectedRanges() {
         val controller = LoopController()
         val section = RehearsalSection(label = "Refrain", startMeasureIndex = 8, endMeasureIndex = 15)

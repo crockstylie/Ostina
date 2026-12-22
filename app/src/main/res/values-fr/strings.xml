@@ -31,7 +31,7 @@
     <string name="loop_button">Boucle</string>
     <string name="loop_tap_select">Tap A → B</string>
     <string name="loop_tap_pick_a">Touchez la mesure de départ A sur la partition</string>
-    <string name="loop_tap_pick_b">Mesure A fixée (M.%1$d) — touchez la mesure B</string>
+    <string name="loop_tap_pick_b">A fixée (M.%1$d) — touchez B (ou A pour annuler)</string>
     <string name="loop_active_range">Boucle M.%1$d–%2$d</string>
     <string name="loop_whole_score">Tout le morceau</string>
     <string name="loop_clear">Effacer</string>
@@ -73,4 +73,9 @@
     <string name="octave_minus">-8va</string>
     <string name="octave_zero">0</string>
     <string name="octave_plus">+8va</string>
+
+    <!-- Pré-Lot 4 : Zoom & affichage sélectif des voix -->
+    <string name="zoom_in">Agrandir</string>
+    <string name="zoom_out">Réduire</string>
+    <string name="track_visibility_toggle">Afficher ou masquer la piste</string>
 </resources>

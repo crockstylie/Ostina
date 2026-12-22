@@ -29,6 +29,7 @@ data class ScoreTimemapEntry(
  */
 data class ScoreRenderRequest(
     val musicXml: String? = null,
+    val displayMusicXml: String? = null,
     val displayOptions: ScoreDisplayOptions = ScoreDisplayOptions(),
     val highlightedLoop: LoopRange? = null,
     val revision: Long = 0L
@@ -36,6 +37,7 @@ data class ScoreRenderRequest(
     val renderKey: Int
         get() {
             var result = musicXml?.hashCode() ?: 0
+            result = 31 * result + (displayMusicXml?.hashCode() ?: 0)
             result = 31 * result + displayOptions.sheetTheme.hashCode()
             result = 31 * result + displayOptions.zoomScale.hashCode()
             result = 31 * result + displayOptions.accentArgb

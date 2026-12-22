@@ -174,6 +174,7 @@ void OstinaAudioEngine::closeStreamLocked() {
         AAudioStream_requestStop(stream_);
         AAudioStream_close(stream_);
         stream_ = nullptr;
+        hasValidLatencyEstimate_.store(false, std::memory_order_release);
     }
 }
 
@@ -647,9 +648,15 @@ void OstinaAudioEngine::renderBlock(float* outInterleaved, int32_t numFrames) {
         framesWritten += chunkFrames;
     }
 
-    // Compensate real AAudio output latency so cursor matches audio heard at the speaker
+    // Compensate real AAudio output latency with EMA smoothing so cursor matches audio heard
+    // at the speaker without jumping back to buffer fallback on pause/resume or Bluetooth hiccups.
     if (playing && sampleRate_ > 0) {
-        double latencyMs = (static_cast<double>(bufferSizeFrames_) * 1000.0) / static_cast<double>(sampleRate_);
+        const double bufferFallbackMs =
+            (static_cast<double>(bufferSizeFrames_) * 1000.0) / static_cast<double>(sampleRate_);
+        bool hasEstimate = hasValidLatencyEstimate_.load(std::memory_order_relaxed);
+        if (!hasEstimate) {
+            smoothedLatencyMs_ = bufferFallbackMs;
+        }
         if (stream_ != nullptr) {
             int64_t presentedFrames = 0;
             int64_t presentedTimeNs = 0;
@@ -663,13 +670,20 @@ void OstinaAudioEngine::renderBlock(float* outInterleaved, int32_t numFrames) {
                     const double written = static_cast<double>(AAudioStream_getFramesWritten(stream_));
                     const double maxInFlight = std::max(static_cast<double>(bufferCapacityFrames_) * 2.0, static_cast<double>(bufferSizeFrames_));
                     const double inFlight = std::clamp(written - estPresented, 0.0, maxInFlight);
-                    latencyMs = (inFlight * 1000.0) / static_cast<double>(sampleRate_);
+                    const double measuredLatencyMs = (inFlight * 1000.0) / static_cast<double>(sampleRate_);
+                    if (!hasEstimate) {
+                        smoothedLatencyMs_ = measuredLatencyMs;
+                        hasValidLatencyEstimate_.store(true, std::memory_order_relaxed);
+                    } else {
+                        constexpr double kLatencyAlpha = 0.12;
+                        smoothedLatencyMs_ += kLatencyAlpha * (measuredLatencyMs - smoothedLatencyMs_);
+                    }
                 }
             }
         }
-        const double heardMs = std::max(0.0, playheadMs_ - latencyMs * static_cast<double>(tempo));
+        const double heardMs = std::max(0.0, playheadMs_ - smoothedLatencyMs_ * static_cast<double>(tempo));
         currentTimeMs_.store(static_cast<int64_t>(std::llround(heardMs)), std::memory_order_relaxed);
-        outputLatencyMs_.store(static_cast<int32_t>(std::llround(latencyMs)), std::memory_order_relaxed);
+        outputLatencyMs_.store(static_cast<int32_t>(std::llround(smoothedLatencyMs_)), std::memory_order_relaxed);
     }
 
     if (localMaxPeak > 0.0f) {

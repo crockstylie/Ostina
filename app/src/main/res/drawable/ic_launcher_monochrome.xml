@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Croissant extérieur -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M75.5,33.05 A30,30 0 1,0 75.5,74.95 A26,26 0 1,1 75.5,33.05 Z" />
+
+    <!-- Croissant intérieur -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M45.55,36.05 A23.4,23.4 0 1,1 45.55,71.95 A19.85,19.85 0 1,0 45.55,36.05 Z" />
+
+    <!-- Points de reprise « : » -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M43.5,46.15 A2.75,2.75 0 1,0 43.5,51.65 A2.75,2.75 0 1,0 43.5,46.15 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M43.5,56.35 A2.75,2.75 0 1,0 43.5,61.85 A2.75,2.75 0 1,0 43.5,56.35 Z" />
+
+</vector>

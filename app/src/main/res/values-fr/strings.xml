@@ -135,4 +135,24 @@
     <string name="mixer_auto_hide_focus">Afficher ma voix seule en Focus</string>
     <string name="mixer_auto_hide_all">Toutes</string>
     <string name="mixer_auto_hide_voice">Voix en Focus</string>
+
+    <!-- Pré-Lot 5 : Importeur en lot (99+ partitions, dossier, .zip, dédup SHA-256) -->
+    <string name="import_chooser_title">Importer des partitions</string>
+    <string name="import_chooser_files">Sélectionner des fichiers (1 ou +)</string>
+    <string name="import_chooser_files_sub">MusicXML, .mxl, .mscz, .mscx, .zip, .ostina</string>
+    <string name="import_chooser_folder">Importer un dossier complet</string>
+    <string name="import_chooser_folder_sub">Les fichiers non musicaux sont ignorés</string>
+    <string name="batch_options_title">Import en lot (%1$d fichier(s))</string>
+    <string name="batch_options_group_hint">Tag de groupe commun (optionnel)</string>
+    <string name="batch_options_create_setlist">Regrouper dans une nouvelle Setlist</string>
+    <string name="batch_options_setlist_name_hint">Nom de la setlist</string>
+    <string name="batch_options_start">Lancer l’import</string>
+    <string name="batch_progress_title">Import %1$d / %2$d…</string>
+    <string name="batch_report_title">Rapport d’import</string>
+    <string name="batch_report_stats">%1$d importé(s) • %2$d doublon(s) ignoré(s) • %3$d erreur(s)</string>
+    <string name="batch_report_ignored">%1$d fichier(s) non musical ignoré(s)</string>
+    <string name="batch_report_setlist_created">Setlist créée : %1$s</string>
+    <string name="batch_report_duplicates_header">Doublons ignorés</string>
+    <string name="batch_report_errors_header">Erreurs</string>
+    <string name="library_duplicate_skipped">Déjà dans la bibliothèque : %1$s</string>
 </resources>

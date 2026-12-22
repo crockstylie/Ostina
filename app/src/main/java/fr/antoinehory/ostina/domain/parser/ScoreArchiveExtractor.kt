@@ -15,7 +15,7 @@ import javax.xml.parsers.DocumentBuilderFactory
  */
 object ScoreArchiveExtractor {
 
-    private const val MAX_UNCOMPRESSED_BYTES = 25 * 1024 * 1024 // 25 Mo
+    private const val MAX_UNCOMPRESSED_BYTES = 25L * 1024 * 1024 // 25 Mo
 
     /** Extrait le fichier XML principal d'une archive `.mxl` ou `.mscz`. */
     fun extractMainXml(archiveBytes: ByteArray, preferredExtensions: Set<String>): Result<Pair<String, String>> {
@@ -51,18 +51,53 @@ object ScoreArchiveExtractor {
         }
     }
 
-    /** Lit les entrées ZIP en UTF-8, avec repli ISO-8859-1 pour les noms non-UTF-8 (accents legacy). */
-    private fun readZipEntries(archiveBytes: ByteArray): LinkedHashMap<String, ByteArray> {
-        return try {
-            readZipEntriesWithCharset(archiveBytes, Charsets.UTF_8)
-        } catch (_: IllegalArgumentException) {
-            readZipEntriesWithCharset(archiveBytes, Charsets.ISO_8859_1)
-        } catch (_: java.util.zip.ZipException) {
-            readZipEntriesWithCharset(archiveBytes, Charsets.ISO_8859_1)
+    /**
+     * Extrait toutes les partitions (`.musicxml`, `.xml`, `.mxl`, `.mscz`, `.mscx`, `.ostina`)
+     * contenues dans une archive `.zip` multi-partitions, avec protection Zip Slip & Zip Bomb.
+     * Les fichiers non musicaux (PDF, TXT, images, `META-INF/`, `__MACOSX/`) sont ignorés.
+     */
+    fun extractAllScoreEntries(
+        archiveBytes: ByteArray,
+        allowedExtensions: Set<String> = SUPPORTED_BATCH_EXTENSIONS,
+        maxTotalBytes: Long = MAX_BATCH_UNCOMPRESSED_BYTES
+    ): Result<List<Pair<String, ByteArray>>> {
+        return runCatching {
+            val normalized = allowedExtensions.map { it.lowercase() }.toSet()
+            val entries = readZipEntries(archiveBytes, maxTotalBytes)
+            entries.entries
+                .filter { (name, _) ->
+                    val ext = name.substringAfterLast('.', "").lowercase()
+                    ext in normalized &&
+                        !name.startsWith("META-INF/", ignoreCase = true) &&
+                        !name.startsWith("__MACOSX/", ignoreCase = true) &&
+                        !name.substringAfterLast('/').startsWith("._")
+                }
+                .map { (name, bytes) -> name to bytes }
         }
     }
 
-    private fun readZipEntriesWithCharset(archiveBytes: ByteArray, charset: Charset): LinkedHashMap<String, ByteArray> {
+    /** Lit les entrées ZIP en UTF-8, avec repli ISO-8859-1 pour les noms non-UTF-8 (accents legacy). */
+    private fun readZipEntries(
+        archiveBytes: ByteArray,
+        maxTotalBytes: Long = MAX_UNCOMPRESSED_BYTES
+    ): LinkedHashMap<String, ByteArray> {
+        return try {
+            readZipEntriesWithCharset(archiveBytes, Charsets.UTF_8, maxTotalBytes)
+        } catch (_: IllegalArgumentException) {
+            readZipEntriesWithCharset(archiveBytes, Charsets.ISO_8859_1, maxTotalBytes)
+        } catch (_: java.util.zip.ZipException) {
+            readZipEntriesWithCharset(archiveBytes, Charsets.ISO_8859_1, maxTotalBytes)
+        }
+    }
+
+    private const val MAX_BATCH_UNCOMPRESSED_BYTES = 128 * 1024 * 1024L // 128 Mo
+    private val SUPPORTED_BATCH_EXTENSIONS = setOf("musicxml", "xml", "mxl", "mscz", "mscx", "ostina")
+
+    private fun readZipEntriesWithCharset(
+        archiveBytes: ByteArray,
+        charset: Charset,
+        maxTotalBytes: Long
+    ): LinkedHashMap<String, ByteArray> {
         val entries = LinkedHashMap<String, ByteArray>()
         var totalBytes = 0L
 
@@ -77,8 +112,8 @@ object ScoreArchiveExtractor {
                         val read = zis.read(chunk)
                         if (read <= 0) break
                         totalBytes += read
-                        require(totalBytes <= MAX_UNCOMPRESSED_BYTES) {
-                            "Archive exceeds maximum allowed size ($MAX_UNCOMPRESSED_BYTES bytes)"
+                        require(totalBytes <= maxTotalBytes) {
+                            "Archive exceeds maximum allowed size ($maxTotalBytes bytes)"
                         }
                         buffer.write(chunk, 0, read)
                     }

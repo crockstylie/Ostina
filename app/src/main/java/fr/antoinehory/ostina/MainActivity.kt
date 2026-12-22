@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.view.KeyEvent
 import android.widget.Toast
@@ -40,8 +41,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import fr.antoinehory.ostina.data.engine.tsf.TsfNativeAudioEngine
+import fr.antoinehory.ostina.data.repository.LibraryRepository
 import fr.antoinehory.ostina.data.storage.SoundFontStorage
+import fr.antoinehory.ostina.domain.storage.BatchImportEntry
+import fr.antoinehory.ostina.ui.library.BatchImportOptionsDialog
+import fr.antoinehory.ostina.ui.library.BatchImportProgressDialog
+import fr.antoinehory.ostina.ui.library.BatchImportReportDialog
+import fr.antoinehory.ostina.ui.library.ImportSourceChooserDialog
 import fr.antoinehory.ostina.ui.library.LibraryEvent
 import fr.antoinehory.ostina.ui.library.LibraryScreen
 import fr.antoinehory.ostina.ui.library.LibraryViewModel
@@ -54,6 +62,8 @@ import fr.antoinehory.ostina.ui.reader.ScoreReaderRoute
 import fr.antoinehory.ostina.ui.reader.ScoreReaderViewModel
 import fr.antoinehory.ostina.ui.theme.OstinaColors
 import fr.antoinehory.ostina.ui.theme.OstinaTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.io.File
 
 class MainActivity : ComponentActivity() {
@@ -80,13 +90,19 @@ class MainActivity : ComponentActivity() {
             val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
             var selectedTab by rememberSaveable { mutableStateOf(OstinaTab.LIBRARY) }
             var showReader by rememberSaveable { mutableStateOf(false) }
+            var showImportChooser by remember { mutableStateOf(false) }
             isReaderVisible = showReader
             val snackbarHostState = remember { SnackbarHostState() }
 
-            val importLauncher = rememberLauncherForActivityResult(
-                contract = ActivityResultContracts.OpenDocument()
-            ) { uri: Uri? ->
-                if (uri != null) handleIncomingUri(uri)
+            val importMultiLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.OpenMultipleDocuments()
+            ) { uris: List<Uri> ->
+                if (uris.isNotEmpty()) handleMultipleIncomingUris(uris)
+            }
+            val importFolderLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.OpenDocumentTree()
+            ) { treeUri: Uri? ->
+                if (treeUri != null) handleFolderTreeUri(treeUri)
             }
             val sf2ImportLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.OpenDocument()
@@ -124,7 +140,7 @@ class MainActivity : ComponentActivity() {
                     }
                     ScoreReaderRoute(
                         viewModel = readerViewModel,
-                        onImportClick = { importLauncher.launch(arrayOf("*/*")) },
+                        onImportClick = { showImportChooser = true },
                         onImportSoundFontClick = { sf2ImportLauncher.launch(arrayOf("*/*")) },
                         onBackClick = {
                             readerViewModel.closeReader()
@@ -137,7 +153,7 @@ class MainActivity : ComponentActivity() {
                         floatingActionButton = {
                             if (selectedTab == OstinaTab.LIBRARY) {
                                 ExtendedFloatingActionButton(
-                                    onClick = { importLauncher.launch(arrayOf("*/*")) },
+                                    onClick = { showImportChooser = true },
                                     containerColor = OstinaColors.Limetine,
                                     contentColor = OstinaColors.Obsidian,
                                     icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
@@ -184,7 +200,7 @@ class MainActivity : ComponentActivity() {
                                     onUpdateScoreGroup = libraryViewModel::updateScoreGroup,
                                     onDeleteScore = libraryViewModel::deleteScore,
                                     onAddScoreToPlaylist = libraryViewModel::addScoreToPlaylist,
-                                    onImportClick = { importLauncher.launch(arrayOf("*/*")) },
+                                    onImportClick = { showImportChooser = true },
                                     onSettingsPlaceholderClick = {
                                         Toast.makeText(
                                             this@MainActivity,
@@ -218,6 +234,42 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                }
+
+                if (showImportChooser) {
+                    ImportSourceChooserDialog(
+                        onPickFiles = {
+                            showImportChooser = false
+                            importMultiLauncher.launch(arrayOf("*/*"))
+                        },
+                        onPickFolder = {
+                            showImportChooser = false
+                            importFolderLauncher.launch(null)
+                        },
+                        onDismiss = { showImportChooser = false }
+                    )
+                }
+
+                libraryState.pendingBatchEntries?.let { pending ->
+                    BatchImportOptionsDialog(
+                        fileCount = pending.size,
+                        existingTags = libraryState.groupTags,
+                        initialGroupTag = libraryState.selectedGroupTag.orEmpty(),
+                        defaultSetlistName = libraryState.pendingBatchDefaultSetlistName,
+                        onConfirm = libraryViewModel::startBatchImport,
+                        onDismiss = libraryViewModel::cancelPendingBatchImport
+                    )
+                }
+
+                libraryState.batchImportProgress?.let { progress ->
+                    BatchImportProgressDialog(progress = progress)
+                }
+
+                libraryState.batchImportReport?.let { report ->
+                    BatchImportReportDialog(
+                        report = report,
+                        onDismiss = libraryViewModel::dismissBatchReport
+                    )
                 }
             }
         }
@@ -268,6 +320,79 @@ class MainActivity : ComponentActivity() {
             contentResolver.openInputStream(uri)?.use { it.readBytes() }
         }.getOrNull() ?: return
         libraryViewModel.importFileBytes(fileName, bytes, openAfterImport = true)
+    }
+
+    private fun handleMultipleIncomingUris(uris: List<Uri>) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val entries = uris.mapNotNull { uri ->
+                val name = queryDisplayName(uri) ?: uri.lastPathSegment ?: return@mapNotNull null
+                val bytes = runCatching {
+                    contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                }.getOrNull() ?: return@mapNotNull null
+                BatchImportEntry(fileName = name, bytes = bytes)
+            }
+            if (entries.isNotEmpty()) {
+                libraryViewModel.prepareBatchImport(entries)
+            }
+        }
+    }
+
+    private fun handleFolderTreeUri(treeUri: Uri) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val rootDocId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull() ?: return@launch
+            val folderName = queryTreeDisplayName(treeUri, rootDocId)
+                ?: treeUri.lastPathSegment?.substringAfterLast(':').orEmpty()
+            val collected = mutableListOf<BatchImportEntry>()
+            collectTreeEntries(treeUri, rootDocId, collected, maxDepth = 4)
+            if (collected.isNotEmpty()) {
+                libraryViewModel.prepareBatchImport(collected, defaultSetlistName = folderName)
+            }
+        }
+    }
+
+    private fun collectTreeEntries(
+        treeUri: Uri,
+        parentDocId: String,
+        out: MutableList<BatchImportEntry>,
+        maxDepth: Int
+    ) {
+        if (maxDepth < 0) return
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE
+        )
+        runCatching {
+            contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val docId = cursor.getString(0) ?: continue
+                    val name = cursor.getString(1) ?: continue
+                    val mime = cursor.getString(2) ?: ""
+                    if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                        collectTreeEntries(treeUri, docId, out, maxDepth - 1)
+                    } else if (LibraryRepository.isSupportedImportFileName(name) ||
+                        name.endsWith(".zip", ignoreCase = true)
+                    ) {
+                        val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+                        val bytes = runCatching {
+                            contentResolver.openInputStream(docUri)?.use { it.readBytes() }
+                        }.getOrNull()
+                        if (bytes != null) {
+                            out.add(BatchImportEntry(fileName = name, bytes = bytes))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun queryTreeDisplayName(treeUri: Uri, docId: String): String? {
+        val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+        return runCatching {
+            contentResolver.query(docUri, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
+                ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+        }.getOrNull()
     }
 
     private fun handleSoundFontImportUri(uri: Uri) {

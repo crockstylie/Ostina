@@ -135,4 +135,24 @@
     <string name="mixer_auto_hide_focus">Show my voice only in Focus</string>
     <string name="mixer_auto_hide_all">All</string>
     <string name="mixer_auto_hide_voice">Focus voice</string>
+
+    <!-- Pre-Lot 5: Batch Importer (99+ scores, folder, .zip, SHA-256 dedup) -->
+    <string name="import_chooser_title">Import scores</string>
+    <string name="import_chooser_files">Select files (1 or more)</string>
+    <string name="import_chooser_files_sub">MusicXML, .mxl, .mscz, .mscx, .zip, .ostina</string>
+    <string name="import_chooser_folder">Import a full folder</string>
+    <string name="import_chooser_folder_sub">Non-musical files are automatically ignored</string>
+    <string name="batch_options_title">Batch import (%1$d file(s))</string>
+    <string name="batch_options_group_hint">Common group tag (optional)</string>
+    <string name="batch_options_create_setlist">Group into a new Setlist</string>
+    <string name="batch_options_setlist_name_hint">Setlist name</string>
+    <string name="batch_options_start">Import now</string>
+    <string name="batch_progress_title">Importing %1$d / %2$d…</string>
+    <string name="batch_report_title">Import summary</string>
+    <string name="batch_report_stats">%1$d imported • %2$d duplicates skipped • %3$d errors</string>
+    <string name="batch_report_ignored">%1$d non-musical file(s) ignored</string>
+    <string name="batch_report_setlist_created">Setlist created: %1$s</string>
+    <string name="batch_report_duplicates_header">Duplicates skipped</string>
+    <string name="batch_report_errors_header">Errors</string>
+    <string name="library_duplicate_skipped">Already in library: %1$s</string>
 </resources>

@@ -116,6 +116,20 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
   - Préchargement en arrière-plan du morceau `N+1` dans l'enchaînement Setlist « Prêt sur pupitre »
 - [x] Tests unitaires JVM (`OstinaPackageTest`, `ZipSlipProtectionTest`, `PracticePresetCodecTest` — **68/68 verts**) + tests instrumentés Room (`AppDatabaseTest` écrit, build Release R8 vert)
 
+### Pré-Lot 5 : Stockage Hybride sans Perte, Import en Lot (99+ morceaux) & Expressivité Audio
+- [x] **Stockage hybride sans perte** : conserver le fichier source original intact (`.mscz`/`.mscx`/`.mxl`/`.musicxml`) + un cache MusicXML canonique généré à l'import pour une ouverture instantanée (évite toute perte sur `.mscz/.mscx` et tout re-parsing inutile)
+- [x] **Importeur en lot (99+ partitions en 1 fois)** :
+  - Sélection multiple SAF (`OpenMultipleDocuments`) **et** import d'un dossier complet SAF (`OpenDocumentTree`) ignorant les fichiers non musicaux
+  - Support des archives `.zip`/`.ostina` multi-partitions
+  - Barre de progression (`Import X / 99…`) et **rapport récapitulatif** (`importés • doublons ignorés • erreurs` avec détail consultable)
+  - Options avant/pendant l'import : **tag de groupe commun** et **case « Regrouper dans une nouvelle Setlist »**
+- [x] **Déduplication SHA-256 & Migration Room v1 → v2** :
+  - Colonne `content_hash` dans `ScoreEntity` (indexée) + colonne optionnelle `cached_xml_path` (cache MusicXML canonique)
+  - Migration explicite Room `MIGRATION_1_2` + schéma JSON `2.json` exporté + test `AppDatabaseTest` (jamais de `fallbackToDestructiveMigration`)
+- [x] **Correctif nuances MIDI CC11 (`ostina_audio_engine.cpp`) & Expressivité** :
+  - Découpler `midiTrackExpression_[vt]` (`TML_EXPRESSION_MSB`, CC 11) de `smoothedGain_[vt]` afin d'appliquer `midiTrackVolume_[vt] * midiTrackExpression_[vt] * smoothedGain_[vt]` sans écraser ni les nuances/crescendos ni le Mixer/Focus
+  - Vérification des options MIDI Verovio (`index.html`) et test de non-régression sur les nuances/vélocités (`04_test_notation_osmd_all.xml` et une partition avec `<dynamics>`/`<wedge>`)
+
 ---
 
 ## Lot 5 : Social Maîtrisé 100 % Hors-Ligne (Google Nearby Connections `P2P_STAR`)

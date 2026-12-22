@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import fr.antoinehory.ostina.data.local.dao.PlaylistDao
 import fr.antoinehory.ostina.data.local.dao.ScoreDao
 import fr.antoinehory.ostina.data.local.dao.TrustedPeerDao
@@ -13,8 +15,8 @@ import fr.antoinehory.ostina.data.local.entity.ScoreEntity
 import fr.antoinehory.ostina.data.local.entity.TrustedPeerEntity
 
 /**
- * Base de données locale Room v1 (100 % hors-ligne, schémas exportés dans `app/schemas/`).
- * Ne stocke aucun blob XML lourd : uniquement les métadonnées indexées et chemins relatifs.
+ * Base de données locale Room v2 (100 % hors-ligne, schémas exportés dans `app/schemas/`).
+ * Ne stocke aucun blob XML lourd : uniquement les métadonnées indexées, SHA-256 et chemins relatifs.
  */
 @Database(
     entities = [
@@ -23,7 +25,7 @@ import fr.antoinehory.ostina.data.local.entity.TrustedPeerEntity
         PlaylistItemEntity::class,
         TrustedPeerEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -35,6 +37,21 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         const val DATABASE_NAME = "ostina.db"
 
+        /**
+         * Migration explicite v1 → v2 :
+         * - Ajoute `content_hash` (SHA-256 hex, indexé) pour la déduplication fiable à l'import
+         * - Ajoute `cached_xml_path` (chemin relatif vers le cache MusicXML canonique)
+         */
+        val MIGRATION_1_2: Migration = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE scores ADD COLUMN content_hash TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE scores ADD COLUMN cached_xml_path TEXT")
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_scores_content_hash ON scores(content_hash)"
+                )
+            }
+        }
+
         @Volatile
         private var instance: AppDatabase? = null
 
@@ -44,7 +61,10 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     DATABASE_NAME
-                ).build().also { instance = it }
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build()
+                    .also { instance = it }
             }
         }
     }

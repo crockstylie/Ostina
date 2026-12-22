@@ -218,12 +218,15 @@ app/src/test/java/fr/antoinehory/ostina/
 | `app/src/main/java/fr/antoinehory/ostina/domain/model/PracticePreset.kt` | Modèle & codec JSON du preset de travail (`hiddenTrackIndices`, `zoomScale`, `autoHideOtherTracksOnFocus`, mix, loop, transpo) | Actif (Lot 4) |
 | `app/src/main/java/fr/antoinehory/ostina/domain/model/ScoreLibraryModels.kt` | Modèles `LibraryScore`, `Setlist`, `SetlistItem` & `ScoreSummaryCalculator` | Actif (Lot 4) |
 | `app/src/main/java/fr/antoinehory/ostina/domain/storage/OstinaPackageManifest.kt` | Manifeste & archive ZIP `.ostina` avec protection stricte Zip Slip & Zip Bomb | Actif (Lot 4) |
-| `app/src/main/java/fr/antoinehory/ostina/data/local/AppDatabase.kt` | Base Room v1 (`ostina.db`, export schémas JSON dans `app/schemas/`) | Actif (Lot 4) |
-| `app/src/main/java/fr/antoinehory/ostina/data/local/entity/*` & `dao/*` | `ScoreEntity`/`ScoreDao`, `PlaylistEntity`/`PlaylistItemEntity`/`PlaylistDao`, `TrustedPeerEntity`/`TrustedPeerDao` | Actif (Lot 4) |
-| `app/src/main/java/fr/antoinehory/ostina/data/storage/ScoreFileStorage.kt` | Stockage privé `filesDir/scores/` et exports `.ostina` (`cacheDir/exports/`) | Actif (Lot 4) |
-| `app/src/main/java/fr/antoinehory/ostina/data/repository/LibraryRepository.kt` | SSOT Bibliothèque, Setlists, Presets & export/import `.ostina` | Actif (Lot 4) |
+| `app/src/main/java/fr/antoinehory/ostina/data/local/AppDatabase.kt` | Base Room v2 (`ostina.db`, `MIGRATION_1_2`, schémas JSON `1.json`/`2.json` dans `app/schemas/`) | Actif (Pré-Lot 5) |
+| `app/src/main/java/fr/antoinehory/ostina/data/local/entity/*` & `dao/*` | `ScoreEntity`/`ScoreDao` (`content_hash` SHA-256, `cached_xml_path`), `PlaylistEntity`/`PlaylistItemEntity`/`PlaylistDao`, `TrustedPeerEntity`/`TrustedPeerDao` | Actif (Pré-Lot 5) |
+| `app/src/main/java/fr/antoinehory/ostina/domain/storage/ContentHasher.kt` | Hachage SHA-256 hex pur JVM pour déduplication fiable | Actif (Pré-Lot 5) |
+| `app/src/main/java/fr/antoinehory/ostina/domain/storage/BatchImportModels.kt` | Modèles `BatchImportEntry`, `BatchImportOptions`, `BatchImportProgress` & `BatchImportReport` | Actif (Pré-Lot 5) |
+| `app/src/main/java/fr/antoinehory/ostina/data/storage/ScoreFileStorage.kt` | Stockage privé hybride `filesDir/scores/` (source intacte + `cache_*.musicxml`) et exports `.ostina` | Actif (Pré-Lot 5) |
+| `app/src/main/java/fr/antoinehory/ostina/data/repository/LibraryRepository.kt` | SSOT Bibliothèque, Setlists, Presets, importeur en lot (99+, `.zip`, `.ostina`), dédup SHA-256 & cache XML | Actif (Pré-Lot 5) |
 | `app/src/main/java/fr/antoinehory/ostina/ui/navigation/OstinaDestination.kt` | Enum navigation basse 3 onglets (`LIBRARY`, `PLAYLISTS`, `NEARBY`) | Actif (Lot 4) |
-| `app/src/main/java/fr/antoinehory/ostina/ui/library/LibraryViewModel.kt` & `LibraryScreen.kt` | Accueil Bibliothèque (recherche, tags, Hero, pastilles presets, menu `.ostina`) | Actif (Lot 4) |
+| `app/src/main/java/fr/antoinehory/ostina/ui/library/LibraryViewModel.kt` & `LibraryScreen.kt` | Accueil Bibliothèque (recherche, tags, Hero, pastilles presets, menu `.ostina`, import en lot) | Actif (Pré-Lot 5) |
+| `app/src/main/java/fr/antoinehory/ostina/ui/library/BatchImportDialogs.kt` | Dialogues choix fichiers/dossier SAF, options lot, progression `X/N` & rapport récapitulatif | Actif (Pré-Lot 5) |
 | `app/src/main/java/fr/antoinehory/ostina/ui/playlists/PlaylistsScreen.kt` | Écran Setlists (création, réordonnancement ↑/↓, duplication, export `.ostina`, lancement pupitre) | Actif (Lot 4) |
 | `app/src/main/java/fr/antoinehory/ostina/ui/nearby/NearbyPlaceholderScreen.kt` | Emplacement onglet `NEARBY` en attendant le Lot 5 | Actif (Lot 4) |
 | `app/src/main/java/fr/antoinehory/ostina/ui/reader/PedalKeyHandler.kt` | Pédales tourne-page Bluetooth HID avec cooldown anti-rebond `300 ms` | Actif (Lot 4) |

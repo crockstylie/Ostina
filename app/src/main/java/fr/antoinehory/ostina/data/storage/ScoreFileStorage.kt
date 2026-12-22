@@ -16,7 +16,7 @@ class ScoreFileStorage(context: Context) {
     private val scoresDir: File = File(context.filesDir, SCORES_FOLDER).apply { mkdirs() }
     private val exportsDir: File = File(context.cacheDir, EXPORTS_FOLDER).apply { mkdirs() }
 
-    /** Sauvegarde les octets d'une partition et retourne son chemin relatif sécurisé. */
+    /** Sauvegarde les octets d'une partition originale et retourne son chemin relatif sécurisé. */
     suspend fun saveScoreBytes(scoreId: String, format: ScoreFormat, bytes: ByteArray): String =
         withContext(Dispatchers.IO) {
             val safeId = OstinaPackageZip.sanitizeFileName(scoreId, fallback = "score")
@@ -24,6 +24,26 @@ class ScoreFileStorage(context: Context) {
             val target = resolveSafeChild(scoresDir, fileName)
             target.writeBytes(bytes)
             fileName
+        }
+
+    /** Sauvegarde le MusicXML canonique en cache pour une ouverture instantanée sans perte. */
+    suspend fun saveCachedXml(scoreId: String, canonicalXml: String): String =
+        withContext(Dispatchers.IO) {
+            val safeId = OstinaPackageZip.sanitizeFileName(scoreId, fallback = "score")
+            val fileName = "$CACHE_PREFIX$safeId.musicxml"
+            val target = resolveSafeChild(scoresDir, fileName)
+            target.writeText(canonicalXml, Charsets.UTF_8)
+            fileName
+        }
+
+    /** Lit le MusicXML canonique mis en cache s'il est disponible. */
+    suspend fun readCachedXml(relativeFilePath: String): Result<String> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val file = resolveSafeChild(scoresDir, relativeFilePath)
+                if (!file.exists()) error("Cached XML file not found: $relativeFilePath")
+                file.readText(Charsets.UTF_8)
+            }
         }
 
     /** Lit les octets d'une partition stockée localement. */
@@ -36,7 +56,7 @@ class ScoreFileStorage(context: Context) {
             }
         }
 
-    /** Supprime un fichier partition privé. */
+    /** Supprime un fichier partition privé (source ou cache). */
     suspend fun deleteScoreFile(relativeFilePath: String): Boolean =
         withContext(Dispatchers.IO) {
             runCatching {
@@ -67,5 +87,6 @@ class ScoreFileStorage(context: Context) {
     companion object {
         private const val SCORES_FOLDER = "scores"
         private const val EXPORTS_FOLDER = "exports"
+        private const val CACHE_PREFIX = "cache_"
     }
 }

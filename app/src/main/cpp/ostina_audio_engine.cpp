@@ -43,6 +43,7 @@ inline float softClipTransparent(float x) noexcept {
 OstinaAudioEngine::OstinaAudioEngine() {
     smoothedGain_.fill(1.0f);
     midiTrackVolume_.fill(1.0f);
+    midiTrackExpression_.fill(1.0f);
     midiTrackProgram_.fill(0);
     // Stream is intentionally opened/started lazily on play() to save battery at rest.
 }
@@ -83,7 +84,11 @@ void OstinaAudioEngine::preallocateVirtualChannelsLocked() {
         const int baseProg = (midiTrackProgram_[vt] >= 0) ? midiTrackProgram_[vt] : 0;
         const int preset = (overrideProg >= 0) ? overrideProg : baseProg;
         tsf_channel_set_presetnumber(synth_, vt, preset, isDrum);
-        tsf_channel_set_volume(synth_, vt, midiTrackVolume_[vt] * smoothedGain_[vt]);
+        tsf_channel_set_volume(
+            synth_,
+            vt,
+            midiTrackVolume_[vt] * midiTrackExpression_[vt] * smoothedGain_[vt]
+        );
         const float pan01 = std::clamp((trackMix_[vt].pan.load(std::memory_order_relaxed) + 1.0f) * 0.5f, 0.0f, 1.0f);
         tsf_channel_set_pan(synth_, vt, pan01);
     }
@@ -294,6 +299,7 @@ bool OstinaAudioEngine::loadMidi(const uint8_t* data, int size) {
         maxPeakBeforeLimiter_.store(0.0f, std::memory_order_relaxed);
         activeVoices_.store(0, std::memory_order_relaxed);
         midiTrackVolume_.fill(1.0f);
+        midiTrackExpression_.fill(1.0f);
         midiTrackProgram_.fill(0);
         syncMetaAtPlayhead();
         if (synth_ != nullptr) {
@@ -503,7 +509,18 @@ void OstinaAudioEngine::applyMidiEvent(const SmfEvent& ev, bool audible) {
         case TML_CONTROL_CHANGE: {
             if (ev.data1 == TML_VOLUME_MSB) {
                 midiTrackVolume_[vt] = static_cast<float>(ev.data2) / 127.0f;
-                tsf_channel_set_volume(synth_, vt, midiTrackVolume_[vt] * smoothedGain_[vt]);
+                tsf_channel_set_volume(
+                    synth_,
+                    vt,
+                    midiTrackVolume_[vt] * midiTrackExpression_[vt] * smoothedGain_[vt]
+                );
+            } else if (ev.data1 == TML_EXPRESSION_MSB) {
+                midiTrackExpression_[vt] = static_cast<float>(ev.data2) / 127.0f;
+                tsf_channel_set_volume(
+                    synth_,
+                    vt,
+                    midiTrackVolume_[vt] * midiTrackExpression_[vt] * smoothedGain_[vt]
+                );
             } else {
                 tsf_channel_midi_control(synth_, vt, ev.data1, ev.data2);
             }
@@ -565,6 +582,7 @@ void OstinaAudioEngine::processSeek(int64_t targetMs) {
     beatAccumMs_ = 0.0;
     beatIndex_ = 0;
     midiTrackVolume_.fill(1.0f);
+    midiTrackExpression_.fill(1.0f);
     midiTrackProgram_.fill(0);
     eventCursor_ = 0;
     currentTickDouble_ = 0.0;
@@ -574,7 +592,11 @@ void OstinaAudioEngine::processSeek(int64_t targetMs) {
             const int overrideProg = trackMix_[vt].programOverride.load(std::memory_order_relaxed);
             const int initialProg = (overrideProg >= 0) ? overrideProg : 0;
             tsf_channel_set_presetnumber(synth_, vt, initialProg, song_.trackIsDrum[vt] ? 1 : 0);
-            tsf_channel_set_volume(synth_, vt, smoothedGain_[vt]);
+            tsf_channel_set_volume(
+                synth_,
+                vt,
+                midiTrackVolume_[vt] * midiTrackExpression_[vt] * smoothedGain_[vt]
+            );
         }
     }
 
@@ -650,7 +672,11 @@ void OstinaAudioEngine::renderBlock(float* outInterleaved, int32_t numFrames) {
             const float next = prev + alpha * (target - prev);
             if (std::fabs(next - prev) > 0.0005f) {
                 smoothedGain_[vt] = next;
-                tsf_channel_set_volume(synth_, vt, midiTrackVolume_[vt] * next);
+                tsf_channel_set_volume(
+                    synth_,
+                    vt,
+                    midiTrackVolume_[vt] * midiTrackExpression_[vt] * next
+                );
             }
         }
     }

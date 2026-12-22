@@ -13,7 +13,8 @@ import androidx.room.PrimaryKey
     tableName = "scores",
     indices = [
         Index(value = ["group_tag"]),
-        Index(value = ["last_opened_at"])
+        Index(value = ["last_opened_at"]),
+        Index(value = ["content_hash"])
     ]
 )
 data class ScoreEntity(
@@ -43,5 +44,9 @@ data class ScoreEntity(
     @ColumnInfo(name = "created_at")
     val createdAt: Long,
     @ColumnInfo(name = "preset_json")
-    val presetJson: String
+    val presetJson: String,
+    @ColumnInfo(name = "content_hash", defaultValue = "")
+    val contentHash: String = "",
+    @ColumnInfo(name = "cached_xml_path")
+    val cachedXmlPath: String? = null
 )

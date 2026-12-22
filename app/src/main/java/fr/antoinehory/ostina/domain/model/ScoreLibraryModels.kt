@@ -27,7 +27,9 @@ data class LibraryScore(
     val lastMeasureIndex: Int,
     val lastOpenedAtEpochMs: Long,
     val createdAtEpochMs: Long,
-    val preset: PracticePreset
+    val preset: PracticePreset,
+    val contentHash: String = "",
+    val cachedXmlPath: String? = null
 )
 
 /** Élément ordonné d'une Setlist / Playlist de répétition. */

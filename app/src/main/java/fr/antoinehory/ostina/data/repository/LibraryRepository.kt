@@ -19,6 +19,12 @@ import fr.antoinehory.ostina.domain.parser.MusicXmlParser
 import fr.antoinehory.ostina.domain.parser.MusicXmlSerializer
 import fr.antoinehory.ostina.domain.parser.ScoreArchiveExtractor
 import fr.antoinehory.ostina.domain.parser.XmlTextDecoder
+import fr.antoinehory.ostina.domain.storage.BatchImportDetail
+import fr.antoinehory.ostina.domain.storage.BatchImportEntry
+import fr.antoinehory.ostina.domain.storage.BatchImportOptions
+import fr.antoinehory.ostina.domain.storage.BatchImportProgress
+import fr.antoinehory.ostina.domain.storage.BatchImportReport
+import fr.antoinehory.ostina.domain.storage.ContentHasher
 import fr.antoinehory.ostina.domain.storage.OstinaPackageManifest
 import fr.antoinehory.ostina.domain.storage.OstinaPackageScoreEntry
 import fr.antoinehory.ostina.domain.storage.OstinaPackageType
@@ -31,10 +37,15 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 
-/** Résultat d'import dans la bibliothèque locale (partition simple ou paquet `.ostina`). */
+/** Résultat d'import dans la bibliothèque locale (partition simple, doublon ou paquet `.ostina`). */
 sealed interface LibraryImportResult {
     data class SingleScore(val score: LibraryScore, val document: ScoreDocument, val canonicalXml: String) : LibraryImportResult
-    data class PackageImported(val scores: List<LibraryScore>, val createdPlaylistId: String?) : LibraryImportResult
+    data class Duplicate(val existing: LibraryScore) : LibraryImportResult
+    data class PackageImported(
+        val scores: List<LibraryScore>,
+        val createdPlaylistId: String?,
+        val skippedDuplicates: Int = 0
+    ) : LibraryImportResult
     data class Failure(val message: String, val cause: Throwable? = null) : LibraryImportResult
 }
 
@@ -98,6 +109,11 @@ class LibraryRepository(
             if (lower.endsWith(".ostina")) {
                 return@runCatching importOstinaPackage(bytes, fallbackGroupTag = groupTag)
             }
+            val contentHash = ContentHasher.sha256Hex(bytes)
+            val existing = scoreDao.getByContentHash(contentHash)
+            if (existing != null) {
+                return@runCatching LibraryImportResult.Duplicate(toDomain(existing))
+            }
             val format = ScoreFormat.fromFileName(fileName)
                 ?: sniffScoreFormat(bytes)
                 ?: error("Unsupported format: $fileName")
@@ -107,6 +123,8 @@ class LibraryRepository(
                 doc = doc,
                 format = format,
                 bytes = bytes,
+                canonicalXml = canonicalXml,
+                contentHash = contentHash,
                 groupTag = groupTag,
                 preset = PracticePreset()
             )
@@ -116,14 +134,132 @@ class LibraryRepository(
         }
     }
 
+    /**
+     * Importe un lot de partitions (99+ fichiers, dossiers SAF, archives `.zip` ou `.ostina`).
+     * Déduplique via SHA-256 (`content_hash`), ignore les fichiers non musicaux et crée
+     * optionnellement une Setlist regroupant les partitions importées.
+     */
+    suspend fun importBatch(
+        entries: List<BatchImportEntry>,
+        options: BatchImportOptions,
+        onProgress: (BatchImportProgress) -> Unit = {}
+    ): BatchImportReport = withContext(Dispatchers.IO) {
+        val importedIds = mutableListOf<String>()
+        val duplicates = mutableListOf<BatchImportDetail>()
+        val errors = mutableListOf<BatchImportDetail>()
+        var ignoredCount = 0
+
+        // Déplier les archives .zip multi-partitions avant de compter la progression totale
+        val workQueue = mutableListOf<BatchImportEntry>()
+        for (entry in entries) {
+            val lower = entry.fileName.lowercase()
+            if (lower.endsWith(".zip")) {
+                val extracted = ScoreArchiveExtractor.extractAllScoreEntries(entry.bytes)
+                extracted.onSuccess { inner ->
+                    if (inner.isEmpty()) {
+                        ignoredCount++
+                    } else {
+                        inner.forEach { (innerName, innerBytes) ->
+                            workQueue.add(BatchImportEntry(innerName.substringAfterLast('/'), innerBytes))
+                        }
+                    }
+                }.onFailure { err ->
+                    errors.add(BatchImportDetail(entry.fileName, err.message ?: "Invalid ZIP archive"))
+                }
+            } else if (isSupportedImportFileName(lower)) {
+                workQueue.add(entry)
+            } else {
+                ignoredCount++
+            }
+        }
+
+        val total = workQueue.size
+        val normalizedTag = options.groupTag.trim()
+
+        workQueue.forEachIndexed { index, entry ->
+            onProgress(
+                BatchImportProgress(
+                    currentIndex = index + 1,
+                    totalCount = total,
+                    currentFileName = entry.fileName
+                )
+            )
+            val lower = entry.fileName.lowercase()
+            if (lower.endsWith(".ostina")) {
+                runCatching {
+                    val pkg = importOstinaPackage(entry.bytes, fallbackGroupTag = normalizedTag)
+                    if (pkg is LibraryImportResult.PackageImported) {
+                        importedIds.addAll(pkg.scores.map { it.id })
+                        repeat(pkg.skippedDuplicates) {
+                            duplicates.add(BatchImportDetail(entry.fileName, "Duplicate inside .ostina package"))
+                        }
+                    }
+                }.onFailure { err ->
+                    errors.add(BatchImportDetail(entry.fileName, err.message ?: "Invalid .ostina package"))
+                }
+            } else {
+                when (val res = importFile(entry.fileName, entry.bytes, groupTag = normalizedTag)) {
+                    is LibraryImportResult.SingleScore -> {
+                        importedIds.add(res.score.id)
+                    }
+                    is LibraryImportResult.Duplicate -> {
+                        duplicates.add(BatchImportDetail(entry.fileName, res.existing.title))
+                    }
+                    is LibraryImportResult.PackageImported -> {
+                        importedIds.addAll(res.scores.map { it.id })
+                        repeat(res.skippedDuplicates) {
+                            duplicates.add(BatchImportDetail(entry.fileName, "Duplicate inside package"))
+                        }
+                    }
+                    is LibraryImportResult.Failure -> {
+                        errors.add(BatchImportDetail(entry.fileName, res.message))
+                    }
+                }
+            }
+        }
+
+        var createdSetlistName: String? = null
+        if (options.createSetlist && importedIds.isNotEmpty()) {
+            val name = options.setlistName.trim()
+                .ifEmpty { normalizedTag.ifEmpty { "Import (${importedIds.size})" } }
+            createPlaylist(
+                name = name,
+                groupTag = normalizedTag,
+                initialScoreIds = importedIds
+            )
+            createdSetlistName = name
+        }
+
+        BatchImportReport(
+            importedCount = importedIds.size,
+            duplicateCount = duplicates.size,
+            ignoredCount = ignoredCount,
+            errorCount = errors.size,
+            createdSetlistName = createdSetlistName,
+            importedScoreIds = importedIds,
+            duplicates = duplicates,
+            errors = errors
+        )
+    }
+
     private suspend fun importOstinaPackage(
         zipBytes: ByteArray,
         fallbackGroupTag: String
     ): LibraryImportResult {
         val extracted = OstinaPackageZip.unpack(zipBytes).getOrThrow()
         val imported = mutableListOf<LibraryScore>()
+        val playlistScoreIds = mutableListOf<String>()
+        var skippedDuplicates = 0
+
         for (item in extracted.scores) {
-            val (doc, _) = parseScoreBytes(item.entry.format, item.fileBytes)
+            val hash = ContentHasher.sha256Hex(item.fileBytes)
+            val existing = scoreDao.getByContentHash(hash)
+            if (existing != null) {
+                skippedDuplicates++
+                playlistScoreIds.add(existing.id)
+                continue
+            }
+            val (doc, canonicalXml) = parseScoreBytes(item.entry.format, item.fileBytes)
             val newId = UUID.randomUUID().toString()
             val saved = persistScore(
                 id = newId,
@@ -133,23 +269,26 @@ class LibraryRepository(
                 ),
                 format = item.entry.format,
                 bytes = item.fileBytes,
+                canonicalXml = canonicalXml,
+                contentHash = hash,
                 groupTag = item.entry.groupTag.ifBlank { fallbackGroupTag },
                 preset = item.entry.preset
             )
             imported.add(saved)
+            playlistScoreIds.add(saved.id)
         }
 
-        val createdPlaylistId = if (extracted.manifest.type == OstinaPackageType.PLAYLIST && imported.isNotEmpty()) {
+        val createdPlaylistId = if (extracted.manifest.type == OstinaPackageType.PLAYLIST && playlistScoreIds.isNotEmpty()) {
             val pl = createPlaylist(
                 name = extracted.manifest.title,
                 groupTag = extracted.manifest.groupTag.ifBlank { fallbackGroupTag },
-                initialScoreIds = imported.map { it.id }
+                initialScoreIds = playlistScoreIds
             )
             pl.id
         } else {
             null
         }
-        return LibraryImportResult.PackageImported(imported, createdPlaylistId)
+        return LibraryImportResult.PackageImported(imported, createdPlaylistId, skippedDuplicates)
     }
 
     private suspend fun persistScore(
@@ -157,11 +296,14 @@ class LibraryRepository(
         doc: ScoreDocument,
         format: ScoreFormat,
         bytes: ByteArray,
+        canonicalXml: String,
+        contentHash: String,
         groupTag: String,
         preset: PracticePreset
     ): LibraryScore {
         val summary = ScoreSummaryCalculator.compute(doc)
         val relativePath = fileStorage.saveScoreBytes(id, format, bytes)
+        val cachedXmlPath = fileStorage.saveCachedXml(id, canonicalXml)
         val now = clock()
         val entity = ScoreEntity(
             id = id,
@@ -178,7 +320,9 @@ class LibraryRepository(
             lastMeasureIndex = preset.lastMeasureIndex,
             lastOpenedAt = now,
             createdAt = now,
-            presetJson = PracticePresetCodec.encode(preset)
+            presetJson = PracticePresetCodec.encode(preset),
+            contentHash = contentHash,
+            cachedXmlPath = cachedXmlPath
         )
         scoreDao.upsert(entity)
         return toDomain(entity)
@@ -190,11 +334,34 @@ class LibraryRepository(
     suspend fun readScoreBytes(score: LibraryScore): Result<ByteArray> =
         fileStorage.readScoreBytes(score.relativeFilePath)
 
+    /**
+     * Charge la partition en privilégiant le cache MusicXML canonique (`cachedXmlPath`) pour une
+     * ouverture instantanée sans perte. En cas de cache absent (ex. partition migrée depuis v1),
+     * re-parse l'original intact et régénère le cache silencieusement.
+     */
     suspend fun parseStoredScore(score: LibraryScore): Result<Pair<ScoreDocument, String>> =
         withContext(Dispatchers.IO) {
             runCatching {
+                val cachedPath = score.cachedXmlPath
+                if (!cachedPath.isNullOrBlank()) {
+                    val cachedXml = fileStorage.readCachedXml(cachedPath).getOrNull()
+                    if (!cachedXml.isNullOrBlank()) {
+                        val doc = MusicXmlParser.parse(cachedXml, score.format)
+                        return@runCatching doc to cachedXml
+                    }
+                }
                 val bytes = fileStorage.readScoreBytes(score.relativeFilePath).getOrThrow()
-                parseScoreBytes(score.format, bytes)
+                val parsed = parseScoreBytes(score.format, bytes)
+                val newCachePath = runCatching {
+                    fileStorage.saveCachedXml(score.id, parsed.second)
+                }.getOrNull()
+                if (newCachePath != null) {
+                    scoreDao.updateCachedXmlPath(score.id, newCachePath)
+                }
+                if (score.contentHash.isBlank()) {
+                    scoreDao.updateContentHash(score.id, ContentHasher.sha256Hex(bytes))
+                }
+                parsed
             }
         }
 
@@ -215,6 +382,7 @@ class LibraryRepository(
         val existing = scoreDao.getById(scoreId) ?: return
         scoreDao.deleteById(scoreId)
         fileStorage.deleteScoreFile(existing.relativeFilePath)
+        existing.cachedXmlPath?.let { fileStorage.deleteScoreFile(it) }
     }
 
     suspend fun createPlaylist(
@@ -370,11 +538,19 @@ class LibraryRepository(
             lastMeasureIndex = e.lastMeasureIndex,
             lastOpenedAtEpochMs = e.lastOpenedAt,
             createdAtEpochMs = e.createdAt,
-            preset = PracticePresetCodec.decode(e.presetJson)
+            preset = PracticePresetCodec.decode(e.presetJson),
+            contentHash = e.contentHash,
+            cachedXmlPath = e.cachedXmlPath
         )
     }
 
     companion object {
+        private val SUPPORTED_EXTENSIONS = setOf("musicxml", "xml", "mxl", "mscz", "mscx", "ostina")
+
+        fun isSupportedImportFileName(fileName: String): Boolean {
+            val ext = fileName.substringAfterLast('.', "").lowercase()
+            return ext in SUPPORTED_EXTENSIONS
+        }
         fun create(context: Context): LibraryRepository {
             val appCtx = context.applicationContext
             return LibraryRepository(

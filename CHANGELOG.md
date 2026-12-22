@@ -5,6 +5,23 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [Unreleased] - Pré-Lot 5 Clôturé (Stockage Hybride, Migration Room v1→v2, Importeur en Lot & Nuances MIDI CC11)
+- **Stockage hybride sans perte (`ScoreFileStorage` & `LibraryRepository`)** :
+  - Conservation intégrale du fichier source original (`.mscz`/`.mscx`/`.mxl`/`.musicxml`) + cache MusicXML canonique (`cache_<id>.musicxml`, colonne `cached_xml_path`) généré à l'import pour une ouverture instantanée.
+  - Suppression propre des deux fichiers lors d'une suppression dans la bibliothèque.
+- **Migration Room v1 → v2 (`MIGRATION_1_2`) & Déduplication SHA-256** :
+  - Ajout de `content_hash` (SHA-256 indexé via `ContentHasher.kt`) et `cached_xml_path` dans `ScoreEntity` / `ScoreDao` / `AppDatabase` (`version = 2`, zéro `fallbackToDestructiveMigration`).
+  - Schéma JSON `app/schemas/fr.antoinehory.ostina.data.local.AppDatabase/2.json` exporté + test `migration1To2_addsContentHashAndCachedXmlPath` dans `AppDatabaseTest`.
+- **Importeur en lot (99+ partitions en 1 fois)** :
+  - Sélection multiple SAF (`OpenMultipleDocuments`) **et** import d'un dossier complet SAF (`OpenDocumentTree`) ignorant les fichiers non musicaux.
+  - Support des archives `.zip` multi-partitions (`ScoreArchiveExtractor.extractAllScoreEntries` anti Zip Slip / Zip Bomb) et des paquets `.ostina`.
+  - Options pré-import (`BatchImportOptionsDialog` : tag de groupe commun + case « Regrouper dans une nouvelle Setlist »), barre de progression (`Import X / N…`) et rapport récapitulatif détaillé (`BatchImportReportDialog`).
+- **Correctif nuances MIDI CC11 (`ostina_audio_engine.cpp` / `.h`)** :
+  - Découplage de `midiTrackExpression_[vt]` (`TML_EXPRESSION_MSB`, CC 11) vis-à-vis de `smoothedGain_[vt]` afin d'appliquer `midiTrackVolume_[vt] * midiTrackExpression_[vt] * smoothedGain_[vt]` sans écraser les nuances/crescendos ni le Mixer/Focus.
+  - Tests JVM de non-régression ajoutés (`ContentHasherAndBatchTest`, `DynamicsAndExpressionRegressionTest`) : **73/73 tests unitaires JVM verts**, `:app:assembleRelease` R8 & `:app:assembleDebug` verts, déployé sur `R5GYA1HSSRN`.
+
+---
+
 ## [Unreleased] - Lot 4 Clôturé (Room v1, Bibliothèque, Setlists, Paquets `.ostina` & Confort Pupitre)
 - **Base de données locale Room v1 (`2.8.5` + KSP `2.3.16`)** :
   - `AppDatabase` (`ostina.db`, export schémas JSON dans `app/schemas/`), `ScoreEntity`/`ScoreDao` (pré-calcul à l'import de `measureCount`, `estimatedDurationSec`, `instrumentsSummary` et `preset_json`), `PlaylistEntity`/`PlaylistItemEntity`/`PlaylistDao` (FK cascade + réordonnancement atomique) et `TrustedPeerEntity`/`TrustedPeerDao` (préparé Lot 5).

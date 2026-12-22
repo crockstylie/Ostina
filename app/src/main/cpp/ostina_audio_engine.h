@@ -160,6 +160,7 @@ private:
     std::array<TrackMixParams, kMaxVirtualTracks> trackMix_;
     std::array<float, kMaxVirtualTracks> smoothedGain_{};
     std::array<float, kMaxVirtualTracks> midiTrackVolume_{};
+    std::array<float, kMaxVirtualTracks> midiTrackExpression_{};
     std::array<int, kMaxVirtualTracks> midiTrackProgram_{};
 
     // Metronome PCM synth (zero allocations) & active time signature count-in

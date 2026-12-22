@@ -7,6 +7,10 @@ import fr.antoinehory.ostina.data.repository.LibraryImportResult
 import fr.antoinehory.ostina.data.repository.LibraryRepository
 import fr.antoinehory.ostina.domain.model.LibraryScore
 import fr.antoinehory.ostina.domain.model.Setlist
+import fr.antoinehory.ostina.domain.storage.BatchImportEntry
+import fr.antoinehory.ostina.domain.storage.BatchImportOptions
+import fr.antoinehory.ostina.domain.storage.BatchImportProgress
+import fr.antoinehory.ostina.domain.storage.BatchImportReport
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -28,6 +32,10 @@ data class LibraryUiState(
     val resumeScore: LibraryScore? = null,
     val setlists: List<Setlist> = emptyList(),
     val isImporting: Boolean = false,
+    val pendingBatchEntries: List<BatchImportEntry>? = null,
+    val pendingBatchDefaultSetlistName: String = "",
+    val batchImportProgress: BatchImportProgress? = null,
+    val batchImportReport: BatchImportReport? = null,
     val statusMessage: String? = null,
     val errorMessage: String? = null
 )
@@ -114,6 +122,17 @@ class LibraryViewModel : ViewModel() {
                         _events.emit(LibraryEvent.OpenScore(res.score))
                     }
                 }
+                is LibraryImportResult.Duplicate -> {
+                    _uiState.update {
+                        it.copy(
+                            isImporting = false,
+                            statusMessage = "Already in library: ${res.existing.title}"
+                        )
+                    }
+                    if (openAfterImport) {
+                        _events.emit(LibraryEvent.OpenScore(res.existing))
+                    }
+                }
                 is LibraryImportResult.PackageImported -> {
                     _uiState.update {
                         it.copy(
@@ -130,6 +149,58 @@ class LibraryViewModel : ViewModel() {
                 }
             }
         }
+    }
+
+    /** Prépare un lot de fichiers et affiche le dialogue d'options (tag commun, nouvelle Setlist). */
+    fun prepareBatchImport(entries: List<BatchImportEntry>, defaultSetlistName: String = "") {
+        if (entries.isEmpty()) return
+        if (entries.size == 1 && !entries.first().fileName.lowercase().endsWith(".zip")) {
+            val single = entries.first()
+            importFileBytes(single.fileName, single.bytes, openAfterImport = true)
+            return
+        }
+        _uiState.update {
+            it.copy(
+                pendingBatchEntries = entries,
+                pendingBatchDefaultSetlistName = defaultSetlistName
+            )
+        }
+    }
+
+    fun cancelPendingBatchImport() {
+        _uiState.update { it.copy(pendingBatchEntries = null, pendingBatchDefaultSetlistName = "") }
+    }
+
+    fun startBatchImport(options: BatchImportOptions) {
+        val repo = repository ?: return
+        val entries = _uiState.value.pendingBatchEntries ?: return
+        _uiState.update {
+            it.copy(
+                pendingBatchEntries = null,
+                pendingBatchDefaultSetlistName = "",
+                isImporting = true,
+                batchImportProgress = BatchImportProgress(0, entries.size, ""),
+                batchImportReport = null,
+                errorMessage = null,
+                statusMessage = null
+            )
+        }
+        viewModelScope.launch {
+            val report = repo.importBatch(entries, options) { progress ->
+                _uiState.update { it.copy(batchImportProgress = progress) }
+            }
+            _uiState.update {
+                it.copy(
+                    isImporting = false,
+                    batchImportProgress = null,
+                    batchImportReport = report
+                )
+            }
+        }
+    }
+
+    fun dismissBatchReport() {
+        _uiState.update { it.copy(batchImportReport = null) }
     }
 
     fun updateScoreGroup(scoreId: String, groupTag: String) {

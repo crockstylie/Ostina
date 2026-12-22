@@ -21,6 +21,9 @@ interface ScoreDao {
     @Query("SELECT * FROM scores WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): ScoreEntity?
 
+    @Query("SELECT * FROM scores WHERE content_hash = :contentHash AND content_hash != '' LIMIT 1")
+    suspend fun getByContentHash(contentHash: String): ScoreEntity?
+
     @Query("SELECT * FROM scores ORDER BY last_opened_at DESC, created_at DESC LIMIT 1")
     suspend fun getMostRecent(): ScoreEntity?
 
@@ -43,6 +46,12 @@ interface ScoreDao {
 
     @Query("UPDATE scores SET group_tag = :groupTag WHERE id = :scoreId")
     suspend fun updateGroupTag(scoreId: String, groupTag: String)
+
+    @Query("UPDATE scores SET cached_xml_path = :cachedXmlPath WHERE id = :scoreId")
+    suspend fun updateCachedXmlPath(scoreId: String, cachedXmlPath: String?)
+
+    @Query("UPDATE scores SET content_hash = :contentHash WHERE id = :scoreId")
+    suspend fun updateContentHash(scoreId: String, contentHash: String)
 
     @Query("UPDATE scores SET last_opened_at = :lastOpenedAt WHERE id = :scoreId")
     suspend fun touchLastOpened(scoreId: String, lastOpenedAt: Long)

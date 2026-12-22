@@ -663,6 +663,26 @@ class LibraryRepository(
         }
     }
 
+    /** Exporte une sélection multiple de partitions (+ presets) dans un paquet `.ostina`. */
+    suspend fun exportScoresPackage(
+        scores: List<LibraryScore>,
+        title: String = "Ostina Selection"
+    ): Result<File> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(scores.isNotEmpty()) { "No scores selected" }
+            val (entries, files) = packScores(scores)
+            val manifest = OstinaPackageManifest(
+                type = if (scores.size == 1) OstinaPackageType.SCORE else OstinaPackageType.GROUP,
+                title = title,
+                groupTag = scores.firstOrNull()?.groupTag.orEmpty(),
+                exportedAtEpochMs = clock(),
+                scores = entries
+            )
+            val zipBytes = OstinaPackageZip.pack(manifest, files)
+            fileStorage.writeExportPackage(title, zipBytes)
+        }
+    }
+
     /** Exporte une sauvegarde intégrale de la bibliothèque (.ostina). */
     suspend fun exportFullLibraryBackup(includeTrustedPeers: Boolean = true): Result<File> =
         withContext(Dispatchers.IO) {

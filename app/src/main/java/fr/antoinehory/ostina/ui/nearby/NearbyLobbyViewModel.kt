@@ -245,6 +245,32 @@ class NearbyLobbyViewModel : ViewModel() {
         }
     }
 
+    fun shareScoresP2p(scores: List<LibraryScore>) {
+        if (scores.isEmpty()) return
+        val c = controller ?: return
+        viewModelScope.launch {
+            val hashes = scores.mapNotNull { it.contentHash.takeIf(String::isNotBlank) }
+            val title = if (scores.size == 1) scores.first().title else "${scores.size} scores"
+            c.sharePackageWithDeltaSync(
+                type = if (scores.size == 1) OstinaPackageType.SCORE else OstinaPackageType.GROUP,
+                title = title,
+                groupTag = "",
+                scoreHashes = hashes
+            )
+        }
+    }
+
+    fun exportScoresFile(scores: List<LibraryScore>) {
+        if (scores.isEmpty()) return
+        val repo = repository ?: return
+        val title = if (scores.size == 1) scores.first().title else "ostina_${scores.size}_scores"
+        viewModelScope.launch {
+            repo.exportScoresPackage(scores, title)
+                .onSuccess { file -> _events.tryEmit(NearbyUiEvent.ExportReady(file, title)) }
+                .onFailure { err -> _events.tryEmit(NearbyUiEvent.Message(err.message ?: "Export error")) }
+        }
+    }
+
     fun exportGroupFile(groupTag: String) {
         val repo = repository ?: return
         viewModelScope.launch {

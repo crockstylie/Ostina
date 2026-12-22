@@ -1,7 +1,10 @@
 package fr.antoinehory.ostina.ui.share
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,11 +22,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.Button
@@ -37,6 +43,7 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -57,9 +64,10 @@ import fr.antoinehory.ostina.ui.theme.OstinaColors
 
 /**
  * Écran dédié au partage et à l'export `.ostina` (extrait de `NearbyLobbyScreen` au Lot 6).
- * 4 onglets : Partitions / Setlists / Groupes / Sauvegarde complète.
+ * 4 onglets : Partitions (multi-sélection à l'appui long) / Setlists / Groupes / Sauvegarde complète.
  * L'export `.ostina` est toujours disponible ; l'envoi Nearby P2P s'active si des pairs sont connectés.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ShareScreen(
     hasPeers: Boolean,
@@ -67,10 +75,12 @@ fun ShareScreen(
     setlists: List<Setlist>,
     groupTags: List<String>,
     onShareScoreP2p: (LibraryScore) -> Unit,
+    onShareScoresP2p: (List<LibraryScore>) -> Unit,
     onShareSetlistP2p: (Setlist) -> Unit,
     onShareGroupP2p: (String) -> Unit,
     onShareBackupP2p: () -> Unit,
     onExportScoreFile: (LibraryScore) -> Unit,
+    onExportScoresFile: (List<LibraryScore>) -> Unit,
     onExportSetlistFile: (Setlist) -> Unit,
     onExportGroupFile: (String) -> Unit,
     onExportBackupFile: () -> Unit,
@@ -78,6 +88,12 @@ fun ShareScreen(
 ) {
     var tabIndex by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
+    var selectedScoreIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val isSelectionMode = tabIndex == 0 && selectedScoreIds.isNotEmpty()
+
+    if (isSelectionMode) {
+        BackHandler { selectedScoreIds = emptySet() }
+    }
 
     val tabLabels = listOf(
         stringResource(R.string.nearby_share_tab_scores),
@@ -105,55 +121,102 @@ fun ShareScreen(
         if (q.isEmpty()) groupTags else groupTags.filter { it.lowercase().contains(q) }
     }
 
+    val toggleScoreSelection: (String) -> Unit = { id ->
+        selectedScoreIds = if (id in selectedScoreIds) selectedScoreIds - id else selectedScoreIds + id
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // En-tête
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
+        // En-tête normal ou barre contextuelle multi-sélection
+        if (isSelectionMode) {
+            val allVisibleSelected = filteredScores.isNotEmpty() &&
+                filteredScores.all { it.id in selectedScoreIds }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                IconButton(onClick = { selectedScoreIds = emptySet() }) {
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.close))
+                }
                 Text(
-                    text = stringResource(R.string.share_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = stringResource(
-                        if (hasPeers) R.string.share_subtitle_connected else R.string.share_subtitle_offline
+                    text = stringResource(R.string.library_selected_count, selectedScoreIds.size),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
                     ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (hasPeers) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f)
                 )
-            }
-            if (hasPeers) {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = OstinaColors.Limetine.copy(alpha = 0.16f)
+                TextButton(
+                    onClick = {
+                        selectedScoreIds = if (allVisibleSelected) {
+                            emptySet()
+                        } else {
+                            filteredScores.map { it.id }.toSet()
+                        }
+                    }
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    Icon(Icons.Rounded.SelectAll, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        stringResource(
+                            if (allVisibleSelected) R.string.library_deselect_all else R.string.library_select_all
+                        )
+                    )
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.share_title),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = stringResource(
+                            if (hasPeers) R.string.share_subtitle_connected else R.string.share_subtitle_offline
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (hasPeers) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (hasPeers) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = OstinaColors.Limetine.copy(alpha = 0.16f)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.WifiTethering,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.nav_nearby),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.WifiTethering,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.nav_nearby),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
                 }
             }
@@ -164,7 +227,10 @@ fun ShareScreen(
             tabLabels.forEachIndexed { idx, label ->
                 Tab(
                     selected = tabIndex == idx,
-                    onClick = { tabIndex = idx },
+                    onClick = {
+                        tabIndex = idx
+                        if (idx != 0) selectedScoreIds = emptySet()
+                    },
                     text = {
                         Text(
                             text = label,
@@ -204,20 +270,85 @@ fun ShareScreen(
                 if (filteredScores.isEmpty()) {
                     ShareEmptyState(stringResource(R.string.nearby_share_empty_scores))
                 } else {
-                    LazyColumn(
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        items(filteredScores, key = { it.id }) { score ->
-                            ShareCardItem(
-                                icon = Icons.Rounded.LibraryMusic,
-                                title = score.title,
-                                subtitle = score.composer.ifBlank { score.groupTag },
-                                hasPeers = hasPeers,
-                                onP2p = { onShareScoreP2p(score) },
-                                onExport = { onExportScoreFile(score) }
-                            )
+                    Box(modifier = Modifier.weight(1f)) {
+                        LazyColumn(
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 6.dp,
+                                bottom = if (isSelectionMode) 92.dp else 16.dp
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            items(filteredScores, key = { it.id }) { score ->
+                                val isSelected = score.id in selectedScoreIds
+                                ShareScoreCardItem(
+                                    score = score,
+                                    isSelectionMode = isSelectionMode,
+                                    isSelected = isSelected,
+                                    hasPeers = hasPeers,
+                                    onClick = {
+                                        if (isSelectionMode) toggleScoreSelection(score.id)
+                                    },
+                                    onLongClick = { toggleScoreSelection(score.id) },
+                                    onP2p = { onShareScoreP2p(score) },
+                                    onExport = { onExportScoreFile(score) }
+                                )
+                            }
+                        }
+
+                        if (isSelectionMode) {
+                            val selectedScores = scores.filter { it.id in selectedScoreIds }
+                            Surface(
+                                color = MaterialTheme.colorScheme.surface,
+                                shadowElevation = 8.dp,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            onExportScoresFile(selectedScores)
+                                            selectedScoreIds = emptySet()
+                                        },
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.Share, null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(stringResource(R.string.nearby_export_file))
+                                    }
+                                    if (hasPeers) {
+                                        Button(
+                                            onClick = {
+                                                onShareScoresP2p(selectedScores)
+                                                selectedScoreIds = emptySet()
+                                            },
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = OstinaColors.Limetine,
+                                                contentColor = OstinaColors.Obsidian
+                                            ),
+                                            shape = RoundedCornerShape(12.dp),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(48.dp)
+                                        ) {
+                                            Icon(Icons.Rounded.WifiTethering, null, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(stringResource(R.string.nearby_send_p2p), fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -364,6 +495,121 @@ private fun ShareEmptyState(text: String) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ShareScoreCardItem(
+    score: LibraryScore,
+    isSelectionMode: Boolean,
+    isSelected: Boolean,
+    hasPeers: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onP2p: () -> Unit,
+    onExport: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (isSelected) OstinaColors.Limetine.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            width = if (isSelected) 1.5.dp else 1.dp,
+            color = if (isSelected) OstinaColors.Limetine else MaterialTheme.colorScheme.outline
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(
+                    imageVector = when {
+                        isSelectionMode && isSelected -> Icons.Rounded.CheckCircle
+                        isSelectionMode -> Icons.Rounded.RadioButtonUnchecked
+                        else -> Icons.Rounded.LibraryMusic
+                    },
+                    contentDescription = null,
+                    tint = if (isSelectionMode && !isSelected) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
+                    modifier = Modifier.size(22.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = score.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val subtitle = score.composer.ifBlank { score.groupTag }
+                    if (subtitle.isNotBlank()) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+            if (!isSelectionMode) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onExport,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                    ) {
+                        Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.nearby_export_file),
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (hasPeers) {
+                        Button(
+                            onClick = onP2p,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = OstinaColors.Limetine,
+                                contentColor = OstinaColors.Obsidian
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                        ) {
+                            Icon(Icons.Rounded.WifiTethering, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.nearby_send_p2p),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

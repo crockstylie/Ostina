@@ -423,10 +423,12 @@ class MainActivity : ComponentActivity() {
                                     setlists = libraryState.setlists,
                                     groupTags = libraryState.groupTags,
                                     onShareScoreP2p = nearbyViewModel::shareScoreP2p,
+                                    onShareScoresP2p = nearbyViewModel::shareScoresP2p,
                                     onShareSetlistP2p = nearbyViewModel::shareSetlistP2p,
                                     onShareGroupP2p = { groupTag -> nearbyViewModel.shareGroupP2p(groupTag, libraryState.allScores) },
                                     onShareBackupP2p = { nearbyViewModel.shareFullBackupP2p(libraryState.allScores) },
                                     onExportScoreFile = libraryViewModel::exportScore,
+                                    onExportScoresFile = nearbyViewModel::exportScoresFile,
                                     onExportSetlistFile = libraryViewModel::exportPlaylist,
                                     onExportGroupFile = nearbyViewModel::exportGroupFile,
                                     onExportBackupFile = nearbyViewModel::exportFullBackupFile

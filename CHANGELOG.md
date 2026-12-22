@@ -5,6 +5,24 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [Unreleased] - Affinements Lot 5 / Pré-Lot 6 (Finition Nearby, DataStore & Confort Bibliothèque)
+- **Permissions découplées & robustesse Nearby** :
+  - Les exports/sauvegardes `.ostina` restent accessibles même sans permissions Bluetooth/Wi-Fi ; seule la radio P2P (*Créer un pupitre* / *Rejoindre*) les requiert.
+  - `GoogleNearbyTransport` purge désormais les fichiers temporaires `ostina_send_*.ostina` après transfert, échec, annulation ou `stopAllEndpoints()`.
+  - `NearbySessionController` borne la reconnexion douce à **3 tentatives** (`MAX_RECONNECT_ATTEMPTS = 3`).
+- **UX `NearbyLobbyScreen` & Persistance DataStore** :
+  - Ajout du socle `OstinaPreferences` (`androidx.datastore:datastore-preferences:1.3.0`) persistant `peerId`, profil musicien (*Nom • Instrument*), nom du salon, mode Privé/Ouvert et rôle Chef/Collab.
+  - Correctif clavier (`imePadding()` + `BringIntoViewRequester`) sur les champs *Nom*, *Instrument* et *Nom du salon*.
+  - `ShareOrBackupDialog` remplacé par un sélecteur complet à 4 onglets (**Partitions / Setlists / Groupes / Sauvegarde**) avec liste défilante.
+  - Suppression de l'ancien `NearbyPlaceholderScreen.kt`, personnalisation du nom du salon, et affichage permanent du carnet des **Amis de confiance** même hors session (avec suppression).
+- **Synchro Pupitre active** :
+  - Branchement de `NearbyUiEvent.SyncReceived` dans `MainActivity` → `ScoreReaderViewModel.applyNearbySync` (ouverture du morceau via `activeScoreHash`, saut à la mesure, boucle A/B et tempo).
+- **Bonus Bibliothèque & Setlists** :
+  - Renommage atomique d'un groupe (`ScoreDao` + `PlaylistDao` en `@Transaction`) depuis les puces de `LibraryScreen` et d'une setlist depuis `PlaylistsScreen`.
+  - Bascule dynamique **`Tout / Aucun`** sur la barre de sélection multiple de `LibraryScreen`.
+
+---
+
 ## [Unreleased] - Lot 5 Clôturé (Nearby P2P `P2P_STAR` 100 % Hors-Ligne & Sauvegarde/Restauration Complète)
 - **Dépendances & Permissions Android 10–16** :
   - Ajout de `com.google.android.gms:play-services-nearby:19.3.0` et `kotlinx-coroutines-play-services:1.11.0`.

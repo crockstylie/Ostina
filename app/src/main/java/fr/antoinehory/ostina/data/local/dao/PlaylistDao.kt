@@ -57,4 +57,7 @@ interface PlaylistDao {
 
     @Query("UPDATE playlists SET updated_at = :updatedAt WHERE id = :playlistId")
     suspend fun touchPlaylist(playlistId: String, updatedAt: Long)
+
+    @Query("UPDATE playlists SET group_tag = :newTag, updated_at = :updatedAt WHERE LOWER(group_tag) = LOWER(:oldTag)")
+    suspend fun renameGroupTag(oldTag: String, newTag: String, updatedAt: Long)
 }

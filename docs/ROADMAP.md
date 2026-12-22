@@ -151,13 +151,14 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
 - [x] Tests unitaires JVM de protocole (`NearbyProtocolTest`), sauvegarde/restauration complète (`OstinaBackupRestoreTest`) et loopback bout en bout hôte ↔ 2 clients (`NearbyLoopbackTest`) — **80/80 verts**, `:app:assembleRelease` R8 & `:app:assembleDebug` verts
 
 ### Affinements Lot 5 / Pré-Lot 6 (Retours terrain & Finition Nearby)
-- [ ] **Découpler Sauvegardes/Exports des permissions Nearby** : ne jamais exiger les permissions Bluetooth/Wi-Fi pour exporter ou sauvegarder une partition/setlist/groupe/bibliothèque en fichier `.ostina` (les permissions Nearby ne bloquent que la radio P2P)
-- [ ] **Correctif clavier (IME) sur `NearbyLobbyScreen`** : ajouter `imePadding()` / défilement automatique (`BringIntoViewRequester`) sur le profil musicien (*Nom • Instrument*) pour que les champs restent visibles au-dessus du clavier
-- [ ] **Sélection explicite dans `ShareOrBackupDialog`** : permettre de choisir précisément quelle partition, setlist ou groupe envoyer via Nearby ou exporter en `.ostina` (plutôt que le 1er élément)
-- [ ] **Synchro Pupitre branchée sur `ScoreReaderViewModel`** : relier `NearbyUiEvent.SyncReceived` pour ouvrir le bon morceau (`contentHash`), sauter à la mesure, appliquer la boucle A/B et ajuster le tempo quand le Chef pilote
-- [ ] **Persistance du profil musicien & réglages du salon** : sauvegarder *Nom • Instrument*, nom du salon, mode Privé/Ouvert et rôle Chef/Collab dans DataStore
-- [ ] **Nettoyage & UX Nearby** : supprimer `NearbyPlaceholderScreen.kt`, permettre de personnaliser le nom du salon et afficher la liste des **Amis de confiance** même hors session
-- [ ] **Robustesse `GoogleNearbyTransport`** : purger les fichiers temporaires `ostina_send_*.ostina` après transfert et borner les tentatives de reconnexion douce (max 3 essais)
+- [x] **Découpler Sauvegardes/Exports des permissions Nearby** : ne jamais exiger les permissions Bluetooth/Wi-Fi pour exporter ou sauvegarder une partition/setlist/groupe/bibliothèque en fichier `.ostina` (les permissions Nearby ne bloquent que la radio P2P)
+- [x] **Correctif clavier (IME) sur `NearbyLobbyScreen`** : ajouter `imePadding()` / défilement automatique (`BringIntoViewRequester`) sur le profil musicien (*Nom • Instrument*) et le nom du salon pour que les champs restent visibles au-dessus du clavier
+- [x] **Sélection explicite dans `ShareOrBackupDialog`** : sélecteur à 4 onglets (*Partitions / Setlists / Groupes / Sauvegarde*) permettant de choisir précisément quelle partition, setlist ou groupe envoyer via Nearby ou exporter en `.ostina`
+- [x] **Synchro Pupitre branchée sur `ScoreReaderViewModel`** : relier `NearbyUiEvent.SyncReceived` dans `MainActivity` / `ScoreReaderViewModel.applyNearbySync` pour ouvrir le bon morceau (`activeScoreHash`), sauter à la mesure, appliquer la boucle A/B et ajuster le tempo quand le Chef pilote
+- [x] **Persistance du profil musicien & réglages du salon** : `OstinaPreferences` (DataStore Preferences `1.3.0`) persistant `peerId`, *Nom • Instrument*, nom du salon, mode Privé/Ouvert et rôle Chef/Collab
+- [x] **Nettoyage & UX Nearby** : `NearbyPlaceholderScreen.kt` supprimé, personnalisation du nom du salon ajoutée, et carnet des **Amis de confiance** affiché même hors session (avec retrait)
+- [x] **Robustesse `GoogleNearbyTransport` & `NearbySessionController`** : purge automatique des fichiers temporaires `ostina_send_*.ostina` après transfert/échec/arrêt et reconnexion douce bornée à **3 tentatives** (`MAX_RECONNECT_ATTEMPTS = 3`)
+- [x] **Bonus Bibliothèque & Setlists** : renommage atomique d'un groupe (`ScoreDao` + `PlaylistDao` en `@Transaction`) et d'une setlist (`PlaylistsScreen`), plus bascule dynamique **`Tout / Aucun`** dans `LibraryScreen`
 
 ---
 

@@ -14,16 +14,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -44,12 +49,14 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,17 +64,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusEvent
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.antoinehory.ostina.R
+import fr.antoinehory.ostina.data.local.entity.TrustedPeerEntity
 import fr.antoinehory.ostina.data.nearby.ConnectedPeer
 import fr.antoinehory.ostina.data.nearby.DiscoveredHost
 import fr.antoinehory.ostina.data.nearby.NearbyPermissions
@@ -77,9 +88,9 @@ import fr.antoinehory.ostina.data.nearby.NearbySessionMode
 import fr.antoinehory.ostina.data.nearby.NearbySessionState
 import fr.antoinehory.ostina.domain.model.LibraryScore
 import fr.antoinehory.ostina.domain.model.Setlist
-import androidx.compose.ui.text.TextStyle
 import fr.antoinehory.ostina.ui.theme.OstinaColors
 import fr.antoinehory.ostina.ui.theme.PlusJakartaSansFontFamily
+import kotlinx.coroutines.launch
 
 private val TabularTextStyle = TextStyle(
     fontFamily = PlusJakartaSansFontFamily,
@@ -89,6 +100,7 @@ private val TabularTextStyle = TextStyle(
 @Composable
 fun NearbyLobbyScreen(
     state: NearbySessionState,
+    trustedPeers: List<TrustedPeerEntity>,
     scores: List<LibraryScore>,
     setlists: List<Setlist>,
     groupTags: List<String>,
@@ -96,12 +108,14 @@ fun NearbyLobbyScreen(
     onStartDiscovery: () -> Unit,
     onConnectToHost: (endpointId: String, pin: String) -> Unit,
     onLeaveRoom: () -> Unit,
+    onUpdateRoomName: (String) -> Unit,
     onUpdateProfile: (name: String, instrument: String) -> Unit,
     onUpdateRoomMode: (NearbyRoomMode) -> Unit,
     onUpdateRole: (NearbyRole) -> Unit,
     onRegeneratePin: () -> Unit,
     onToggleSyncEnabled: (Boolean) -> Unit,
     onToggleTrustedPeer: (ConnectedPeer) -> Unit,
+    onRemoveTrustedPeer: (TrustedPeerEntity) -> Unit,
     onShareScoreP2p: (LibraryScore) -> Unit,
     onShareSetlistP2p: (Setlist) -> Unit,
     onShareGroupP2p: (String) -> Unit,
@@ -113,6 +127,7 @@ fun NearbyLobbyScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     var permissionsGranted by remember { mutableStateOf(NearbyPermissions.hasAllPermissions(context)) }
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -120,17 +135,27 @@ fun NearbyLobbyScreen(
         permissionsGranted = results.values.all { it }
     }
 
-    var selectedTab by remember { mutableIntStateOf(if (state.mode == NearbySessionMode.DISCOVERING || state.mode == NearbySessionMode.CONNECTED_CLIENT) 1 else 0) }
+    var selectedTab by remember {
+        mutableIntStateOf(
+            if (state.mode == NearbySessionMode.DISCOVERING || state.mode == NearbySessionMode.CONNECTED_CLIENT) 1 else 0
+        )
+    }
     var hostToJoin by remember { mutableStateOf<DiscoveredHost?>(null) }
     var showShareDialog by remember { mutableStateOf(false) }
 
+    var roomNameText by remember(state.roomName) { mutableStateOf(state.roomName) }
     var profileName by remember(state.localProfile.displayName) { mutableStateOf(state.localProfile.displayName) }
     var profileInstrument by remember(state.localProfile.instrumentLabel) { mutableStateOf(state.localProfile.instrumentLabel) }
+
+    val roomNameRequester = remember { BringIntoViewRequester() }
+    val nameRequester = remember { BringIntoViewRequester() }
+    val instrumentRequester = remember { BringIntoViewRequester() }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .imePadding()
     ) {
         // En-tête *Pupitre Local* + badge Limetine
         Column(
@@ -169,200 +194,214 @@ fun NearbyLobbyScreen(
             }
         }
 
-        if (!permissionsGranted) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Switch segmenté : Créer un pupitre | Rejoindre
+            item {
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    SegmentedButton(
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0 },
+                        shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                        colors = SegmentedButtonDefaults.colors(
+                            activeContainerColor = OstinaColors.Limetine,
+                            activeContentColor = OstinaColors.Obsidian
+                        )
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.WifiTethering,
-                            contentDescription = null,
-                            tint = OstinaColors.Limetine,
-                            modifier = Modifier.size(44.dp)
-                        )
                         Text(
-                            text = stringResource(R.string.nearby_perm_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center
+                            stringResource(R.string.nearby_tab_create),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
+                    }
+                    SegmentedButton(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                        colors = SegmentedButtonDefaults.colors(
+                            activeContainerColor = OstinaColors.Limetine,
+                            activeContentColor = OstinaColors.Obsidian
+                        )
+                    ) {
                         Text(
-                            text = stringResource(R.string.nearby_perm_subtitle),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
+                            stringResource(R.string.nearby_tab_join),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Button(
-                            onClick = { permissionLauncher.launch(NearbyPermissions.requiredPermissions()) },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = OstinaColors.Limetine,
-                                contentColor = OstinaColors.Obsidian
-                            ),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
+                    }
+                }
+            }
+
+            // Bannière de permission P2P : ne bloque QUE la radio Nearby, jamais l'export .ostina
+            if (!permissionsGranted) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, OstinaColors.Limetine.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(stringResource(R.string.nearby_perm_grant), fontWeight = FontWeight.Bold)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.WifiTethering,
+                                    contentDescription = null,
+                                    tint = OstinaColors.Limetine
+                                )
+                                Text(
+                                    text = stringResource(R.string.nearby_perm_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Text(
+                                text = stringResource(R.string.nearby_perm_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(
+                                onClick = { permissionLauncher.launch(NearbyPermissions.requiredPermissions()) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = OstinaColors.Limetine,
+                                    contentColor = OstinaColors.Obsidian
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(stringResource(R.string.nearby_perm_grant), fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
             }
-            return
-        }
 
-        // Switch segmenté Créer un pupitre | Rejoindre
-        SingleChoiceSegmentedButtonRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-        ) {
-            SegmentedButton(
-                selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                label = { Text(stringResource(R.string.nearby_tab_create), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            )
-            SegmentedButton(
-                selected = selectedTab == 1,
-                onClick = {
-                    selectedTab = 1
-                    if (state.mode == NearbySessionMode.IDLE) onStartDiscovery()
-                },
-                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                label = { Text(stringResource(R.string.nearby_tab_join), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            )
-        }
+            // Statut / erreur / reconnexion douce
+            if (state.reconnecting || state.statusMessage != null || state.errorMessage != null) {
+                item {
+                    val isError = state.errorMessage != null
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isError) {
+                            MaterialTheme.colorScheme.errorContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            if (state.reconnecting) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = OstinaColors.Limetine
+                                )
+                            }
+                            Text(
+                                text = state.errorMessage
+                                    ?: state.statusMessage
+                                    ?: stringResource(R.string.nearby_reconnecting),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (isError) {
+                                    MaterialTheme.colorScheme.onErrorContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                    }
+                }
+            }
 
-        Spacer(modifier = Modifier.height(10.dp))
-
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Barre de statut / transfert / erreur
-            state.transferProgress?.let { progress ->
+            // Barre de progression de transfert P2P
+            state.transferProgress?.let { prog ->
                 item {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, OstinaColors.Limetine.copy(alpha = 0.4f))
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = progress.title,
+                                text = prog.title,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             LinearProgressIndicator(
-                                progress = { progress.fraction },
+                                progress = { prog.fraction },
                                 color = OstinaColors.Limetine,
                                 modifier = Modifier.fillMaxWidth()
                             )
-                        }
-                    }
-                }
-            }
-
-            if (state.reconnecting) {
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = OstinaColors.WarningAmber.copy(alpha = 0.14f)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                                color = OstinaColors.WarningAmber
-                            )
                             Text(
-                                text = stringResource(R.string.nearby_reconnecting),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = OstinaColors.WarningAmber,
-                                fontWeight = FontWeight.SemiBold
+                                text = "${(prog.fraction * 100).toInt()} %",
+                                style = TabularTextStyle.copy(fontSize = 12.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
-                }
-            }
-
-            state.errorMessage?.let { err ->
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.14f)
-                    ) {
-                        Text(
-                            text = err,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp)
-                        )
-                    }
-                }
-            }
-
-            state.statusMessage?.let { msg ->
-                item {
-                    Text(
-                        text = msg,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    )
                 }
             }
 
             if (selectedTab == 0) {
-                // Carte PIN géant Limetine tabulaire + bascule Privé/Ouvert
+                // Carte Création : Nom du salon + PIN géant Limetine + Privé / Ouvert
                 item {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, OstinaColors.Limetine.copy(alpha = 0.35f)),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            OutlinedTextField(
+                                value = roomNameText,
+                                onValueChange = {
+                                    roomNameText = it
+                                    onUpdateRoomName(it)
+                                },
+                                label = { Text(stringResource(R.string.nearby_room_name)) },
+                                singleLine = true,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .bringIntoViewRequester(roomNameRequester)
+                                    .onFocusEvent { focusState ->
+                                        if (focusState.isFocused) {
+                                            coroutineScope.launch { roomNameRequester.bringIntoView() }
+                                        }
+                                    }
+                            )
+
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
+                                Text(
+                                    text = stringResource(R.string.nearby_join_pin_hint),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     FilterToggleChip(
                                         selected = state.roomMode == NearbyRoomMode.PRIVATE_PIN,
                                         icon = Icons.Rounded.Lock,
@@ -376,36 +415,35 @@ fun NearbyLobbyScreen(
                                         onClick = { onUpdateRoomMode(NearbyRoomMode.OPEN) }
                                     )
                                 }
-                                IconButton(onClick = onRegeneratePin) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Refresh,
-                                        contentDescription = stringResource(R.string.nearby_regen_pin),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
                             }
 
                             if (state.roomMode == NearbyRoomMode.PRIVATE_PIN) {
-                                Text(
-                                    text = state.pin.toCharArray().joinToString(" "),
-                                    style = TabularTextStyle.copy(
-                                        fontSize = 36.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = OstinaColors.Limetine,
-                                        letterSpacing = 4.sp
-                                    ),
-                                    textAlign = TextAlign.Center
-                                )
-                            } else {
-                                Text(
-                                    text = stringResource(R.string.nearby_room_open),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = OstinaColors.Limetine
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = state.pin.toCharArray().joinToString(" "),
+                                        style = TabularTextStyle.copy(
+                                            fontSize = 36.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 6.sp,
+                                            color = OstinaColors.Limetine
+                                        )
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    IconButton(onClick = onRegeneratePin) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Refresh,
+                                            contentDescription = stringResource(R.string.nearby_regen_pin),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
                             }
 
-                            // Droits Chef / Collaboratif
+                            // Sélecteur Chef (Lecture seule) vs Collaboratif (Écriture)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -434,7 +472,13 @@ fun NearbyLobbyScreen(
                                 }
                             } else {
                                 Button(
-                                    onClick = onCreateRoom,
+                                    onClick = {
+                                        if (permissionsGranted) {
+                                            onCreateRoom()
+                                        } else {
+                                            permissionLauncher.launch(NearbyPermissions.requiredPermissions())
+                                        }
+                                    },
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = OstinaColors.Limetine,
                                         contentColor = OstinaColors.Obsidian
@@ -459,7 +503,7 @@ fun NearbyLobbyScreen(
                     ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -473,7 +517,8 @@ fun NearbyLobbyScreen(
                                         stringResource(R.string.nearby_discover_empty)
                                     },
                                     style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
                                 )
                                 if (state.mode == NearbySessionMode.DISCOVERING) {
                                     CircularProgressIndicator(
@@ -493,6 +538,24 @@ fun NearbyLobbyScreen(
                                     Text(stringResource(R.string.nearby_leave_room))
                                 }
                             } else {
+                                Button(
+                                    onClick = {
+                                        if (permissionsGranted) {
+                                            onStartDiscovery()
+                                        } else {
+                                            permissionLauncher.launch(NearbyPermissions.requiredPermissions())
+                                        }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = OstinaColors.Limetine,
+                                        contentColor = OstinaColors.Obsidian
+                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(stringResource(R.string.nearby_tab_join), fontWeight = FontWeight.Bold)
+                                }
+
                                 state.discoveredHosts.forEach { host ->
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
@@ -578,7 +641,7 @@ fun NearbyLobbyScreen(
                 }
             }
 
-            // Profil musicien local (Nom • Instrument)
+            // Profil musicien local (Nom • Instrument) avec BringIntoViewRequester pour l'IME
             item {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -604,7 +667,14 @@ fun NearbyLobbyScreen(
                                 },
                                 label = { Text(stringResource(R.string.nearby_profile_name)) },
                                 singleLine = true,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .bringIntoViewRequester(nameRequester)
+                                    .onFocusEvent { focusState ->
+                                        if (focusState.isFocused) {
+                                            coroutineScope.launch { nameRequester.bringIntoView() }
+                                        }
+                                    }
                             )
                             OutlinedTextField(
                                 value = profileInstrument,
@@ -614,7 +684,14 @@ fun NearbyLobbyScreen(
                                 },
                                 label = { Text(stringResource(R.string.nearby_profile_instrument)) },
                                 singleLine = true,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .bringIntoViewRequester(instrumentRequester)
+                                    .onFocusEvent { focusState ->
+                                        if (focusState.isFocused) {
+                                            coroutineScope.launch { instrumentRequester.bringIntoView() }
+                                        }
+                                    }
                             )
                         }
                     }
@@ -642,15 +719,13 @@ fun NearbyLobbyScreen(
             } else {
                 items(state.connectedPeers, key = { it.endpointId }) { peer ->
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -659,32 +734,36 @@ fun NearbyLobbyScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Person,
-                                    contentDescription = null,
-                                    tint = if (peer.isHost) OstinaColors.Limetine else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Icon(Icons.Rounded.Person, contentDescription = null, tint = OstinaColors.Limetine)
                                 Column {
                                     Text(
-                                        text = peer.profile.displayName,
+                                        text = peer.profile.summary(),
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    if (peer.profile.instrumentLabel.isNotBlank()) {
+                                    if (peer.isHost) {
                                         Text(
-                                            text = peer.profile.instrumentLabel,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            text = stringResource(R.string.nearby_role_leader),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = OstinaColors.Limetine
                                         )
                                     }
                                 }
                             }
                             Surface(
                                 shape = CircleShape,
-                                color = if (peer.isTrusted) OstinaColors.Limetine.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = if (peer.isTrusted) OstinaColors.Limetine else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (peer.isTrusted) {
+                                    OstinaColors.Limetine.copy(alpha = 0.16f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                },
+                                contentColor = if (peer.isTrusted) {
+                                    OstinaColors.Limetine
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
                                 modifier = Modifier.clickable { onToggleTrustedPeer(peer) }
                             ) {
                                 Row(
@@ -708,9 +787,82 @@ fun NearbyLobbyScreen(
                     }
                 }
             }
+
+            // Carnet des Amis de confiance visible même hors session
+            item {
+                Text(
+                    text = stringResource(R.string.nearby_trusted_peers_title, trustedPeers.size),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
+
+            if (trustedPeers.isEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(R.string.nearby_trusted_peers_empty),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                items(trustedPeers, key = { "trusted_${it.peerId}" }) { peer ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    tint = OstinaColors.Limetine,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = peer.displayName,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (peer.instrumentLabel.isNotBlank()) {
+                                        Text(
+                                            text = peer.instrumentLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                            IconButton(onClick = { onRemoveTrustedPeer(peer) }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteOutline,
+                                    contentDescription = stringResource(R.string.nearby_remove_trusted),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
 
-        // CTA bas pleine largeur : Partager… (Partition / Setlist / Groupe / Bibliothèque)
+        // CTA bas pleine largeur : toujours disponible même sans permissions Nearby (exports .ostina)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -767,7 +919,7 @@ fun NearbyLobbyScreen(
 @Composable
 private fun FilterToggleChip(
     selected: Boolean,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     label: String,
     onClick: () -> Unit
 ) {
@@ -798,19 +950,22 @@ private fun RoleButton(
     Surface(
         shape = RoundedCornerShape(10.dp),
         color = if (selected) OstinaColors.Limetine.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, if (selected) OstinaColors.Limetine else MaterialTheme.colorScheme.outline),
+        border = if (selected) BorderStroke(1.dp, OstinaColors.Limetine) else null,
         modifier = modifier.clickable(onClick = onClick)
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = if (selected) OstinaColors.Limetine else MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp)
-        )
+        Box(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (selected) OstinaColors.Limetine else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -823,18 +978,15 @@ private fun JoinPinDialog(
     var pin by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.nearby_join_pin_title)) },
+        title = { Text(roomName) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(roomName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                OutlinedTextField(
-                    value = pin,
-                    onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) pin = it },
-                    label = { Text(stringResource(R.string.nearby_join_pin_hint)) },
-                    singleLine = true,
-                    textStyle = TabularTextStyle.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                )
-            }
+            OutlinedTextField(
+                value = pin,
+                onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) pin = it },
+                label = { Text(stringResource(R.string.nearby_join_pin_hint)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
         },
         confirmButton = {
             Button(
@@ -870,46 +1022,135 @@ private fun ShareOrBackupDialog(
     onExportGroupFile: (String) -> Unit,
     onExportBackupFile: () -> Unit
 ) {
+    var tabIndex by remember { mutableIntStateOf(0) }
+    val tabLabels = listOf(
+        stringResource(R.string.nearby_share_tab_scores),
+        stringResource(R.string.nearby_share_tab_setlists),
+        stringResource(R.string.nearby_share_tab_groups),
+        stringResource(R.string.nearby_share_tab_backup)
+    )
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.nearby_share_sheet_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                scores.firstOrNull()?.let { firstScore ->
-                    ShareRowItem(
-                        icon = Icons.Rounded.LibraryMusic,
-                        title = "${stringResource(R.string.nearby_share_score)}: ${firstScore.title}",
-                        hasPeers = hasPeers,
-                        onP2p = { onShareScoreP2p(firstScore) },
-                        onExport = { onExportScoreFile(firstScore) }
-                    )
+                PrimaryTabRow(selectedTabIndex = tabIndex) {
+                    tabLabels.forEachIndexed { idx, label ->
+                        Tab(
+                            selected = tabIndex == idx,
+                            onClick = { tabIndex = idx },
+                            text = {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        )
+                    }
                 }
-                setlists.firstOrNull()?.let { firstSetlist ->
-                    ShareRowItem(
-                        icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                        title = "${stringResource(R.string.nearby_share_setlist)}: ${firstSetlist.name}",
-                        hasPeers = hasPeers,
-                        onP2p = { onShareSetlistP2p(firstSetlist) },
-                        onExport = { onExportSetlistFile(firstSetlist) }
-                    )
+
+                when (tabIndex) {
+                    0 -> {
+                        if (scores.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.nearby_share_empty_scores),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.heightIn(max = 280.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                items(scores, key = { it.id }) { score ->
+                                    ShareRowItem(
+                                        icon = Icons.Rounded.LibraryMusic,
+                                        title = score.title,
+                                        subtitle = score.composer.ifBlank { score.groupTag },
+                                        hasPeers = hasPeers,
+                                        onP2p = { onShareScoreP2p(score) },
+                                        onExport = { onExportScoreFile(score) }
+                                    )
+                                    HorizontalDivider(modifier = Modifier.padding(top = 6.dp))
+                                }
+                            }
+                        }
+                    }
+
+                    1 -> {
+                        if (setlists.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.nearby_share_empty_setlists),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.heightIn(max = 280.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                items(setlists, key = { it.id }) { setlist ->
+                                    ShareRowItem(
+                                        icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                                        title = setlist.name,
+                                        subtitle = "${setlist.scoreCount}",
+                                        hasPeers = hasPeers,
+                                        onP2p = { onShareSetlistP2p(setlist) },
+                                        onExport = { onExportSetlistFile(setlist) }
+                                    )
+                                    HorizontalDivider(modifier = Modifier.padding(top = 6.dp))
+                                }
+                            }
+                        }
+                    }
+
+                    2 -> {
+                        if (groupTags.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.nearby_share_empty_groups),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.heightIn(max = 280.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                items(groupTags, key = { it }) { tag ->
+                                    val count = scores.count { it.groupTag.equals(tag, ignoreCase = true) }
+                                    ShareRowItem(
+                                        icon = Icons.Rounded.Group,
+                                        title = tag,
+                                        subtitle = "$count",
+                                        hasPeers = hasPeers,
+                                        onP2p = { onShareGroupP2p(tag) },
+                                        onExport = { onExportGroupFile(tag) }
+                                    )
+                                    HorizontalDivider(modifier = Modifier.padding(top = 6.dp))
+                                }
+                            }
+                        }
+                    }
+
+                    else -> {
+                        Text(
+                            text = stringResource(R.string.nearby_share_backup_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        ShareRowItem(
+                            icon = Icons.Rounded.FolderZip,
+                            title = stringResource(R.string.nearby_share_backup),
+                            subtitle = null,
+                            hasPeers = hasPeers,
+                            onP2p = onShareBackupP2p,
+                            onExport = onExportBackupFile
+                        )
+                    }
                 }
-                groupTags.firstOrNull()?.let { firstGroup ->
-                    ShareRowItem(
-                        icon = Icons.Rounded.Group,
-                        title = "${stringResource(R.string.nearby_share_group)}: $firstGroup",
-                        hasPeers = hasPeers,
-                        onP2p = { onShareGroupP2p(firstGroup) },
-                        onExport = { onExportGroupFile(firstGroup) }
-                    )
-                }
-                HorizontalDivider()
-                ShareRowItem(
-                    icon = Icons.Rounded.FolderZip,
-                    title = stringResource(R.string.nearby_share_backup),
-                    hasPeers = hasPeers,
-                    onP2p = onShareBackupP2p,
-                    onExport = onExportBackupFile
-                )
             }
         },
         confirmButton = {
@@ -920,8 +1161,9 @@ private fun ShareOrBackupDialog(
 
 @Composable
 private fun ShareRowItem(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     title: String,
+    subtitle: String?,
     hasPeers: Boolean,
     onP2p: () -> Unit,
     onExport: () -> Unit
@@ -932,13 +1174,24 @@ private fun ShareRowItem(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Icon(icon, contentDescription = null, tint = OstinaColors.Limetine, modifier = Modifier.size(18.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (hasPeers) {
@@ -952,7 +1205,12 @@ private fun ShareRowItem(
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(stringResource(R.string.nearby_send_p2p), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    Text(
+                        stringResource(R.string.nearby_send_p2p),
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
             OutlinedButton(
@@ -961,7 +1219,12 @@ private fun ShareRowItem(
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                Text(stringResource(R.string.nearby_export_file), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                Text(
+                    stringResource(R.string.nearby_export_file),
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }

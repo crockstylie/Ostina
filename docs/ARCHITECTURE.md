@@ -228,6 +228,7 @@ app/src/test/java/fr/antoinehory/ostina/
 | `app/src/main/java/fr/antoinehory/ostina/ui/library/LibraryViewModel.kt` & `LibraryScreen.kt` | Accueil Bibliothèque (recherche, tags, Hero, pastilles presets, menu `.ostina`, import en lot) | Actif (Pré-Lot 5) |
 | `app/src/main/java/fr/antoinehory/ostina/ui/library/BatchImportDialogs.kt` | Dialogues choix fichiers/dossier SAF, options lot, progression `X/N` & rapport récapitulatif | Actif (Pré-Lot 5) |
 | `app/src/main/java/fr/antoinehory/ostina/ui/playlists/PlaylistsScreen.kt` | Écran Setlists (création, réordonnancement ↑/↓, duplication, export `.ostina`, lancement pupitre) | Actif (Lot 4) |
+| `app/src/main/java/fr/antoinehory/ostina/data/preferences/OstinaPreferences.kt` | Socle DataStore Preferences (`1.3.0`) persistant profil musicien, salon Nearby, mode & rôle (prêt Lot 6) | Actif (Aff. Lot 5) |
 | `app/src/main/java/fr/antoinehory/ostina/data/nearby/NearbyPermissions.kt` | Permissions Android 10–16 Nearby (`neverForLocation` API 31+, zéro GPS Android 12+) | Actif (Lot 5) |
 | `app/src/main/java/fr/antoinehory/ostina/data/nearby/NearbyProtocol.kt` | Codec JSON pur Kotlin (`MiniJson`, zéro réflexion R8) du protocole Ostina Nearby v1 | Actif (Lot 5) |
 | `app/src/main/java/fr/antoinehory/ostina/data/nearby/NearbyTransport.kt` | Interface `NearbyTransport`, `GoogleNearbyTransport` (`P2P_STAR`) & `InMemoryNearbyTransport` (loopback JVM) | Actif (Lot 5) |

@@ -91,6 +91,7 @@ class NearbySessionController(
     private val endpointToPeer = ConcurrentHashMap<String, ConnectedPeer>()
     private var lastHostEndpointId: String? = null
     private var lastHostPin: String = ""
+    private var reconnectAttempts: Int = 0
     private var eventsJob: Job? = null
     private var currentTransferTitle: String = ""
 
@@ -106,6 +107,33 @@ class NearbySessionController(
         eventsJob = scope.launch {
             transport.events.collect(::handleTransportEvent)
         }
+    }
+
+    fun applyPersistedSettings(
+        peerId: String,
+        displayName: String,
+        instrumentLabel: String,
+        roomName: String,
+        roomMode: NearbyRoomMode,
+        role: NearbyRole
+    ) {
+        _state.update { current ->
+            current.copy(
+                roomName = roomName.trim().ifEmpty { current.roomName },
+                roomMode = roomMode,
+                role = role,
+                localProfile = current.localProfile.copy(
+                    peerId = peerId.ifBlank { current.localProfile.peerId },
+                    displayName = displayName.trim().ifEmpty { "Musicien" },
+                    instrumentLabel = instrumentLabel.trim()
+                )
+            )
+        }
+    }
+
+    fun updateRoomName(roomName: String) {
+        val cleanName = roomName.trim().ifEmpty { "Ostina Pupitre" }
+        _state.update { it.copy(roomName = cleanName) }
     }
 
     fun updateLocalProfile(displayName: String, instrumentLabel: String) {
@@ -231,6 +259,7 @@ class NearbySessionController(
         }
         lastHostEndpointId = null
         lastHostPin = ""
+        reconnectAttempts = 0
         stopSessionInternal()
         _state.update {
             it.copy(
@@ -340,6 +369,7 @@ class NearbySessionController(
             }
             is NearbyTransportEvent.ConnectionResult -> {
                 if (event.success) {
+                    reconnectAttempts = 0
                     val snap = _state.value
                     if (snap.mode == NearbySessionMode.DISCOVERING || snap.mode == NearbySessionMode.CONNECTED_CLIENT) {
                         val enteredPin = pendingJoinPinByEndpoint.remove(event.endpointId) ?: lastHostPin
@@ -362,19 +392,39 @@ class NearbySessionController(
                 if (snap.mode == NearbySessionMode.HOSTING) {
                     broadcastPeerList()
                 } else if (snap.mode == NearbySessionMode.CONNECTED_CLIENT && event.endpointId == lastHostEndpointId) {
-                    // Reconnexion douce automatique aux micro-coupures
-                    _state.update {
-                        it.copy(
-                            reconnecting = true,
-                            statusMessage = "Micro-coupure détectée, reconnexion…"
-                        )
-                    }
-                    scope.launch {
-                        delay(800)
-                        val hostId = lastHostEndpointId ?: return@launch
-                        if (_state.value.reconnecting) {
-                            runCatching {
-                                transport.requestConnection(hostId, _state.value.localProfile.summary())
+                    // Reconnexion douce automatique aux micro-coupures (bornée à MAX_RECONNECT_ATTEMPTS)
+                    if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
+                        lastHostEndpointId = null
+                        reconnectAttempts = 0
+                        _state.update {
+                            it.copy(
+                                mode = NearbySessionMode.IDLE,
+                                reconnecting = false,
+                                activeLeaderName = null,
+                                statusMessage = null,
+                                errorMessage = "Connexion perdue après $MAX_RECONNECT_ATTEMPTS tentatives."
+                            )
+                        }
+                    } else {
+                        reconnectAttempts += 1
+                        val attempt = reconnectAttempts
+                        _state.update {
+                            it.copy(
+                                reconnecting = true,
+                                statusMessage = "Micro-coupure détectée, reconnexion ($attempt/$MAX_RECONNECT_ATTEMPTS)…"
+                            )
+                        }
+                        scope.launch {
+                            delay(800)
+                            val hostId = lastHostEndpointId ?: return@launch
+                            if (_state.value.reconnecting) {
+                                runCatching {
+                                    transport.requestConnection(hostId, _state.value.localProfile.summary())
+                                }.onFailure {
+                                    _state.update {
+                                        it.copy(errorMessage = "Échec de reconnexion ($attempt/$MAX_RECONNECT_ATTEMPTS)")
+                                    }
+                                }
                             }
                         }
                     }
@@ -615,6 +665,7 @@ class NearbySessionController(
 
     companion object {
         private const val ADV_SEP = "\u001F"
+        const val MAX_RECONNECT_ATTEMPTS = 3
 
         fun encodeAdvertisingName(roomName: String, isPinProtected: Boolean): String {
             val flag = if (isPinProtected) "1" else "0"

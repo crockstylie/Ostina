@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Tune
@@ -80,6 +81,7 @@ fun PlaylistsScreen(
     uiState: LibraryUiState,
     onGroupSelected: (String?) -> Unit,
     onCreatePlaylist: (name: String, groupTag: String, scoreIds: List<String>) -> Unit,
+    onRenamePlaylist: (playlistId: String, name: String, groupTag: String) -> Unit,
     onDuplicatePlaylist: (String) -> Unit,
     onDeletePlaylist: (String) -> Unit,
     onUpdatePlaylistOrder: (playlistId: String, orderedScoreIds: List<String>) -> Unit,
@@ -89,6 +91,7 @@ fun PlaylistsScreen(
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
     var managingSetlist by remember { mutableStateOf<Setlist?>(null) }
+    var renamingSetlist by remember { mutableStateOf<Setlist?>(null) }
 
     Column(
         modifier = modifier
@@ -202,6 +205,7 @@ fun PlaylistsScreen(
                         setlist = setlist,
                         onLaunch = { onLaunchSetlist(setlist) },
                         onManage = { managingSetlist = setlist },
+                        onRename = { renamingSetlist = setlist },
                         onDuplicate = { onDuplicatePlaylist(setlist.id) },
                         onExport = { onExportPlaylist(setlist) },
                         onDelete = { onDeletePlaylist(setlist.id) }
@@ -236,6 +240,49 @@ fun PlaylistsScreen(
             }
         )
     }
+
+    renamingSetlist?.let { target ->
+        var nameText by remember(target.id) { mutableStateOf(target.name) }
+        var groupText by remember(target.id) { mutableStateOf(target.groupTag) }
+        AlertDialog(
+            onDismissRequest = { renamingSetlist = null },
+            title = { Text(stringResource(R.string.playlists_rename_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = nameText,
+                        onValueChange = { nameText = it },
+                        label = { Text(stringResource(R.string.playlists_name_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = groupText,
+                        onValueChange = { groupText = it },
+                        label = { Text(stringResource(R.string.library_group_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = nameText.isNotBlank(),
+                    onClick = {
+                        onRenamePlaylist(target.id, nameText.trim(), groupText.trim())
+                        renamingSetlist = null
+                    }
+                ) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { renamingSetlist = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -243,6 +290,7 @@ private fun SetlistCard(
     setlist: Setlist,
     onLaunch: () -> Unit,
     onManage: () -> Unit,
+    onRename: () -> Unit,
     onDuplicate: () -> Unit,
     onExport: () -> Unit,
     onDelete: () -> Unit
@@ -313,6 +361,14 @@ private fun SetlistCard(
                             onClick = {
                                 menuExpanded = false
                                 onManage()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.playlists_rename)) },
+                            leadingIcon = { Icon(Icons.Rounded.Edit, null) },
+                            onClick = {
+                                menuExpanded = false
+                                onRename()
                             }
                         )
                         DropdownMenuItem(

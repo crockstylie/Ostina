@@ -1,6 +1,7 @@
 package fr.antoinehory.ostina.data.repository
 
 import android.content.Context
+import androidx.room.withTransaction
 import fr.antoinehory.ostina.data.local.AppDatabase
 import fr.antoinehory.ostina.data.local.entity.PlaylistEntity
 import fr.antoinehory.ostina.data.local.entity.PlaylistItemEntity
@@ -496,6 +497,23 @@ class LibraryRepository(
                 updatedAt = clock()
             )
         )
+    }
+
+    /** Renomme atomiquement un groupe dans les tables `scores` et `playlists`. */
+    suspend fun renameGroupTag(oldTag: String, newTag: String) {
+        val oldClean = oldTag.trim()
+        val newClean = newTag.trim()
+        if (oldClean.isEmpty() || newClean.isEmpty() || oldClean.equals(newClean, ignoreCase = false)) return
+        val now = clock()
+        database.withTransaction {
+            scoreDao.renameGroupTag(oldClean, newClean)
+            playlistDao.renameGroupTag(oldClean, newClean, now)
+        }
+    }
+
+    suspend fun getScoreByContentHash(contentHash: String): LibraryScore? {
+        if (contentHash.isBlank()) return null
+        return scoreDao.getByContentHash(contentHash)?.let(::toDomain)
     }
 
     suspend fun duplicatePlaylist(playlistId: String): PlaylistEntity? {

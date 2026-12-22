@@ -214,4 +214,21 @@
     <string name="nearby_sync_rejoin">↻ Rejoindre</string>
     <string name="nearby_reconnecting">Reconnexion…</string>
     <string name="nearby_regen_pin">Nouveau PIN</string>
+    <string name="nearby_room_name">Nom du salon</string>
+    <string name="nearby_trusted_peers_title">Amis de confiance (%1$d)</string>
+    <string name="nearby_trusted_peers_empty">Marquez des musiciens en ami de confiance pendant un salon pour les retrouver ici hors session.</string>
+    <string name="nearby_remove_trusted">Retirer</string>
+    <string name="nearby_share_tab_scores">Partitions</string>
+    <string name="nearby_share_tab_setlists">Setlists</string>
+    <string name="nearby_share_tab_groups">Groupes</string>
+    <string name="nearby_share_tab_backup">Sauvegarde</string>
+    <string name="nearby_share_empty_scores">Aucune partition dans la bibliothèque.</string>
+    <string name="nearby_share_empty_setlists">Aucune setlist créée.</string>
+    <string name="nearby_share_empty_groups">Aucun groupe créé.</string>
+    <string name="nearby_share_backup_desc">Exporte toutes les partitions originales, groupes, setlists, favoris, presets et amis de confiance dans une archive .ostina unique.</string>
+    <string name="library_deselect_all">Aucun</string>
+    <string name="library_rename_group">Renommer le groupe</string>
+    <string name="library_rename_group_label">Nouveau nom du groupe</string>
+    <string name="playlists_rename">Renommer</string>
+    <string name="playlists_rename_title">Renommer la setlist</string>
 </resources>

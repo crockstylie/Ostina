@@ -67,6 +67,11 @@ class GoogleNearbyTransport(context: Context) : NearbyTransport {
     override val events: Flow<NearbyTransportEvent> = _events.asSharedFlow()
 
     private val incomingFilePayloads = ConcurrentHashMap<Long, Payload>()
+    private val outgoingTempFiles = ConcurrentHashMap<Long, File>()
+
+    init {
+        cleanupStaleTempFiles()
+    }
 
     private val payloadCallback = object : PayloadCallback() {
         override fun onPayloadReceived(endpointId: String, payload: Payload) {
@@ -94,6 +99,7 @@ class GoogleNearbyTransport(context: Context) : NearbyTransport {
                 )
             }
             if (update.status == PayloadTransferUpdate.Status.SUCCESS) {
+                deleteOutgoingTempFile(update.payloadId)
                 val filePayload = incomingFilePayloads.remove(update.payloadId) ?: return
                 val pfd = filePayload.asFile()?.asParcelFileDescriptor() ?: return
                 runCatching {
@@ -105,6 +111,7 @@ class GoogleNearbyTransport(context: Context) : NearbyTransport {
             } else if (update.status == PayloadTransferUpdate.Status.FAILURE ||
                 update.status == PayloadTransferUpdate.Status.CANCELED
             ) {
+                deleteOutgoingTempFile(update.payloadId)
                 incomingFilePayloads.remove(update.payloadId)
             }
         }
@@ -188,6 +195,7 @@ class GoogleNearbyTransport(context: Context) : NearbyTransport {
     override suspend fun stopAllEndpoints() {
         runCatching { client.stopAllEndpoints() }
         incomingFilePayloads.clear()
+        cleanupStaleTempFiles()
     }
 
     override suspend fun sendBytes(endpointIds: List<String>, bytes: ByteArray) {
@@ -197,15 +205,41 @@ class GoogleNearbyTransport(context: Context) : NearbyTransport {
 
     override suspend fun sendFile(endpointIds: List<String>, fileBytes: ByteArray) {
         if (endpointIds.isEmpty()) return
-        val payload = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val tempFile = File.createTempFile("ostina_send_", ".ostina", tempDir)
-            tempFile.writeBytes(fileBytes)
-            val uri: Uri = Uri.fromFile(tempFile)
-            appContext.contentResolver.openFileDescriptor(uri, "r")?.let { pfd ->
+        val (tempFile, payload) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val file = File.createTempFile("ostina_send_", ".ostina", tempDir)
+            file.writeBytes(fileBytes)
+            val uri: Uri = Uri.fromFile(file)
+            val p = appContext.contentResolver.openFileDescriptor(uri, "r")?.let { pfd ->
                 Payload.fromFile(pfd)
-            } ?: error("Unable to open temp Nearby file payload")
+            } ?: run {
+                runCatching { file.delete() }
+                error("Unable to open temp Nearby file payload")
+            }
+            file to p
         }
-        client.sendPayload(endpointIds, payload).await()
+        outgoingTempFiles[payload.id] = tempFile
+        try {
+            client.sendPayload(endpointIds, payload).await()
+        } catch (err: Throwable) {
+            deleteOutgoingTempFile(payload.id)
+            throw err
+        }
+    }
+
+    private fun deleteOutgoingTempFile(payloadId: Long) {
+        val file = outgoingTempFiles.remove(payloadId) ?: return
+        runCatching { if (file.exists()) file.delete() }
+    }
+
+    private fun cleanupStaleTempFiles() {
+        val tracked = outgoingTempFiles.values.toList()
+        outgoingTempFiles.clear()
+        tracked.forEach { file -> runCatching { if (file.exists()) file.delete() } }
+        tempDir.listFiles { file ->
+            file.name.startsWith("ostina_send_") && file.name.endsWith(".ostina")
+        }?.forEach { file ->
+            runCatching { file.delete() }
+        }
     }
 
     private object FileInputStreamSafe {

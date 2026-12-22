@@ -100,6 +100,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
             val nearbyState by nearbyViewModel.sessionState.collectAsStateWithLifecycle()
+            val trustedPeers by nearbyViewModel.trustedPeers.collectAsStateWithLifecycle()
             var selectedTab by rememberSaveable { mutableStateOf(OstinaTab.LIBRARY) }
             var showReader by rememberSaveable { mutableStateOf(false) }
             var showImportChooser by remember { mutableStateOf(false) }
@@ -142,7 +143,15 @@ class MainActivity : ComponentActivity() {
                         is NearbyUiEvent.ExportReady -> shareOstinaFile(event.file, event.title)
                         is NearbyUiEvent.Message -> snackbarHostState.showSnackbar(event.text)
                         is NearbyUiEvent.SyncReceived -> {
-                            // Synchronisation douce de la mesure/tempo reçus du Chef
+                            val sync = event.syncState
+                            val targetScore = if (sync.activeScoreHash.isNotBlank()) {
+                                libraryState.allScores.firstOrNull { it.contentHash == sync.activeScoreHash }
+                                    ?: libraryViewModel.getRepository()?.getScoreByContentHash(sync.activeScoreHash)
+                            } else null
+                            readerViewModel.applyNearbySync(sync, targetScore)
+                            if (targetScore != null && !showReader) {
+                                showReader = true
+                            }
                         }
                     }
                 }
@@ -240,6 +249,7 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onExportScore = libraryViewModel::exportScore,
                                     onUpdateScoreGroup = libraryViewModel::updateScoreGroup,
+                                    onRenameGroup = libraryViewModel::renameGroupTag,
                                     onDeleteScore = libraryViewModel::deleteScore,
                                     onAddScoreToPlaylist = libraryViewModel::addScoreToPlaylist,
                                     onImportClick = { showImportChooser = true },
@@ -263,6 +273,7 @@ class MainActivity : ComponentActivity() {
                                     uiState = libraryState,
                                     onGroupSelected = libraryViewModel::onPlaylistGroupSelected,
                                     onCreatePlaylist = libraryViewModel::createPlaylist,
+                                    onRenamePlaylist = libraryViewModel::renamePlaylist,
                                     onDuplicatePlaylist = libraryViewModel::duplicatePlaylist,
                                     onDeletePlaylist = libraryViewModel::deletePlaylist,
                                     onUpdatePlaylistOrder = libraryViewModel::setPlaylistScores,
@@ -275,6 +286,7 @@ class MainActivity : ComponentActivity() {
 
                                 OstinaTab.NEARBY -> NearbyLobbyScreen(
                                     state = nearbyState,
+                                    trustedPeers = trustedPeers,
                                     scores = libraryState.allScores,
                                     setlists = libraryState.setlists,
                                     groupTags = libraryState.groupTags,
@@ -282,12 +294,14 @@ class MainActivity : ComponentActivity() {
                                     onStartDiscovery = nearbyViewModel::startDiscovery,
                                     onConnectToHost = nearbyViewModel::connectToHost,
                                     onLeaveRoom = nearbyViewModel::leaveRoom,
+                                    onUpdateRoomName = nearbyViewModel::updateRoomName,
                                     onUpdateProfile = nearbyViewModel::updateProfile,
                                     onUpdateRoomMode = nearbyViewModel::updateRoomMode,
                                     onUpdateRole = nearbyViewModel::updateRole,
                                     onRegeneratePin = nearbyViewModel::regeneratePin,
                                     onToggleSyncEnabled = nearbyViewModel::toggleSyncEnabled,
                                     onToggleTrustedPeer = nearbyViewModel::toggleTrustedPeer,
+                                    onRemoveTrustedPeer = nearbyViewModel::removeTrustedPeer,
                                     onShareScoreP2p = nearbyViewModel::shareScoreP2p,
                                     onShareSetlistP2p = nearbyViewModel::shareSetlistP2p,
                                     onShareGroupP2p = { groupTag -> nearbyViewModel.shareGroupP2p(groupTag, libraryState.allScores) },

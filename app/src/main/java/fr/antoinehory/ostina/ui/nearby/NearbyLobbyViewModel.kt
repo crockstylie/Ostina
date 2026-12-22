@@ -3,6 +3,7 @@ package fr.antoinehory.ostina.ui.nearby
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import fr.antoinehory.ostina.data.local.entity.TrustedPeerEntity
 import fr.antoinehory.ostina.data.nearby.ConnectedPeer
 import fr.antoinehory.ostina.data.nearby.GoogleNearbyTransport
 import fr.antoinehory.ostina.data.nearby.NearbyRole
@@ -10,15 +11,19 @@ import fr.antoinehory.ostina.data.nearby.NearbyRoomMode
 import fr.antoinehory.ostina.data.nearby.NearbySessionController
 import fr.antoinehory.ostina.data.nearby.NearbySessionState
 import fr.antoinehory.ostina.data.nearby.NearbySyncState
+import fr.antoinehory.ostina.data.preferences.OstinaPreferences
 import fr.antoinehory.ostina.data.repository.LibraryImportResult
 import fr.antoinehory.ostina.data.repository.LibraryRepository
 import fr.antoinehory.ostina.domain.model.LibraryScore
 import fr.antoinehory.ostina.domain.model.Setlist
 import fr.antoinehory.ostina.domain.storage.OstinaPackageType
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -31,10 +36,14 @@ sealed interface NearbyUiEvent {
 class NearbyLobbyViewModel : ViewModel() {
 
     private var repository: LibraryRepository? = null
+    private var preferences: OstinaPreferences? = null
     private var controller: NearbySessionController? = null
 
     private val _events = MutableSharedFlow<NearbyUiEvent>(extraBufferCapacity = 8)
     val events: SharedFlow<NearbyUiEvent> = _events.asSharedFlow()
+
+    private val _trustedPeers = MutableStateFlow<List<TrustedPeerEntity>>(emptyList())
+    val trustedPeers: StateFlow<List<TrustedPeerEntity>> = _trustedPeers.asStateFlow()
 
     val sessionState: StateFlow<NearbySessionState>
         get() = requireController().state
@@ -45,8 +54,10 @@ class NearbyLobbyViewModel : ViewModel() {
         if (initialized) return
         initialized = true
         repository = libraryRepository
+        val prefs = OstinaPreferences(context.applicationContext)
+        preferences = prefs
         val transport = GoogleNearbyTransport(context.applicationContext)
-        controller = NearbySessionController(
+        val sessionController = NearbySessionController(
             transport = transport,
             scope = viewModelScope,
             getLocalScoreHashes = { libraryRepository.getAllContentHashes() },
@@ -74,6 +85,28 @@ class NearbyLobbyViewModel : ViewModel() {
                 _events.tryEmit(NearbyUiEvent.SyncReceived(syncState))
             }
         )
+        controller = sessionController
+
+        // Hydrater les réglages persistés depuis DataStore
+        viewModelScope.launch {
+            val peerId = prefs.getOrCreatePeerId()
+            val saved = prefs.nearbyPreferencesFlow.first()
+            sessionController.applyPersistedSettings(
+                peerId = peerId,
+                displayName = saved.displayName,
+                instrumentLabel = saved.instrumentLabel,
+                roomName = saved.roomName,
+                roomMode = saved.roomMode,
+                role = saved.role
+            )
+        }
+
+        // Observer le carnet local d'Amis de confiance même hors session
+        viewModelScope.launch {
+            libraryRepository.trustedPeersFlow.collect { peers ->
+                _trustedPeers.value = peers
+            }
+        }
     }
 
     fun isReady(): Boolean = controller != null
@@ -98,16 +131,28 @@ class NearbyLobbyViewModel : ViewModel() {
         viewModelScope.launch { c.leaveRoom() }
     }
 
+    fun updateRoomName(roomName: String) {
+        controller?.updateRoomName(roomName)
+        val prefs = preferences ?: return
+        viewModelScope.launch { prefs.updateNearbyRoomName(roomName) }
+    }
+
     fun updateProfile(name: String, instrument: String) {
         controller?.updateLocalProfile(name, instrument)
+        val prefs = preferences ?: return
+        viewModelScope.launch { prefs.updateNearbyProfile(name, instrument) }
     }
 
     fun updateRoomMode(mode: NearbyRoomMode) {
         controller?.updateRoomMode(mode)
+        val prefs = preferences ?: return
+        viewModelScope.launch { prefs.updateNearbyRoomMode(mode) }
     }
 
     fun updateRole(role: NearbyRole) {
         controller?.updateRole(role)
+        val prefs = preferences ?: return
+        viewModelScope.launch { prefs.updateNearbyRole(role) }
     }
 
     fun regeneratePin() {
@@ -134,6 +179,18 @@ class NearbyLobbyViewModel : ViewModel() {
     fun toggleTrustedPeer(peer: ConnectedPeer) {
         val c = controller ?: return
         viewModelScope.launch { c.toggleTrustedPeer(peer) }
+    }
+
+    fun removeTrustedPeer(peer: TrustedPeerEntity) {
+        val repo = repository ?: return
+        viewModelScope.launch {
+            repo.setPeerTrusted(
+                peerId = peer.peerId,
+                displayName = peer.displayName,
+                instrumentLabel = peer.instrumentLabel,
+                trusted = false
+            )
+        }
     }
 
     fun shareScoreP2p(score: LibraryScore) {

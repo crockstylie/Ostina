@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import fr.antoinehory.ostina.data.engine.tsf.TsfNativeAudioEngine
 import fr.antoinehory.ostina.data.engine.verovio.VerovioViewportEngine
+import fr.antoinehory.ostina.data.nearby.NearbySyncState
 import fr.antoinehory.ostina.data.repository.LibraryRepository
 import fr.antoinehory.ostina.data.storage.SoundFontEntry
 import fr.antoinehory.ostina.data.storage.SoundFontImportResult
@@ -242,6 +243,50 @@ class ScoreReaderViewModel(
                 _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: "Load failed") }
             }
         }
+    }
+
+    /**
+     * Applique un état de synchronisation pupitre reçu du Chef via Nearby.
+     * Si [targetScore] diffère de la partition ouverte, elle est chargée avant de sauter
+     * à la mesure, d'appliquer la boucle A/B et d'ajuster le tempo.
+     */
+    fun applyNearbySync(syncState: NearbySyncState, targetScore: LibraryScore?) {
+        val needsOpen = targetScore != null && targetScore.id != _uiState.value.activeScoreId
+        if (needsOpen) {
+            val repo = libraryRepository ?: return
+            viewModelScope.launch {
+                _uiState.update { it.copy(isLoading = true, errorMessage = null, isEcoDimmed = false) }
+                repo.parseStoredScore(targetScore).onSuccess { (doc, canonicalXml) ->
+                    applyLoadedScore(
+                        scoreId = targetScore.id,
+                        doc = doc,
+                        canonicalXml = canonicalXml,
+                        preset = targetScore.preset,
+                        setlistQueue = emptyList(),
+                        setlistIndex = -1
+                    )
+                    applySyncControls(syncState)
+                }.onFailure { err ->
+                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: "Load failed") }
+                }
+            }
+        } else {
+            applySyncControls(syncState)
+        }
+    }
+
+    private fun applySyncControls(syncState: NearbySyncState) {
+        if (_uiState.value.scoreDocument == null) return
+        setTempoRatio((syncState.tempoPercent / 100f).coerceIn(0.25f, 2.0f))
+        val start = syncState.loopStartMeasure
+        val end = syncState.loopEndMeasure
+        if (start != null && end != null) {
+            setLoopMeasures(start, end)
+        } else {
+            clearLoop()
+        }
+        val targetMs = (viewportEngine as? VerovioViewportEngine)?.measureStartTimeMs(syncState.measureIndex) ?: 0L
+        audioEngine.seekToTimeMs(targetMs)
     }
 
     /** Lance une Setlist ordonnée sur le pupitre avec préchargement en arrière-plan de N+1. */

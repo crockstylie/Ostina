@@ -50,6 +50,9 @@ interface ScoreDao {
     @Query("UPDATE scores SET group_tag = :groupTag WHERE id IN (:scoreIds)")
     suspend fun updateGroupTags(scoreIds: List<String>, groupTag: String)
 
+    @Query("UPDATE scores SET group_tag = :newTag WHERE LOWER(group_tag) = LOWER(:oldTag)")
+    suspend fun renameGroupTag(oldTag: String, newTag: String)
+
     @Query("UPDATE scores SET is_favorite = :isFavorite WHERE id = :scoreId")
     suspend fun updateFavorite(scoreId: String, isFavorite: Boolean)
 

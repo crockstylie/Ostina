@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreVert
@@ -105,6 +106,7 @@ fun LibraryScreen(
     onOpenScore: (LibraryScore) -> Unit,
     onExportScore: (LibraryScore) -> Unit,
     onUpdateScoreGroup: (String, String) -> Unit,
+    onRenameGroup: (oldTag: String, newTag: String) -> Unit,
     onDeleteScore: (String) -> Unit,
     onAddScoreToPlaylist: (String, String) -> Unit,
     onImportClick: () -> Unit,
@@ -113,6 +115,7 @@ fun LibraryScreen(
     modifier: Modifier = Modifier
 ) {
     var editingGroupScore by remember { mutableStateOf<LibraryScore?>(null) }
+    var renamingGroupTag by remember { mutableStateOf<String?>(null) }
     var addingToSetlistScore by remember { mutableStateOf<LibraryScore?>(null) }
     var showBatchGroupDialog by remember { mutableStateOf(false) }
     var showBatchSetlistDialog by remember { mutableStateOf(false) }
@@ -145,10 +148,16 @@ fun LibraryScreen(
                     color = OstinaColors.Limetine,
                     modifier = Modifier.weight(1f)
                 )
+                val allVisibleSelected = uiState.filteredScores.isNotEmpty() &&
+                    uiState.filteredScores.all { it.id in uiState.selectedScoreIds }
                 TextButton(onClick = onSelectAllFiltered) {
                     Icon(Icons.Rounded.SelectAll, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(4.dp))
-                    Text(stringResource(R.string.library_select_all))
+                    Text(
+                        stringResource(
+                            if (allVisibleSelected) R.string.library_deselect_all else R.string.library_select_all
+                        )
+                    )
                 }
             }
         } else {
@@ -285,10 +294,22 @@ fun LibraryScreen(
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                         )
                     },
+                    trailingIcon = if (selected) {
+                        {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = stringResource(R.string.library_rename_group),
+                                modifier = Modifier
+                                    .size(16.dp)
+                                    .clickable { renamingGroupTag = tag }
+                            )
+                        }
+                    } else null,
                     shape = CircleShape,
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = OstinaColors.Limetine,
-                        selectedLabelColor = OstinaColors.Obsidian
+                        selectedLabelColor = OstinaColors.Obsidian,
+                        selectedTrailingIconColor = OstinaColors.Obsidian
                     )
                 )
             }
@@ -647,6 +668,40 @@ fun LibraryScreen(
             },
             dismissButton = {
                 TextButton(onClick = { editingGroupScore = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    renamingGroupTag?.let { oldTag ->
+        var newName by remember(oldTag) { mutableStateOf(oldTag) }
+        AlertDialog(
+            onDismissRequest = { renamingGroupTag = null },
+            title = { Text(stringResource(R.string.library_rename_group)) },
+            text = {
+                OutlinedTextField(
+                    value = newName,
+                    onValueChange = { newName = it },
+                    label = { Text(stringResource(R.string.library_rename_group_label)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = newName.isNotBlank() && newName.trim() != oldTag,
+                    onClick = {
+                        onRenameGroup(oldTag, newName.trim())
+                        renamingGroupTag = null
+                    }
+                ) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { renamingGroupTag = null }) {
                     Text(stringResource(R.string.cancel))
                 }
             }

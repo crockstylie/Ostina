@@ -458,6 +458,22 @@ class LibraryViewModel : ViewModel() {
         viewModelScope.launch { repo.updateScoreGroupTag(scoreId, groupTag) }
     }
 
+    fun renameGroupTag(oldTag: String, newTag: String) {
+        val repo = repository ?: return
+        val cleanNew = newTag.trim()
+        if (oldTag.isBlank() || cleanNew.isEmpty()) return
+        viewModelScope.launch {
+            repo.renameGroupTag(oldTag, cleanNew)
+            if (selectedGroup.value?.equals(oldTag, ignoreCase = true) == true) {
+                selectedGroup.value = cleanNew
+            }
+            if (selectedPlaylistGroup.value?.equals(oldTag, ignoreCase = true) == true) {
+                selectedPlaylistGroup.value = cleanNew
+            }
+            _uiState.update { it.copy(statusMessage = "$oldTag → $cleanNew") }
+        }
+    }
+
     fun deleteScore(scoreId: String) {
         val repo = repository ?: return
         viewModelScope.launch { repo.deleteScore(scoreId) }

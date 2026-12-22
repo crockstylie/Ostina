@@ -1,6 +1,6 @@
 Ostina is a 100% offline digital music stand designed for band, ensemble, orchestral, and solo musicians.
 
-Import your MusicXML (.musicxml, .xml, .mxl) and MuseScore (.mscz, .mscx v3/v4) scores, practice with crystal-clear Verovio vector engraving, isolate your part in one tap with our acoustic Focus mixer, and share setlists directly between stands with zero cloud or Internet required.
+Import your MusicXML (.musicxml, .xml, .mxl) and .mscz / .mscx (v3/v4) scores, practice with crystal-clear Verovio vector engraving, isolate your part in one tap with our acoustic Focus mixer, and share setlists directly between stands with zero cloud or Internet required.
 
 KEY FEATURES
 • High-precision Verovio vector engraving (Paper & Night sheet themes, infinite zoom)

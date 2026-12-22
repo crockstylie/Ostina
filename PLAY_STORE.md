@@ -9,16 +9,16 @@
 Ostina — Offline Sheet Stand
 ```
 
-**Short description** (73/80)
+**Short description** (69/80)
 ```
-MusicXML & MuseScore stand with 1-tap Focus mixer, transpose & local P2P.
+MusicXML & .mscz stand with 1-tap Focus mixer, transpose & local P2P.
 ```
 
-**Full description** (1469/4000)
+**Full description** (1460/4000)
 ```
 Ostina is a 100% offline digital music stand designed for band, ensemble, orchestral, and solo musicians.
 
-Import your MusicXML (.musicxml, .xml, .mxl) and MuseScore (.mscz, .mscx v3/v4) scores, practice with crystal-clear Verovio vector engraving, isolate your part in one tap with our acoustic Focus mixer, and share setlists directly between stands with zero cloud or Internet required.
+Import your MusicXML (.musicxml, .xml, .mxl) and .mscz / .mscx (v3/v4) scores, practice with crystal-clear Verovio vector engraving, isolate your part in one tap with our acoustic Focus mixer, and share setlists directly between stands with zero cloud or Internet required.
 
 KEY FEATURES
 • High-precision Verovio vector engraving (Paper & Night sheet themes, infinite zoom)
@@ -43,16 +43,16 @@ PRIVACY & OPEN SOURCE
 Ostina — Pupitre hors-ligne
 ```
 
-**Short description** (73/80)
+**Short description** (69/80)
 ```
-Partitions MusicXML/MuseScore, mixer Focus 1 clic, transpo & partage P2P.
+Partitions MusicXML/.mscz, mixer Focus 1 clic, transpo & partage P2P.
 ```
 
-**Full description** (1498/4000)
+**Full description** (1489/4000)
 ```
 Ostina est un pupitre numérique 100 % hors-ligne pensé pour les musiciens de fanfare, d’ensemble, d’orchestre et les autodidactes.
 
-Importez vos partitions MusicXML (.musicxml, .xml, .mxl) et MuseScore (.mscz, .mscx v3/v4), profitez d’une gravure vectorielle Verovio irréprochable, isolez votre voix en un clic grâce au mixer acoustique Focus, et partagez vos setlists en répétition sans Internet ni compte cloud.
+Importez vos partitions MusicXML (.musicxml, .xml, .mxl) et .mscz / .mscx (v3/v4), profitez d’une gravure vectorielle Verovio irréprochable, isolez votre voix en un clic grâce au mixer acoustique Focus, et partagez vos setlists en répétition sans Internet ni compte cloud.
 
 FONCTIONNALITÉS CLÉS
 • Gravure vectorielle Verovio haute précision (thèmes Papier & Nuit indépendants, zoom infini)
@@ -77,16 +77,16 @@ CONFIDENTIALITÉ & OPEN SOURCE
 Ostina — Offline Notenständer
 ```
 
-**Short description** (70/80)
+**Short description** (66/80)
 ```
-MusicXML & MuseScore offline: Fokus-Mixer, Transposition & P2P-Teilen.
+MusicXML & .mscz offline: Fokus-Mixer, Transposition & P2P-Teilen.
 ```
 
-**Full description** (1237/4000)
+**Full description** (1226/4000)
 ```
 Ostina ist ein 100 % offline nutzbarer digitaler Notenständer für Blasmusik, Ensembles, Orchester und Solisten.
 
-Importiere MusicXML- (.musicxml, .xml, .mxl) und MuseScore-Partituren (.mscz, .mscx v3/v4), übe mit gestochen scharfem Verovio-Vektorsatz, isoliere deine Stimme mit einem Tipp im Fokus-Mixer und teile Setlists direkt lokal ohne Internet oder Cloud.
+Importiere MusicXML- (.musicxml, .xml, .mxl) und .mscz/.mscx-Partituren (v3/v4), übe mit gestochen scharfem Verovio-Vektorsatz, isoliere deine Stimme mit einem Tipp im Fokus-Mixer und teile Setlists direkt lokal ohne Internet oder Cloud.
 
 FUNKTIONEN
 • Verovio-Vektorgravur (Papier- & Nachtdesign unabhängig, stufenloser Zoom)
@@ -111,16 +111,16 @@ DATENSCHUTZ & OPEN SOURCE
 Ostina — Atril sin conexión
 ```
 
-**Short description** (74/80)
+**Short description** (70/80)
 ```
-Partituras MusicXML/MuseScore, mezclador Focus, transposición y P2P local.
+Partituras MusicXML/.mscz, mezclador Focus, transposición y P2P local.
 ```
 
-**Full description** (1273/4000)
+**Full description** (1264/4000)
 ```
 Ostina es un atril digital 100 % sin conexión diseñado para bandas, conjuntos, orquestas y músicos solistas.
 
-Importa tus partituras MusicXML (.musicxml, .xml, .mxl) y MuseScore (.mscz, .mscx v3/v4), lee con grabado vectorial Verovio nítido, aísla tu voz en un toque con el mezclador Focus y comparte setlists directamente en el ensayo sin Internet ni cuentas.
+Importa tus partituras MusicXML (.musicxml, .xml, .mxl) y .mscz / .mscx (v3/v4), lee con grabado vectorial Verovio nítido, aísla tu voz en un toque con el mezclador Focus y comparte setlists directamente en el ensayo sin Internet ni cuentas.
 
 CARACTERÍSTICAS
 • Grabado vectorial Verovio (temas Papel y Noche independientes, zoom infinito)
@@ -145,16 +145,16 @@ PRIVACIDAD Y CÓDIGO ABIERTO
 Ostina — Estante offline
 ```
 
-**Short description** (69/80)
+**Short description** (65/80)
 ```
-Partituras MusicXML/MuseScore, mixer Focus, transposição e P2P local.
+Partituras MusicXML/.mscz, mixer Focus, transposição e P2P local.
 ```
 
-**Full description** (1236/4000)
+**Full description** (1227/4000)
 ```
 Ostina é uma estante digital 100 % offline criada para bandas, grupos, orquestras e músicos a solo.
 
-Importe partituras MusicXML (.musicxml, .xml, .mxl) e MuseScore (.mscz, .mscx v3/v4), leia com gravação vetorial Verovio, isole a sua voz num toque com o misturador Focus e partilhe setlists diretamente no ensaio sem Internet nem contas na nuvem.
+Importe partituras MusicXML (.musicxml, .xml, .mxl) e .mscz / .mscx (v3/v4), leia com gravação vetorial Verovio, isole a sua voz num toque com o misturador Focus e partilhe setlists diretamente no ensaio sem Internet nem contas na nuvem.
 
 FUNCIONALIDADES
 • Gravação vetorial Verovio (temas Papel e Noite independentes, zoom infinito)

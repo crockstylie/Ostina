@@ -328,12 +328,43 @@ fun TransposeSheet(
                         text = stringResource(R.string.transpose_tab_global),
                         style = MaterialTheme.typography.titleMedium
                     )
-                    Text(
-                        text = stringResource(R.string.transpose_semitones_value, formatSigned(state.globalSemitones)),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = OstinaColors.Limetine
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        androidx.compose.material3.FilledTonalIconButton(
+                            onClick = {
+                                onGlobalSemitonesChanged((state.globalSemitones - 1).coerceIn(-12, 12))
+                            },
+                            enabled = state.globalSemitones > -12,
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Text(
+                                text = "−1",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.transpose_semitones_value, formatSigned(state.globalSemitones)),
+                            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.Bold,
+                            color = OstinaColors.Limetine
+                        )
+                        androidx.compose.material3.FilledTonalIconButton(
+                            onClick = {
+                                onGlobalSemitonesChanged((state.globalSemitones + 1).coerceIn(-12, 12))
+                            },
+                            enabled = state.globalSemitones < 12,
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Text(
+                                text = "+1",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
 
                 Slider(

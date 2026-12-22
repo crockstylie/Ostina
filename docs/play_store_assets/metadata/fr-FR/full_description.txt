@@ -1,6 +1,6 @@
 Ostina est un pupitre numérique 100 % hors-ligne pensé pour les musiciens de fanfare, d’ensemble, d’orchestre et les autodidactes.
 
-Importez vos partitions MusicXML (.musicxml, .xml, .mxl) et MuseScore (.mscz, .mscx v3/v4), profitez d’une gravure vectorielle Verovio irréprochable, isolez votre voix en un clic grâce au mixer acoustique Focus, et partagez vos setlists en répétition sans Internet ni compte cloud.
+Importez vos partitions MusicXML (.musicxml, .xml, .mxl) et .mscz / .mscx (v3/v4), profitez d’une gravure vectorielle Verovio irréprochable, isolez votre voix en un clic grâce au mixer acoustique Focus, et partagez vos setlists en répétition sans Internet ni compte cloud.
 
 FONCTIONNALITÉS CLÉS
 • Gravure vectorielle Verovio haute précision (thèmes Papier & Nuit indépendants, zoom infini)

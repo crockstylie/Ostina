@@ -1,7 +1,9 @@
 package fr.antoinehory.ostina.ui.playlists
 
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,6 +62,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -201,8 +204,20 @@ fun PlaylistsScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(items = uiState.filteredSetlists, key = { it.id }) { setlist ->
+                    val context = LocalContext.current
                     SetlistCard(
                         setlist = setlist,
+                        onCardClick = {
+                            val message = if (setlist.items.isEmpty()) {
+                                "${setlist.name} — (vide)"
+                            } else {
+                                val tracks = setlist.items.mapIndexed { index, item ->
+                                    "${index + 1}. ${item.score.title}"
+                                }.joinToString("\n")
+                                "${setlist.name} (${setlist.items.size}) :\n$tracks"
+                            }
+                            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                        },
                         onLaunch = { onLaunchSetlist(setlist) },
                         onManage = { managingSetlist = setlist },
                         onRename = { renamingSetlist = setlist },
@@ -288,6 +303,7 @@ fun PlaylistsScreen(
 @Composable
 private fun SetlistCard(
     setlist: Setlist,
+    onCardClick: () -> Unit,
     onLaunch: () -> Unit,
     onManage: () -> Unit,
     onRename: () -> Unit,
@@ -298,7 +314,9 @@ private fun SetlistCard(
     var menuExpanded by remember { mutableStateOf(false) }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onCardClick),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)

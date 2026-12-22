@@ -1,104 +1,104 @@
 <en-US>
 Ostina 1.0.0 — First public release!
-• 100% offline MusicXML & MuseScore (.mscz/.mscx) stand with Verovio vector engraving.
+• 100% offline MusicXML & .mscz/.mscx stand with Verovio vector engraving.
 • TinySoundFont + AAudio native engine with custom .sf2 import & A440 quick test.
 • 1-tap Focus mixer (dB + 1/√N), loops A→B, Speed Trainer & transposition helper.
 • Dedicated Share tab (.ostina & Nearby P2P), full Settings, Info & 5 languages.
 </en-US>
 <en-GB>
 Ostina 1.0.0 — First public release!
-• 100% offline MusicXML & MuseScore (.mscz/.mscx) stand with Verovio vector engraving.
+• 100% offline MusicXML & .mscz/.mscx stand with Verovio vector engraving.
 • TinySoundFont + AAudio native engine with custom .sf2 import & A440 quick test.
 • 1-tap Focus mixer (dB + 1/√N), loops A→B, Speed Trainer & transposition helper.
 • Dedicated Share tab (.ostina & Nearby P2P), full Settings, Info & 5 languages.
 </en-GB>
 <en-AU>
 Ostina 1.0.0 — First public release!
-• 100% offline MusicXML & MuseScore (.mscz/.mscx) stand with Verovio vector engraving.
+• 100% offline MusicXML & .mscz/.mscx stand with Verovio vector engraving.
 • TinySoundFont + AAudio native engine with custom .sf2 import & A440 quick test.
 • 1-tap Focus mixer (dB + 1/√N), loops A→B, Speed Trainer & transposition helper.
 • Dedicated Share tab (.ostina & Nearby P2P), full Settings, Info & 5 languages.
 </en-AU>
 <en-CA>
 Ostina 1.0.0 — First public release!
-• 100% offline MusicXML & MuseScore (.mscz/.mscx) stand with Verovio vector engraving.
+• 100% offline MusicXML & .mscz/.mscx stand with Verovio vector engraving.
 • TinySoundFont + AAudio native engine with custom .sf2 import & A440 quick test.
 • 1-tap Focus mixer (dB + 1/√N), loops A→B, Speed Trainer & transposition helper.
 • Dedicated Share tab (.ostina & Nearby P2P), full Settings, Info & 5 languages.
 </en-CA>
 <fr-FR>
 Ostina 1.0.0 — Première version publique !
-• Pupitre 100 % hors-ligne MusicXML & MuseScore (.mscz/.mscx) gravé par Verovio.
+• Pupitre 100 % hors-ligne MusicXML & .mscz/.mscx gravé par Verovio.
 • Moteur natif TinySoundFont + AAudio (.sf2 perso + test rapide La 440).
 • Mixer Focus 1 clic (dB + 1/√N), boucles A→B, Speed Trainer et assistant transpo.
 • Onglet Partage dédié (.ostina & Nearby P2P), Réglages complets, Infos & 5 langues.
 </fr-FR>
 <fr-CA>
 Ostina 1.0.0 — Première version publique !
-• Pupitre 100 % hors-ligne MusicXML & MuseScore (.mscz/.mscx) gravé par Verovio.
+• Pupitre 100 % hors-ligne MusicXML & .mscz/.mscx gravé par Verovio.
 • Moteur natif TinySoundFont + AAudio (.sf2 perso + test rapide La 440).
 • Mixer Focus 1 clic (dB + 1/√N), boucles A→B, Speed Trainer et assistant transpo.
 • Onglet Partage dédié (.ostina & Nearby P2P), Réglages complets, Infos & 5 langues.
 </fr-CA>
 <de-DE>
 Ostina 1.0.0 — Erste öffentliche Version!
-• 100 % Offline-Notenständer für MusicXML & MuseScore (.mscz/.mscx) mit Verovio.
+• 100 % Offline-Notenständer für MusicXML & .mscz/.mscx mit Verovio.
 • Nativer TinySoundFont + AAudio Engine (.sf2 Import & A440-Test).
 • 1-Tipp-Fokus-Mixer (dB + 1/√N), Schleifen A→B, Tempo-Trainer & Transposition.
 • Eigener Teilen-Tab (.ostina & Nearby P2P), Einstellungen, Info & 5 Sprachen.
 </de-DE>
 <es-ES>
 Ostina 1.0.0 — ¡Primera versión pública!
-• Atril 100 % offline MusicXML y MuseScore (.mscz/.mscx) con Verovio.
+• Atril 100 % offline MusicXML y .mscz/.mscx con Verovio.
 • Motor nativo TinySoundFont + AAudio (.sf2 propia y prueba La 440).
 • Mezclador Focus 1 toque (dB + 1/√N), bucles A→B, Tempo-Trainer y transposición.
 • Pestaña Compartir (.ostina y Nearby P2P), Ajustes, Info y 5 idiomas.
 </es-ES>
 <es-419>
 Ostina 1.0.0 — ¡Primera versión pública!
-• Atril 100 % offline MusicXML y MuseScore (.mscz/.mscx) con Verovio.
+• Atril 100 % offline MusicXML y .mscz/.mscx con Verovio.
 • Motor nativo TinySoundFont + AAudio (.sf2 propia y prueba La 440).
 • Mezclador Focus 1 toque (dB + 1/√N), bucles A→B, Tempo-Trainer y transposición.
 • Pestaña Compartir (.ostina y Nearby P2P), Ajustes, Info y 5 idiomas.
 </es-419>
 <es-US>
 Ostina 1.0.0 — ¡Primera versión pública!
-• Atril 100 % offline MusicXML y MuseScore (.mscz/.mscx) con Verovio.
+• Atril 100 % offline MusicXML y .mscz/.mscx con Verovio.
 • Motor nativo TinySoundFont + AAudio (.sf2 propia y prueba La 440).
 • Mezclador Focus 1 toque (dB + 1/√N), bucles A→B, Tempo-Trainer y transposición.
 • Pestaña Compartir (.ostina y Nearby P2P), Ajustes, Info y 5 idiomas.
 </es-US>
 <pt-PT>
 Ostina 1.0.0 — Primeira versão pública!
-• Estante 100 % offline MusicXML e MuseScore (.mscz/.mscx) com Verovio.
+• Estante 100 % offline MusicXML e .mscz/.mscx com Verovio.
 • Motor nativo TinySoundFont + AAudio (.sf2 própria e teste Lá 440).
 • Misturador Focus 1 toque (dB + 1/√N), loops A→B, tempo e transposição.
 • Separador Partilha (.ostina e Nearby P2P), Definições, Info e 5 idiomas.
 </pt-PT>
 <pt-BR>
 Ostina 1.0.0 — Primeira versão pública!
-• Estante 100 % offline MusicXML e MuseScore (.mscz/.mscx) com Verovio.
+• Estante 100 % offline MusicXML e .mscz/.mscx com Verovio.
 • Motor nativo TinySoundFont + AAudio (.sf2 própria e teste Lá 440).
 • Misturador Focus 1 toque (dB + 1/√N), loops A→B, tempo e transposição.
 • Aba Compartilhar (.ostina e Nearby P2P), Configurações, Info e 5 idiomas.
 </pt-BR>
 <it-IT>
 Ostina 1.0.0 — First public release!
-• 100% offline MusicXML & MuseScore (.mscz/.mscx) stand with Verovio.
+• 100% offline MusicXML & .mscz/.mscx stand with Verovio.
 • TinySoundFont + AAudio native engine with custom .sf2 import & A440 test.
 • 1-tap Focus mixer (dB + 1/√N), loops A→B, Speed Trainer & transposition.
 • Dedicated Share tab (.ostina & Nearby P2P), Settings, Info & 5 languages.
 </it-IT>
 <nl-NL>
 Ostina 1.0.0 — First public release!
-• 100% offline MusicXML & MuseScore (.mscz/.mscx) stand with Verovio.
+• 100% offline MusicXML & .mscz/.mscx stand with Verovio.
 • TinySoundFont + AAudio native engine with custom .sf2 import & A440 test.
 • 1-tap Focus mixer (dB + 1/√N), loops A→B, Speed Trainer & transposition.
 • Dedicated Share tab (.ostina & Nearby P2P), Settings, Info & 5 languages.
 </nl-NL>
 <pl-PL>
 Ostina 1.0.0 — First public release!
-• 100% offline MusicXML & MuseScore (.mscz/.mscx) stand with Verovio.
+• 100% offline MusicXML & .mscz/.mscx stand with Verovio.
 • TinySoundFont + AAudio native engine with custom .sf2 import & A440 test.
 • 1-tap Focus mixer (dB + 1/√N), loops A→B, Speed Trainer & transposition.
 • Dedicated Share tab (.ostina & Nearby P2P), Settings, Info & 5 languages.

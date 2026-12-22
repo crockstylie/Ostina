@@ -1,6 +1,6 @@
 Ostina es un atril digital 100 % sin conexión diseñado para bandas, conjuntos, orquestas y músicos solistas.
 
-Importa tus partituras MusicXML (.musicxml, .xml, .mxl) y MuseScore (.mscz, .mscx v3/v4), lee con grabado vectorial Verovio nítido, aísla tu voz en un toque con el mezclador Focus y comparte setlists directamente en el ensayo sin Internet ni cuentas.
+Importa tus partituras MusicXML (.musicxml, .xml, .mxl) y .mscz / .mscx (v3/v4), lee con grabado vectorial Verovio nítido, aísla tu voz en un toque con el mezclador Focus y comparte setlists directamente en el ensayo sin Internet ni cuentas.
 
 CARACTERÍSTICAS
 • Grabado vectorial Verovio (temas Papel y Noche independientes, zoom infinito)

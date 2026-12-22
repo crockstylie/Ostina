@@ -1,6 +1,6 @@
 Ostina é uma estante digital 100 % offline criada para bandas, grupos, orquestras e músicos a solo.
 
-Importe partituras MusicXML (.musicxml, .xml, .mxl) e MuseScore (.mscz, .mscx v3/v4), leia com gravação vetorial Verovio, isole a sua voz num toque com o misturador Focus e partilhe setlists diretamente no ensaio sem Internet nem contas na nuvem.
+Importe partituras MusicXML (.musicxml, .xml, .mxl) e .mscz / .mscx (v3/v4), leia com gravação vetorial Verovio, isole a sua voz num toque com o misturador Focus e partilhe setlists diretamente no ensaio sem Internet nem contas na nuvem.
 
 FUNCIONALIDADES
 • Gravação vetorial Verovio (temas Papel e Noite independentes, zoom infinito)

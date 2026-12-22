@@ -62,7 +62,8 @@ private const val URL_EMAIL = "mailto:contact@antoinehory.fr"
 private const val URL_PAYPAL = "https://paypal.me/kuroku"
 private const val URL_PLAY_APP = "https://play.google.com/store/apps/details?id=fr.antoinehory.ostina"
 private const val URL_PLAY_DEV = "https://play.google.com/store/apps/developer?id=Crock"
-private const val URL_GITHUB = "https://github.com/antoinehory"
+private const val URL_GITHUB = "https://github.com/crockstylie/Ostina"
+private const val URL_TIMGM6MB = "https://github.com/arbruijn/TimGM6mb"
 private const val URL_LINKEDIN = "https://www.linkedin.com/in/antoinehory"
 private const val URL_YOUTUBE = "https://www.youtube.com/@crock"
 private const val URL_INSTAGRAM = "https://www.instagram.com/antoinehory"
@@ -309,10 +310,11 @@ fun InfoScreen(
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold
                         )
+                        InfoLinkRow(Icons.Rounded.Code, "github.com/crockstylie/Ostina") { openUrl(context, URL_GITHUB) }
                         CreditLine("Verovio 6.5.0", "LGPLv3 — Music engraving & timemap")
                         CreditLine("TinySoundFont (tsf.h)", "MIT — SoundFont2 synthesizer")
                         CreditLine("TinyMidiLoader (tml.h)", "ZLIB — MIDI parser")
-                        CreditLine("TimGM6mb.sf2", "GPLv2 — General MIDI SoundFont")
+                        InfoLinkRow(Icons.Rounded.Code, "TimGM6mb.sf2 (GPLv2)") { openUrl(context, URL_TIMGM6MB) }
                         CreditLine("Plus Jakarta Sans", "SIL OFL 1.1 — Typography")
                     }
                 }

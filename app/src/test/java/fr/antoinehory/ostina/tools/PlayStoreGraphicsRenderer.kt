@@ -24,35 +24,35 @@ object PlayStoreGraphicsRenderer {
 
     private val screenshotCaptions: Map<String, List<Pair<String, String>>> = mapOf(
         "en-US" to listOf(
-            "100% Offline Stand" to "MusicXML & MuseScore (.mscz) vector engraving",
+            "100% Offline Stand" to "MusicXML & .mscz/.mscx vector engraving",
             "1-Tap Focus Mixer" to "dB curve & 1/√N background compensation",
             "Loops & Speed Trainer" to "A→B tap selection, metronome & count-in",
             "Transpose & Tessitura" to "30 instruments with live ±8va comfort gauge",
             "Share & Nearby P2P" to "PIN rooms, Stand Sync & .ostina backups"
         ),
         "fr-FR" to listOf(
-            "Pupitre 100 % Hors-Ligne" to "Gravure vectorielle MusicXML & MuseScore",
+            "Pupitre 100 % Hors-Ligne" to "Gravure vectorielle MusicXML & .mscz/.mscx",
             "Mixer Focus 1 Clic" to "Courbe dB & compensation 1/√N du fond",
             "Boucles & Speed Trainer" to "Sélection A→B, métronome & décompte",
             "Transpo & Tessiture" to "30 instruments avec jauge ±8va en direct",
             "Partage & Nearby P2P" to "Salons PIN, Synchro Pupitre & .ostina"
         ),
         "de-DE" to listOf(
-            "100 % Offline-Pult" to "MusicXML- & MuseScore-Vektorgravur",
+            "100 % Offline-Pult" to "MusicXML- & .mscz/.mscx-Vektorgravur",
             "1-Tipp Fokus-Mixer" to "dB-Kurve & 1/√N-Hintergrunddämpfung",
             "Schleifen & Tempo" to "A→B-Auswahl, Metronom & Vorzähler",
             "Transpo & Tonumfang" to "30 Instrumente mit ±8va-Anzeige",
             "Teilen & Nearby P2P" to "PIN-Räume, Pult-Sync & .ostina-Archive"
         ),
         "es-ES" to listOf(
-            "Atril 100 % Offline" to "Grabado vectorial MusicXML y MuseScore",
+            "Atril 100 % Offline" to "Grabado vectorial MusicXML y .mscz/.mscx",
             "Mezclador Focus" to "Curva dB y compensación 1/√N de fondo",
             "Bucles y Tempo" to "Selección A→B, metrónomo y cuenta atrás",
             "Transpo y Tesitura" to "30 instrumentos con guía ±8va en vivo",
             "Compartir y Nearby" to "Salas PIN, Sync y copias .ostina"
         ),
         "pt-PT" to listOf(
-            "Estante 100 % Offline" to "Gravação vetorial MusicXML e MuseScore",
+            "Estante 100 % Offline" to "Gravação vetorial MusicXML e .mscz/.mscx",
             "Misturador Focus" to "Curva dB e compensação 1/√N de fundo",
             "Loops e Tempo" to "Seleção A→B, metrónomo e contagem",
             "Transpo e Tessitura" to "30 instrumentos com guia ±8va",
@@ -77,6 +77,38 @@ object PlayStoreGraphicsRenderer {
         }
     }
 
+    /**
+     * Dessine le vrai logo Ostina issu de `res/drawable/ic_launcher_foreground.xml` :
+     * double croissant (Limetine + dégradé argenté) et points de reprise `:`.
+     */
+    private fun drawOstinaEmblem(g: Graphics2D, centerX: Float, centerY: Float, size: Float) {
+        val oldTransform = g.transform
+        val scale = size / 108f
+        g.translate((centerX - 54f * scale).toDouble(), (centerY - 54f * scale).toDouble())
+        g.scale(scale.toDouble(), scale.toDouble())
+
+        // Croissant extérieur Limetine (centre approx (54, 54) r=30, coupé par cercle (59, 54) r=26)
+        val outerArc = java.awt.geom.Area(java.awt.geom.Ellipse2D.Double(24.0, 24.0, 60.0, 60.0))
+        val outerCut = java.awt.geom.Area(java.awt.geom.Ellipse2D.Double(33.5, 28.0, 52.0, 52.0))
+        outerArc.subtract(outerCut)
+        g.color = LIMETINE
+        g.fill(outerArc)
+
+        // Croissant intérieur blanc argenté (dégradé subtil fidèle au XML)
+        val innerArc = java.awt.geom.Area(java.awt.geom.Ellipse2D.Double(37.6, 30.6, 46.8, 46.8))
+        val innerCut = java.awt.geom.Area(java.awt.geom.Ellipse2D.Double(33.5, 34.15, 39.7, 39.7))
+        innerArc.subtract(innerCut)
+        g.paint = GradientPaint(60f, 34f, Color(0xF4, 0xF7, 0xF8), 64f, 72f, Color(0xD2, 0xDD, 0xE3))
+        g.fill(innerArc)
+
+        // Points de reprise « : » en Limetine
+        g.color = LIMETINE
+        g.fill(java.awt.geom.Ellipse2D.Double(40.75, 46.15, 5.5, 5.5))
+        g.fill(java.awt.geom.Ellipse2D.Double(40.75, 56.35, 5.5, 5.5))
+
+        g.transform = oldTransform
+    }
+
     private fun renderIcon(outFile: File) {
         val size = 512
         val img = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
@@ -85,12 +117,8 @@ object PlayStoreGraphicsRenderer {
         g.color = OBSIDIAN
         g.fillRoundRect(0, 0, size, size, 96, 96)
 
-        // Repeat loop "O" emblem in Limetine
-        g.color = LIMETINE
-        g.stroke = BasicStroke(42f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-        g.drawOval(132, 132, 248, 248)
-        g.fillOval(222, 198, 34, 34)
-        g.fillOval(222, 280, 34, 34)
+        // Utilise le vrai logo Ostina double croissant
+        drawOstinaEmblem(g, size / 2f, size / 2f, size * 1.18f)
         g.dispose()
         ImageIO.write(img, "png", outFile)
     }
@@ -104,32 +132,28 @@ object PlayStoreGraphicsRenderer {
         g.paint = GradientPaint(0f, 0f, OBSIDIAN, w.toFloat(), h.toFloat(), SURFACE)
         g.fillRect(0, 0, w, h)
 
-        // Decorative staves
-        g.color = Color(0xB4, 0xE6, 0x19, 40)
+        // Portée décorative subtile
+        g.color = Color(0xB4, 0xE6, 0x19, 36)
         g.stroke = BasicStroke(2f)
         for (i in 0 until 5) {
-            val y = 320 + i * 24
+            val y = 336 + i * 24
             g.drawLine(0, y, w, y)
         }
 
-        // Emblem
-        g.color = LIMETINE
-        g.stroke = BasicStroke(18f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-        g.drawOval(84, 150, 128, 128)
-        g.fillOval(132, 184, 18, 18)
-        g.fillOval(132, 226, 18, 18)
+        // Vrai logo Ostina double croissant
+        drawOstinaEmblem(g, 152f, 224f, 236f)
 
         g.color = TEXT_PRIMARY
         g.font = Font("SansSerif", Font.BOLD, 96)
-        g.drawString("Ostina", 256, 232)
+        g.drawString("Ostina", 268, 232)
 
         g.color = LIMETINE
         g.font = Font("SansSerif", Font.BOLD, 28)
-        g.drawString("100% OFFLINE MUSIC STAND", 260, 282)
+        g.drawString("100% OFFLINE MUSIC STAND", 272, 282)
 
         g.color = TEXT_MUTED
         g.font = Font("SansSerif", Font.PLAIN, 22)
-        g.drawString("MusicXML • MuseScore • Verovio • Focus Mixer • Nearby P2P", 260, 326)
+        g.drawString("MusicXML • .mscz / .mscx • Verovio • Focus Mixer • Nearby P2P", 272, 324)
 
         g.dispose()
         ImageIO.write(img, "png", outFile)

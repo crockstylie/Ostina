@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Ostina"
+rootProject.name = "Ostinati"
 include(":app")

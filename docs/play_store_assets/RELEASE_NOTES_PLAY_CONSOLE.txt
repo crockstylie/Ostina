@@ -1,5 +1,5 @@
 <en-US>
-Ostina 1.2.0 — Percussions, big ensembles, Bluetooth & Metronome!
+Ostinati 1.2.0 — Percussions, big ensembles, Bluetooth & Metronome!
 • Official Verovio percussion notation (<unpitched>, 1-based MIDI, noteheads, 1/3/5 lines).
 • 23+ track concert bands: anacrusis, mid-score transpose fix, 160 voices & adaptive headroom.
 • Bluetooth A2DP sync offset (-250..+250 ms) & headset AVRCP controls (MediaSession).
@@ -7,7 +7,7 @@ Ostina 1.2.0 — Percussions, big ensembles, Bluetooth & Metronome!
 • Limetine RangeSlider A/B loop, scrollable Setlist sheet & collapsible search.
 </en-US>
 <en-GB>
-Ostina 1.2.0 — Percussions, big ensembles, Bluetooth & Metronome!
+Ostinati 1.2.0 — Percussions, big ensembles, Bluetooth & Metronome!
 • Official Verovio percussion notation (<unpitched>, 1-based MIDI, noteheads, 1/3/5 lines).
 • 23+ track concert bands: anacrusis, mid-score transpose fix, 160 voices & adaptive headroom.
 • Bluetooth A2DP sync offset (-250..+250 ms) & headset AVRCP controls (MediaSession).
@@ -15,7 +15,7 @@ Ostina 1.2.0 — Percussions, big ensembles, Bluetooth & Metronome!
 • Limetine RangeSlider A/B loop, scrollable Setlist sheet & collapsible search.
 </en-GB>
 <en-AU>
-Ostina 1.2.0 — Percussions, big ensembles, Bluetooth & Metronome!
+Ostinati 1.2.0 — Percussions, big ensembles, Bluetooth & Metronome!
 • Official Verovio percussion notation (<unpitched>, 1-based MIDI, noteheads, 1/3/5 lines).
 • 23+ track concert bands: anacrusis, mid-score transpose fix, 160 voices & adaptive headroom.
 • Bluetooth A2DP sync offset (-250..+250 ms) & headset AVRCP controls (MediaSession).
@@ -23,7 +23,7 @@ Ostina 1.2.0 — Percussions, big ensembles, Bluetooth & Metronome!
 • Limetine RangeSlider A/B loop, scrollable Setlist sheet & collapsible search.
 </en-AU>
 <en-CA>
-Ostina 1.2.0 — Percussions, big ensembles, Bluetooth & Metronome!
+Ostinati 1.2.0 — Percussions, big ensembles, Bluetooth & Metronome!
 • Official Verovio percussion notation (<unpitched>, 1-based MIDI, noteheads, 1/3/5 lines).
 • 23+ track concert bands: anacrusis, mid-score transpose fix, 160 voices & adaptive headroom.
 • Bluetooth A2DP sync offset (-250..+250 ms) & headset AVRCP controls (MediaSession).
@@ -31,7 +31,7 @@ Ostina 1.2.0 — Percussions, big ensembles, Bluetooth & Metronome!
 • Limetine RangeSlider A/B loop, scrollable Setlist sheet & collapsible search.
 </en-CA>
 <fr-FR>
-Ostina 1.2.0 — Percussions, harmonies 23+ voix, Bluetooth & Métronome !
+Ostinati 1.2.0 — Percussions, harmonies 23+ voix, Bluetooth & Métronome !
 • Percussions officielles Verovio (<unpitched>, midi-unpitched 1-based, portées 1/3/5 lignes).
 • Grands conducteurs 23+ pistes : anacrouses, transpose normalisé, 160 voix & headroom adaptatif.
 • Offset synchro Bluetooth (-250..+250 ms) & contrôles écouteurs AVRCP (MediaSession).
@@ -39,7 +39,7 @@ Ostina 1.2.0 — Percussions, harmonies 23+ voix, Bluetooth & Métronome !
 • Boucle A/B RangeSlider Limetine, modale Setlist & loupe dépliable.
 </fr-FR>
 <fr-CA>
-Ostina 1.2.0 — Percussions, harmonies 23+ voix, Bluetooth & Métronome !
+Ostinati 1.2.0 — Percussions, harmonies 23+ voix, Bluetooth & Métronome !
 • Percussions officielles Verovio (<unpitched>, midi-unpitched 1-based, portées 1/3/5 lignes).
 • Grands conducteurs 23+ pistes : anacrouses, transpose normalisé, 160 voix & headroom adaptatif.
 • Offset synchro Bluetooth (-250..+250 ms) & contrôles écouteurs AVRCP (MediaSession).
@@ -47,7 +47,7 @@ Ostina 1.2.0 — Percussions, harmonies 23+ voix, Bluetooth & Métronome !
 • Boucle A/B RangeSlider Limetine, modale Setlist & loupe dépliable.
 </fr-CA>
 <de-DE>
-Ostina 1.2.0 — Schlagzeug, große Ensembles, Bluetooth & Metronom!
+Ostinati 1.2.0 — Schlagzeug, große Ensembles, Bluetooth & Metronom!
 • Offizielle Verovio-Schlagzeugnotation (<unpitched>, 1/3/5 Linien, Noteheads).
 • 23+ Stimmen: Auftakte, Transpose-Korrektur, 160 Stimmen & adaptiver Headroom.
 • Bluetooth-Sync-Offset (-250..+250 ms) & AVRCP-Headset-Steuerung (MediaSession).
@@ -55,7 +55,7 @@ Ostina 1.2.0 — Schlagzeug, große Ensembles, Bluetooth & Metronom!
 • Limetine RangeSlider A/B-Loop, scrollbares Setlist-Sheet & einklappbare Suche.
 </de-DE>
 <es-ES>
-Ostina 1.2.0 — ¡Percusión, grandes bandas, Bluetooth y Metrónomo!
+Ostinati 1.2.0 — ¡Percusión, grandes bandas, Bluetooth y Metrónomo!
 • Notación oficial de percusión Verovio (<unpitched>, 1/3/5 líneas, cabezas de nota).
 • Bandas 23+ pistas: anacrusas, transposición normalizada, 160 voces y headroom adaptativo.
 • Desfase sincro Bluetooth (-250..+250 ms) y controles AVRCP (MediaSession).
@@ -63,7 +63,7 @@ Ostina 1.2.0 — ¡Percusión, grandes bandas, Bluetooth y Metrónomo!
 • Bucle A/B RangeSlider Limetine, modal Setlist y búsqueda plegable.
 </es-ES>
 <es-419>
-Ostina 1.2.0 — ¡Percusión, grandes bandas, Bluetooth y Metrónomo!
+Ostinati 1.2.0 — ¡Percusión, grandes bandas, Bluetooth y Metrónomo!
 • Notación oficial de percusión Verovio (<unpitched>, 1/3/5 líneas, cabezas de nota).
 • Bandas 23+ pistas: anacrusas, transposición normalizada, 160 voces y headroom adaptativo.
 • Desfase sincro Bluetooth (-250..+250 ms) y controles AVRCP (MediaSession).
@@ -71,7 +71,7 @@ Ostina 1.2.0 — ¡Percusión, grandes bandas, Bluetooth y Metrónomo!
 • Bucle A/B RangeSlider Limetine, modal Setlist y búsqueda plegable.
 </es-419>
 <es-US>
-Ostina 1.2.0 — ¡Percusión, grandes bandas, Bluetooth y Metrónomo!
+Ostinati 1.2.0 — ¡Percusión, grandes bandas, Bluetooth y Metrónomo!
 • Notación oficial de percusión Verovio (<unpitched>, 1/3/5 líneas, cabezas de nota).
 • Bandas 23+ pistas: anacrusas, transposición normalizada, 160 voces y headroom adaptativo.
 • Desfase sincro Bluetooth (-250..+250 ms) y controles AVRCP (MediaSession).
@@ -79,7 +79,7 @@ Ostina 1.2.0 — ¡Percusión, grandes bandas, Bluetooth y Metrónomo!
 • Bucle A/B RangeSlider Limetine, modal Setlist y búsqueda plegable.
 </es-US>
 <pt-PT>
-Ostina 1.2.0 — Percussão, grandes bandas, Bluetooth e Metrónomo!
+Ostinati 1.2.0 — Percussão, grandes bandas, Bluetooth e Metrónomo!
 • Notação oficial de percussão Verovio (<unpitched>, 1/3/5 linhas, cabeças de nota).
 • Bandas 23+ faixas: anacruses, transposição normalizada, 160 vozes e headroom adaptativo.
 • Desvio sincro Bluetooth (-250..+250 ms) e controlos AVRCP (MediaSession).
@@ -87,7 +87,7 @@ Ostina 1.2.0 — Percussão, grandes bandas, Bluetooth e Metrónomo!
 • Loop A/B RangeSlider Limetine, modal Setlist e pesquisa retrátil.
 </pt-PT>
 <pt-BR>
-Ostina 1.2.0 — Percussão, grandes bandas, Bluetooth e Metrónomo!
+Ostinati 1.2.0 — Percussão, grandes bandas, Bluetooth e Metrónomo!
 • Notação oficial de percussão Verovio (<unpitched>, 1/3/5 linhas, cabeças de nota).
 • Bandas 23+ faixas: anacruses, transposição normalizada, 160 vozes e headroom adaptativo.
 • Desvio sincro Bluetooth (-250..+250 ms) e controlos AVRCP (MediaSession).
@@ -95,7 +95,7 @@ Ostina 1.2.0 — Percussão, grandes bandas, Bluetooth e Metrónomo!
 • Loop A/B RangeSlider Limetine, modal Setlist e pesquisa retrátil.
 </pt-BR>
 <it-IT>
-Ostina 1.2.0 — Percussions, big ensembles, Bluetooth & Metronome!
+Ostinati 1.2.0 — Percussions, big ensembles, Bluetooth & Metronome!
 • Official Verovio percussion notation (<unpitched>, 1-based MIDI, noteheads, 1/3/5 lines).
 • 23+ track concert bands: anacrusis, mid-score transpose fix, 160 voices & adaptive headroom.
 • Bluetooth A2DP sync offset (-250..+250 ms) & headset AVRCP controls (MediaSession).
@@ -103,7 +103,7 @@ Ostina 1.2.0 — Percussions, big ensembles, Bluetooth & Metronome!
 • Limetine RangeSlider A/B loop, scrollable Setlist sheet & collapsible search.
 </it-IT>
 <nl-NL>
-Ostina 1.2.0 — Percussions, big ensembles, Bluetooth & Metronome!
+Ostinati 1.2.0 — Percussions, big ensembles, Bluetooth & Metronome!
 • Official Verovio percussion notation (<unpitched>, 1-based MIDI, noteheads, 1/3/5 lines).
 • 23+ track concert bands: anacrusis, mid-score transpose fix, 160 voices & adaptive headroom.
 • Bluetooth A2DP sync offset (-250..+250 ms) & headset AVRCP controls (MediaSession).
@@ -111,7 +111,7 @@ Ostina 1.2.0 — Percussions, big ensembles, Bluetooth & Metronome!
 • Limetine RangeSlider A/B loop, scrollable Setlist sheet & collapsible search.
 </nl-NL>
 <pl-PL>
-Ostina 1.2.0 — Percussions, big ensembles, Bluetooth & Metronome!
+Ostinati 1.2.0 — Percussions, big ensembles, Bluetooth & Metronome!
 • Official Verovio percussion notation (<unpitched>, 1-based MIDI, noteheads, 1/3/5 lines).
 • 23+ track concert bands: anacrusis, mid-score transpose fix, 160 voices & adaptive headroom.
 • Bluetooth A2DP sync offset (-250..+250 ms) & headset AVRCP controls (MediaSession).

@@ -1,13 +1,13 @@
-# 🎵 Ostina
+# 🎵 Ostinati
 
-**Ostina** est un compagnon de répétition musicale et lecteur de partitions Android **open source (GNU GPLv3)**, **100 % hors-ligne**, sans publicité et sans serveur tiers — pensé pour être plus simple, plus rapide et plus pratique sur pupitre au quotidien.
+**Ostinati** est un compagnon de répétition musicale et lecteur de partitions Android **open source (GNU GPLv3)**, **100 % hors-ligne**, sans publicité et sans serveur tiers — pensé pour être plus simple, plus rapide et plus pratique sur pupitre au quotidien.
 
 ---
 
 ## ✨ Fonctionnalités principales (V1)
 
 ### 🎼 Import Multi-Formats & Bibliothèque Organisée
-* **Import direct** de fichiers **MusicXML** (`.musicxml`, `.xml`, `.mxl`), **MuseScore 3 & 4** (`.mscz`, `.mscx`) et paquets portables **`.ostina`**.
+* **Import direct** de fichiers **MusicXML** (`.musicxml`, `.xml`, `.mxl`), **MuseScore 3 & 4** (`.mscz`, `.mscx`) et paquets portables **`.ostinati`**.
 * **Bibliothèque & Setlists** : filtrage par **Groupes/Tags** (*Fanfare*, *Médiéval*, *Perso*…), création de **Playlists / Setlists** ordonnées et enchaînement rapide sur pupitre.
 * **Mémorisation par partition** : chaque partition conserve son propre mix, sa piste Focus, son tempo, ses boucles nommées et sa transposition.
 
@@ -31,7 +31,7 @@
 
 ## 🛠️ Stack Technique
 
-* **Package / Application ID** : `fr.antoinehory.ostina`
+* **Package / Application ID** : `fr.antoinehory.ostinati`
 * **Licence** : GNU General Public License v3.0 (`GNU GPLv3`)
 * **Langage & Natif** : Kotlin `2.2.10` (`jvmTarget = 11`) + C/C++17 (Android NDK / CMake aligné 16 Ko `-Wl,-z,max-page-size=16384`)
 * **UI** : Jetpack Compose (Material 3, BOM `2026.02.01`), Edge-to-Edge, `core-splashscreen`, police *Plus Jakarta Sans*.
@@ -69,7 +69,7 @@
 
 ## 🔒 Confidentialité & Open Source
 
-**Ostina** est **100 % utilisable hors-ligne**, sans publicité, sans compte, sans Firebase et sans aucun service cloud payant. Consultez la [Politique de Confidentialité](POLITIQUE_DE_CONFIDENTIALITE.md).
+**Ostinati** est **100 % utilisable hors-ligne**, sans publicité, sans compte, sans Firebase et sans aucun service cloud payant. Consultez la [Politique de Confidentialité](POLITIQUE_DE_CONFIDENTIALITE.md).
 
 ---
 

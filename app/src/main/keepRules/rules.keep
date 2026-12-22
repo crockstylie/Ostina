@@ -1,4 +1,4 @@
-# Règles R8 / ProGuard Ostina (AGP 9, optimisation globale sans packageScope partiel — ADR-010)
+# Règles R8 / ProGuard Ostinati (AGP 9, optimisation globale sans packageScope partiel — ADR-010)
 
 # Edge-to-Edge AndroidX
 -keepclassmembers class androidx.activity.EdgeToEdge {
@@ -16,4 +16,4 @@
 }
 
 # Conserver les noms de classes sérialisables et exceptions domaine
--keepnames class fr.antoinehory.ostina.domain.** { *; }
+-keepnames class fr.antoinehory.ostinati.domain.** { *; }

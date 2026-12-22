@@ -1,4 +1,4 @@
-# UI_UX_SPEC.md — Référentiel Design System & Écrans (Ostina)
+# UI_UX_SPEC.md — Référentiel Design System & Écrans (Ostinati)
 
 > **Rôle de ce document (`docs/UI_UX_SPEC.md`) :** Source de vérité visuelle et ergonomique issue du prototype interactif validé ([`docs/UI_UX_PROTOTYPE.html`](./UI_UX_PROTOTYPE.html)). Il complète `docs/ARCHITECTURE.md` et `docs/CODING_STANDARDS.md` pour guider l'implémentation Jetpack Compose (Material 3) des Lots 2 à 6.
 
@@ -109,7 +109,7 @@ Barre de navigation inférieure présente sur `LibraryScreen`, `PlaylistsScreen`
   - Sélecteur `Chef (Lecture seule)` vs `Collaboratif (Écriture)`.
   - Switch **Synchro Pupitre** (synchronise morceau actif, mesure et boucles).
 - **Liste des musiciens connectés** : nom + instrument + badge `Ami de confiance ✓` (issu de Room).
-- **CTA bas pleine largeur** : **« Partager la setlist (`.ostina`) »** (Limetine).
+- **CTA bas pleine largeur** : **« Partager la setlist (`.ostinati`) »** (Limetine).
 
 ---
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-<title>Ostina Verovio Engine</title>
+<title>Ostinati Verovio Engine</title>
 <style>
   :root {
     --bg: #FAFBF8;
@@ -101,19 +101,19 @@
     pointer-events: none;
     z-index: 1;
   }
-  .ostina-loop-box {
+  .ostinati-loop-box {
     position: absolute;
     background: rgba(180, 230, 25, 0.14);
     pointer-events: none;
     box-sizing: border-box;
   }
-  body.theme-night .ostina-loop-box {
+  body.theme-night .ostinati-loop-box {
     background: rgba(180, 230, 25, 0.18);
   }
-  .ostina-loop-box.loop-start {
+  .ostinati-loop-box.loop-start {
     border-left: 3px solid var(--accent);
   }
-  .ostina-loop-box.loop-end {
+  .ostinati-loop-box.loop-end {
     border-right: 3px solid var(--accent);
   }
   #status {
@@ -128,7 +128,7 @@
     pointer-events: none;
   }
 </style>
-<style id="ostina-loop-style"></style>
+<style id="ostinati-loop-style"></style>
 </head>
 <body class="theme-paper">
   <script>
@@ -289,7 +289,7 @@
       var pTop = pageOffsetTop[pNum] || 0;
       var pLeft = pageOffsetLeft[pNum] || 0;
       var div = document.createElement("div");
-      var cls = "ostina-loop-box";
+      var cls = "ostinati-loop-box";
       if (i === currentLoopStart) cls += " loop-start";
       if (i === currentLoopEnd) cls += " loop-end";
       div.className = cls;
@@ -368,8 +368,8 @@
       (function (idx) {
         node.addEventListener("click", function (ev) {
           ev.stopPropagation();
-          if (window.OstinaBridge && window.OstinaBridge.onMeasureTapped) {
-            window.OstinaBridge.onMeasureTapped(idx);
+          if (window.OstinatiBridge && window.OstinatiBridge.onMeasureTapped) {
+            window.OstinatiBridge.onMeasureTapped(idx);
           }
         });
       })(resolvedIdx);
@@ -871,7 +871,7 @@
       renderLoopOverlays();
 
       if (preserveCursor && lastCursorTimeMs >= 0) {
-        window.OstinaVerovio.syncTime(lastCursorTimeMs, false);
+        window.OstinatiVerovio.syncTime(lastCursorTimeMs, false);
         var cIdx = findCursorEventIndex(lastCursorTimeMs);
         if (cIdx >= 0 && cursorEvents[cIdx]) {
           var cPos = resolveEventPosition(cursorEvents[cIdx]);
@@ -883,16 +883,16 @@
         }
       }
     } catch (err) {
-      if (window.OstinaBridge && window.OstinaBridge.onRenderError) {
-        window.OstinaBridge.onRenderError("SVG relayout error: " + (err && err.message ? err.message : err));
+      if (window.OstinatiBridge && window.OstinatiBridge.onRenderError) {
+        window.OstinatiBridge.onRenderError("SVG relayout error: " + (err && err.message ? err.message : err));
       }
     }
   }
 
   function emitStage(stage, detail) {
     try {
-      if (window.OstinaBridge && window.OstinaBridge.onLoadingStage) {
-        window.OstinaBridge.onLoadingStage(stage, detail || "");
+      if (window.OstinatiBridge && window.OstinatiBridge.onLoadingStage) {
+        window.OstinatiBridge.onLoadingStage(stage, detail || "");
       }
     } catch (e) {}
   }
@@ -928,8 +928,8 @@
 
       var ok = toolkit.loadData(musicXml);
       if (!ok) {
-        if (window.OstinaBridge && window.OstinaBridge.onRenderError) {
-          window.OstinaBridge.onRenderError("Verovio loadData returned false");
+        if (window.OstinatiBridge && window.OstinatiBridge.onRenderError) {
+          window.OstinatiBridge.onRenderError("Verovio loadData returned false");
         }
         return;
       }
@@ -947,8 +947,8 @@
         doRenderAudioAndTimemapStep(musicXml);
       });
     } catch (err) {
-      if (window.OstinaBridge && window.OstinaBridge.onRenderError) {
-        window.OstinaBridge.onRenderError(String(err && err.message ? err.message : err));
+      if (window.OstinatiBridge && window.OstinatiBridge.onRenderError) {
+        window.OstinatiBridge.onRenderError(String(err && err.message ? err.message : err));
       }
     }
   }
@@ -1150,16 +1150,16 @@
       cursorEl.style.opacity = "0";
       hlEl.style.opacity = "0";
 
-      if (window.OstinaBridge && window.OstinaBridge.onScoreRendered) {
-        window.OstinaBridge.onScoreRendered(
+      if (window.OstinatiBridge && window.OstinatiBridge.onScoreRendered) {
+        window.OstinatiBridge.onScoreRendered(
           midiBase64 || "",
           JSON.stringify(timemap),
           "[]"
         );
       }
     } catch (err) {
-      if (window.OstinaBridge && window.OstinaBridge.onRenderError) {
-        window.OstinaBridge.onRenderError(String(err && err.message ? err.message : err));
+      if (window.OstinatiBridge && window.OstinatiBridge.onRenderError) {
+        window.OstinatiBridge.onRenderError(String(err && err.message ? err.message : err));
       }
     }
   }
@@ -1169,8 +1169,8 @@
       emitStage("INITIALIZING_ENGINE", "wasm-ready");
       toolkit = new window.verovio.toolkit();
       statusEl.style.display = "none";
-      if (window.OstinaBridge && window.OstinaBridge.onEngineReady) {
-        window.OstinaBridge.onEngineReady();
+      if (window.OstinatiBridge && window.OstinatiBridge.onEngineReady) {
+        window.OstinatiBridge.onEngineReady();
       }
       if (pendingRequest) {
         var req = pendingRequest;
@@ -1180,13 +1180,13 @@
         });
       }
     } catch (err) {
-      if (window.OstinaBridge && window.OstinaBridge.onRenderError) {
-        window.OstinaBridge.onRenderError("Init failed: " + err);
+      if (window.OstinatiBridge && window.OstinatiBridge.onRenderError) {
+        window.OstinatiBridge.onRenderError("Init failed: " + err);
       }
     }
   }
 
-  window.OstinaVerovio = {
+  window.OstinatiVerovio = {
     renderMusicXml: function (musicXmlBase64, sheetTheme, zoomScale) {
       var xml = decodeBase64Utf8(musicXmlBase64);
       if (!toolkit) {
@@ -1302,7 +1302,7 @@
       var mId = measureIndexToId[measureIndex];
       var t = measureStartTimeById[mId];
       if (typeof t === "number") {
-        window.OstinaVerovio.syncTime(t, true);
+        window.OstinatiVerovio.syncTime(t, true);
       }
     },
     hideCursor: function () {
@@ -1312,7 +1312,7 @@
       lastScrolledSystemY = -1;
     },
     setLoopRange: function (startMeasureIndex, endMeasureIndex) {
-      var styleEl = document.getElementById("ostina-loop-style");
+      var styleEl = document.getElementById("ostinati-loop-style");
       if (styleEl) styleEl.textContent = "";
       lastHighlightMeasureId = "";
       if (startMeasureIndex < 0 || endMeasureIndex < startMeasureIndex || measureIndexToId.length === 0) {
@@ -1372,8 +1372,8 @@
       }, 150);
     }
   } else {
-    if (window.OstinaBridge && window.OstinaBridge.onRenderError) {
-      window.OstinaBridge.onRenderError("Verovio bundle missing");
+    if (window.OstinatiBridge && window.OstinatiBridge.onRenderError) {
+      window.OstinatiBridge.onRenderError("Verovio bundle missing");
     }
   }
 })();

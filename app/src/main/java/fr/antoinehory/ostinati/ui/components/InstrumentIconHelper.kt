@@ -1,0 +1,153 @@
+package fr.antoinehory.ostinati.ui.components
+
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import fr.antoinehory.ostinati.R
+import fr.antoinehory.ostinati.domain.model.ScoreTrackInfo
+import fr.antoinehory.ostinati.domain.music.InstrumentCatalog
+import fr.antoinehory.ostinati.domain.music.InstrumentFamily
+import fr.antoinehory.ostinati.domain.music.InstrumentProfile
+
+/**
+ * Associe chaque famille organologique à son icône vectorielle XML monochrome 24×24 dp (fallback).
+ */
+@DrawableRes
+fun InstrumentFamily.iconRes(): Int = when (this) {
+    InstrumentFamily.BRASS -> R.drawable.ic_instrument_brass
+    InstrumentFamily.WOODWIND -> R.drawable.ic_instrument_woodwind
+    InstrumentFamily.STRINGS -> R.drawable.ic_instrument_strings
+    InstrumentFamily.KEYBOARD_FRETTED -> R.drawable.ic_instrument_keyboard_fretted
+    InstrumentFamily.VOICE -> R.drawable.ic_instrument_voice
+}
+
+/**
+ * Associe chaque profil organologique d'[InstrumentCatalog] à son icône individuelle `ic_inst_*.xml`
+ * avec fallback automatique vers sa famille (Lot 7.3, ADR-019).
+ */
+@DrawableRes
+fun InstrumentProfile.iconRes(): Int = when (id) {
+    "concert_c" -> R.drawable.ic_inst_piano
+    "tuba_c", "tuba_bb_treble" -> R.drawable.ic_inst_tuba
+    "euphonium_bb_treble", "euphonium_c_bass" -> R.drawable.ic_inst_euphonium
+    "trombone_c" -> R.drawable.ic_inst_trombone
+    "trumpet_bb", "trumpet_c" -> R.drawable.ic_inst_trumpet
+    "horn_f" -> R.drawable.ic_inst_horn
+    "saxhorn_eb" -> R.drawable.ic_inst_saxhorn
+    "clarinet_bb" -> R.drawable.ic_inst_clarinet
+    "sax_soprano_bb" -> R.drawable.ic_inst_sax_soprano
+    "sax_alto_eb", "sax_tenor_bb" -> R.drawable.ic_inst_sax_alto
+    "sax_baritone_eb" -> R.drawable.ic_inst_sax_baritone
+    "flute_c" -> R.drawable.ic_inst_flute
+    "recorder_soprano", "recorder_sopranino", "recorder_alto" -> R.drawable.ic_inst_recorder
+    "oboe" -> R.drawable.ic_inst_oboe
+    "bassoon" -> R.drawable.ic_inst_bassoon
+    "bagpipe" -> R.drawable.ic_inst_bagpipe
+    "violin" -> R.drawable.ic_inst_violin
+    "viola" -> R.drawable.ic_inst_viola
+    "cello" -> R.drawable.ic_inst_cello
+    "diatonic_accordion" -> R.drawable.ic_inst_accordion
+    "guitar" -> R.drawable.ic_inst_guitar
+    "voice_soprano" -> R.drawable.ic_inst_voice_soprano
+    "voice_alto" -> R.drawable.ic_inst_voice_alto
+    "voice_tenor" -> R.drawable.ic_inst_voice_tenor
+    "voice_bass" -> R.drawable.ic_inst_voice_bass
+    else -> family.iconRes()
+}
+
+/**
+ * Résout l'icône individuelle correspondant à une piste de partition [ScoreTrackInfo],
+ * en gérant explicitement les percussions puis l'auto-détection [InstrumentCatalog].
+ */
+@DrawableRes
+fun ScoreTrackInfo.resolveIconRes(): Int {
+    val lowerName = name.lowercase()
+    if (isPercussion ||
+        lowerName.contains("drum") ||
+        lowerName.contains("perc") ||
+        lowerName.contains("batterie") ||
+        lowerName.contains("caisse") ||
+        lowerName.contains("snare") ||
+        lowerName.contains("timb") ||
+        lowerName.contains("timpani") ||
+        lowerName.contains("cymbal") ||
+        lowerName.contains("tambour")
+    ) {
+        return R.drawable.ic_inst_percussion
+    }
+    if (lowerName.contains("banjo") ||
+        lowerName.contains("ukulele") ||
+        lowerName.contains("mandolin") ||
+        lowerName.contains("guit")
+    ) {
+        return R.drawable.ic_inst_guitar
+    }
+    return InstrumentCatalog.autoDetectSourceInstrument(
+        partName = name,
+        clefSign = clefSign,
+        clefLine = clefLine,
+        midiProgram = midiProgram
+    ).iconRes()
+}
+
+/**
+ * Résout l'icône d'un programme General MIDI (`0..127`) choisi manuellement dans le Mixer.
+ */
+@DrawableRes
+fun resolveIconResForGmProgram(midiProgram: Int): Int = when (midiProgram) {
+    in 0..7 -> R.drawable.ic_inst_piano
+    in 8..15 -> R.drawable.ic_inst_percussion
+    in 16..23 -> R.drawable.ic_inst_accordion
+    in 24..31 -> R.drawable.ic_inst_guitar
+    in 32..39 -> R.drawable.ic_inst_cello
+    40 -> R.drawable.ic_inst_violin
+    41 -> R.drawable.ic_inst_viola
+    42, 43 -> R.drawable.ic_inst_cello
+    in 44..46 -> R.drawable.ic_inst_violin
+    47 -> R.drawable.ic_inst_percussion
+    in 48..51 -> R.drawable.ic_inst_violin
+    in 52..55 -> R.drawable.ic_inst_voice_soprano
+    56, 59 -> R.drawable.ic_inst_trumpet
+    57 -> R.drawable.ic_inst_trombone
+    58 -> R.drawable.ic_inst_tuba
+    60 -> R.drawable.ic_inst_horn
+    in 61..63 -> R.drawable.ic_inst_saxhorn
+    64 -> R.drawable.ic_inst_sax_soprano
+    65, 66 -> R.drawable.ic_inst_sax_alto
+    67 -> R.drawable.ic_inst_sax_baritone
+    68, 69 -> R.drawable.ic_inst_oboe
+    70 -> R.drawable.ic_inst_bassoon
+    71 -> R.drawable.ic_inst_clarinet
+    72, 73 -> R.drawable.ic_inst_flute
+    in 74..79 -> R.drawable.ic_inst_recorder
+    105 -> R.drawable.ic_inst_guitar
+    109 -> R.drawable.ic_inst_bagpipe
+    in 112..119 -> R.drawable.ic_inst_percussion
+    else -> R.drawable.ic_inst_piano
+}
+
+/**
+ * Résout l'icône d'un instrument saisi sous forme de texte libre (ex. profil musicien Nearby).
+ */
+@DrawableRes
+fun String.resolveInstrumentIconRes(): Int {
+    val lower = trim().lowercase()
+    if (lower.isEmpty()) return InstrumentFamily.BRASS.iconRes()
+    if (lower.contains("drum") || lower.contains("perc") || lower.contains("batterie") ||
+        lower.contains("tambour") || lower.contains("caisse")
+    ) {
+        return R.drawable.ic_inst_percussion
+    }
+    return InstrumentCatalog.autoDetectSourceInstrument(partName = this).iconRes()
+}
+
+/**
+ * Associe chaque famille organologique à son libellé localisé.
+ */
+@StringRes
+fun InstrumentFamily.labelRes(): Int = when (this) {
+    InstrumentFamily.BRASS -> R.string.instrument_family_brass
+    InstrumentFamily.WOODWIND -> R.string.instrument_family_woodwind
+    InstrumentFamily.STRINGS -> R.string.instrument_family_strings
+    InstrumentFamily.KEYBOARD_FRETTED -> R.string.instrument_family_keyboard_fretted
+    InstrumentFamily.VOICE -> R.string.instrument_family_voice
+}

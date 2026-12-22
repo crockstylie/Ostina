@@ -31,7 +31,7 @@ Apply these invariants whenever touching `domain/parser/`, `domain/music/`, `Ver
   - Never call `webView.evaluateJavascript(...)` at 120 fps or trigger 120 Hz Compose recompositions.
   - Throttle Kotlin -> JS cursor updates to 30–60 Hz max (only when `|deltaMs| >= 16ms` and `isPlaying == true`; **0 FPS when paused**).
   - Move the cursor overlay exclusively via GPU-composited `transform: translate3d(x, y, 0)` (zero layout reflow).
-- **Sync verification (`OstinaSyncDiag`):** When diagnosing sync, log at 1 Hz: `audioTimeMs`, `midiDurationMs`, `timemapDurationMs`, `matchedEntryIndex`, `measureId`, `cursorX/Y`. Confirm `midiDurationMs` and `timemapDurationMs` match on the same scale.
+- **Sync verification (`OstinatiSyncDiag`):** When diagnosing sync, log at 1 Hz: `audioTimeMs`, `midiDurationMs`, `timemapDurationMs`, `matchedEntryIndex`, `measureId`, `cursorX/Y`. Confirm `midiDurationMs` and `timemapDurationMs` match on the same scale.
 
 ## 3. Progressive SVG Pagination & Instant CSS Theming
 
@@ -51,7 +51,7 @@ Apply these invariants whenever touching `domain/parser/`, `domain/music/`, `Ver
     `octave = floorDiv(midiPitch - alter - naturalSemitone(step), 12) - 1` (verify boundary cases `B#3 = MIDI 60`, `Cb4 = MIDI 59`).
   - Skip MIDI channel 10 (percussion) when auto-assigning melodic channels.
   - Record unsupported notation as non-blocking `ImportWarning` rather than throwing.
-- **Safe archive extraction (`.mxl`, `.mscz`, `.ostina`):** Always enforce Zip Slip protection (`targetFile.canonicalPath.startsWith(targetDir.canonicalPath)`) and a strict uncompressed size cap.
+- **Safe archive extraction (`.mxl`, `.mscz`, `.ostinati`):** Always enforce Zip Slip protection (`targetFile.canonicalPath.startsWith(targetDir.canonicalPath)`) and a strict uncompressed size cap.
 
 ## 5. Lossless Transposition & Organology
 

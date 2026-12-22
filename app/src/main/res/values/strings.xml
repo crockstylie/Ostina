@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Ostina</string>
+    <string name="app_name">Ostinati</string>
     <string name="import_score">Import score</string>
     <string name="theme_paper">Paper</string>
     <string name="theme_night">Night</string>
@@ -79,7 +79,7 @@
     <string name="zoom_out">Zoom out</string>
     <string name="track_visibility_toggle">Toggle track visibility</string>
 
-    <!-- Lot 4: Navigation, Library, Setlists, .ostina & Stand comfort -->
+    <!-- Lot 4: Navigation, Library, Setlists, .ostinati & Stand comfort -->
     <string name="nav_library">Library</string>
     <string name="nav_playlists">Setlists</string>
     <string name="nav_nearby">Nearby</string>
@@ -91,9 +91,9 @@
     <string name="library_resume_measure">M. %1$d / %2$d</string>
     <string name="library_import_fab">Import</string>
     <string name="library_empty_title">Your library is empty</string>
-    <string name="library_empty_subtitle">Import a MusicXML, MuseScore (.mscz) or .ostina package to start practicing offline.</string>
+    <string name="library_empty_subtitle">Import a MusicXML, MuseScore (.mscz) or .ostinati package to start practicing offline.</string>
     <string name="library_score_meta">%1$d voices • %2$d m. • %3$s</string>
-    <string name="library_export_ostina">Export .ostina</string>
+    <string name="library_export_ostinati">Export .ostinati</string>
     <string name="library_edit_group">Set group tag</string>
     <string name="library_group_hint">Group (e.g. Fanfare, Medieval…)</string>
     <string name="library_delete_score">Delete score</string>
@@ -139,7 +139,7 @@
     <!-- Pre-Lot 5: Batch Importer (99+ scores, folder, .zip, SHA-256 dedup) -->
     <string name="import_chooser_title">Import scores</string>
     <string name="import_chooser_files">Select files (1 or more)</string>
-    <string name="import_chooser_files_sub">MusicXML, .mxl, .mscz, .mscx, .zip, .ostina</string>
+    <string name="import_chooser_files_sub">MusicXML, .mxl, .mscz, .mscx, .zip, .ostinati</string>
     <string name="import_chooser_folder">Import a full folder</string>
     <string name="import_chooser_folder_sub">Non-musical files are automatically ignored</string>
     <string name="batch_options_title">Batch import (%1$d file(s))</string>
@@ -178,7 +178,7 @@
 
     <!-- Lot 5: Nearby P2P & Full Backup/Restore -->
     <string name="nearby_perm_title">Local wireless permissions</string>
-    <string name="nearby_perm_subtitle">Ostina uses Bluetooth &amp; local Wi-Fi (no Internet, no GPS on Android 12+) to share scores directly between stands.</string>
+    <string name="nearby_perm_subtitle">Ostinati uses Bluetooth &amp; local Wi-Fi (no Internet, no GPS on Android 12+) to share scores directly between stands.</string>
     <string name="nearby_perm_grant">Enable Nearby</string>
     <string name="nearby_tab_create">Create stand</string>
     <string name="nearby_tab_join">Join</string>
@@ -208,7 +208,7 @@
     <string name="nearby_share_group">Full group</string>
     <string name="nearby_share_backup">Full library backup</string>
     <string name="nearby_send_p2p">Send via Nearby</string>
-    <string name="nearby_export_file">Export .ostina</string>
+    <string name="nearby_export_file">Export .ostinati</string>
     <string name="nearby_sync_pill">Synced with %1$s</string>
     <string name="nearby_sync_paused">Sync paused</string>
     <string name="nearby_sync_rejoin">↻ Rejoin</string>
@@ -225,7 +225,7 @@
     <string name="nearby_share_empty_scores">No scores in library yet.</string>
     <string name="nearby_share_empty_setlists">No setlists created yet.</string>
     <string name="nearby_share_empty_groups">No groups created yet.</string>
-    <string name="nearby_share_backup_desc">Exports all original scores, groups, setlists, favorites, presets, and trusted friends in a single .ostina archive.</string>
+    <string name="nearby_share_backup_desc">Exports all original scores, groups, setlists, favorites, presets, and trusted friends in a single .ostinati archive.</string>
     <string name="library_deselect_all">None</string>
     <string name="library_rename_group">Rename group</string>
     <string name="library_rename_group_label">New group name</string>
@@ -235,8 +235,8 @@
     <!-- Lot 6: ShareScreen, SettingsScreen, InfoScreen & Instrument Families -->
     <string name="nav_share">Share</string>
     <string name="share_title">Share &amp; Export</string>
-    <string name="share_subtitle_connected">Nearby P2P connected • .ostina export ready</string>
-    <string name="share_subtitle_offline">Offline • .ostina export always available</string>
+    <string name="share_subtitle_connected">Nearby P2P connected • .ostinati export ready</string>
+    <string name="share_subtitle_offline">Offline • .ostinati export always available</string>
     <string name="share_search_hint">Search score, setlist, group…</string>
 
     <string name="nearby_offline_badge">100% Offline • Nearby P2P</string>
@@ -286,7 +286,7 @@
     <string name="settings_last_backup">Last export: %1$s</string>
     <string name="settings_never_backed_up">No backup exported yet</string>
     <string name="settings_backup_reminder">Backup advised</string>
-    <string name="settings_restore_backup">Restore .ostina</string>
+    <string name="settings_restore_backup">Restore .ostinati</string>
     <string name="settings_section_language">Language</string>
     <string name="settings_reset_only">Reset settings (keep library)</string>
     <string name="settings_reset_confirm_title">Reset all settings?</string>
@@ -294,7 +294,7 @@
     <string name="settings_reset_action">Reset</string>
     <string name="settings_reset_done">Settings reset</string>
 
-    <string name="info_title">About Ostina</string>
+    <string name="info_title">About Ostinati</string>
     <string name="info_version_label">Version %1$s</string>
     <string name="info_tagline">Offline music stand, Focus mixer &amp; local rehearsal sharing</string>
     <string name="info_support_title">Support &amp; Rating</string>
@@ -303,9 +303,9 @@
     <string name="info_author_title">Author &amp; Links</string>
     <string name="info_more_apps">More apps by Crock on Play Store</string>
     <string name="info_privacy_title">100% Offline Privacy</string>
-    <string name="info_privacy_body">Ostina has no INTERNET permission, no ads, no trackers, no Firebase, and no cloud accounts. Nearby Connections is strictly local peer-to-peer and only requested when you open a rehearsal room.</string>
+    <string name="info_privacy_body">Ostinati has no INTERNET permission, no ads, no trackers, no Firebase, and no cloud accounts. Nearby Connections is strictly local peer-to-peer and only requested when you open a rehearsal room.</string>
     <string name="info_licenses_title">Open Source &amp; Credits</string>
-    <string name="info_license_gpl">Ostina is free software licensed under GNU GPLv3.</string>
+    <string name="info_license_gpl">Ostinati is free software licensed under GNU GPLv3.</string>
 
     <!-- Lot 7.1: Mixer accordion & global visibility -->
     <string name="mixer_show_all">Show all</string>

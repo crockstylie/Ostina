@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Ostina</string>
+    <string name="app_name">Ostinati</string>
     <string name="import_score">Importar partitura</string>
     <string name="theme_paper">Papel</string>
     <string name="theme_night">Noite</string>
@@ -91,9 +91,9 @@
     <string name="library_resume_measure">C. %1$d / %2$d</string>
     <string name="library_import_fab">Importar</string>
     <string name="library_empty_title">A sua biblioteca está vazia</string>
-    <string name="library_empty_subtitle">Importe MusicXML, MuseScore (.mscz) ou um pacote .ostina para ensaiar offline.</string>
+    <string name="library_empty_subtitle">Importe MusicXML, MuseScore (.mscz) ou um pacote .ostinati para ensaiar offline.</string>
     <string name="library_score_meta">%1$d vozes • %2$d c. • %3$s</string>
-    <string name="library_export_ostina">Exportar .ostina</string>
+    <string name="library_export_ostinati">Exportar .ostinati</string>
     <string name="library_edit_group">Definir grupo</string>
     <string name="library_group_hint">Grupo (ex.: Banda, Medieval…)</string>
     <string name="library_delete_score">Eliminar partitura</string>
@@ -139,7 +139,7 @@
     <!-- Pre-Lot 5 -->
     <string name="import_chooser_title">Importar partituras</string>
     <string name="import_chooser_files">Selecionar ficheiros (1 ou mais)</string>
-    <string name="import_chooser_files_sub">MusicXML, .mxl, .mscz, .mscx, .zip, .ostina</string>
+    <string name="import_chooser_files_sub">MusicXML, .mxl, .mscz, .mscx, .zip, .ostinati</string>
     <string name="import_chooser_folder">Importar pasta completa</string>
     <string name="import_chooser_folder_sub">Ficheiros não musicais são ignorados</string>
     <string name="batch_options_title">Importação em lote (%1$d ficheiro(s))</string>
@@ -177,7 +177,7 @@
 
     <!-- Lot 5 -->
     <string name="nearby_perm_title">Permissões sem fios locais</string>
-    <string name="nearby_perm_subtitle">O Ostina usa Bluetooth e Wi-Fi local (sem Internet, sem GPS no Android 12+) para partilhar entre estantes.</string>
+    <string name="nearby_perm_subtitle">O Ostinati usa Bluetooth e Wi-Fi local (sem Internet, sem GPS no Android 12+) para partilhar entre estantes.</string>
     <string name="nearby_perm_grant">Ativar Nearby</string>
     <string name="nearby_tab_create">Criar sala</string>
     <string name="nearby_tab_join">Entrar</string>
@@ -207,7 +207,7 @@
     <string name="nearby_share_group">Grupo completo</string>
     <string name="nearby_share_backup">Cópia completa</string>
     <string name="nearby_send_p2p">Enviar por Nearby</string>
-    <string name="nearby_export_file">Exportar .ostina</string>
+    <string name="nearby_export_file">Exportar .ostinati</string>
     <string name="nearby_sync_pill">Sincronizado com %1$s</string>
     <string name="nearby_sync_paused">Sincronização em pausa</string>
     <string name="nearby_sync_rejoin">↻ Voltar</string>
@@ -224,7 +224,7 @@
     <string name="nearby_share_empty_scores">Ainda sem partituras.</string>
     <string name="nearby_share_empty_setlists">Ainda sem setlists.</string>
     <string name="nearby_share_empty_groups">Ainda sem grupos.</string>
-    <string name="nearby_share_backup_desc">Exporta todas as partituras, grupos, setlists, favoritos, presets e amigos num arquivo .ostina.</string>
+    <string name="nearby_share_backup_desc">Exporta todas as partituras, grupos, setlists, favoritos, presets e amigos num arquivo .ostinati.</string>
     <string name="library_deselect_all">Nenhuma</string>
     <string name="library_rename_group">Renomear grupo</string>
     <string name="library_rename_group_label">Novo nome do grupo</string>
@@ -234,8 +234,8 @@
     <!-- Lot 6 -->
     <string name="nav_share">Partilha</string>
     <string name="share_title">Partilha e Exportação</string>
-    <string name="share_subtitle_connected">Nearby P2P ligado • exportação .ostina pronta</string>
-    <string name="share_subtitle_offline">Offline • exportação .ostina sempre disponível</string>
+    <string name="share_subtitle_connected">Nearby P2P ligado • exportação .ostinati pronta</string>
+    <string name="share_subtitle_offline">Offline • exportação .ostinati sempre disponível</string>
     <string name="share_search_hint">Procurar partitura, setlist, grupo…</string>
     <string name="nearby_offline_badge">100 % Offline • Nearby P2P</string>
     <string name="nearby_edit_profile_hint">Toque para editar o seu perfil nas Definições</string>
@@ -284,7 +284,7 @@
     <string name="settings_last_backup">Última exportação: %1$s</string>
     <string name="settings_never_backed_up">Nenhuma cópia exportada ainda</string>
     <string name="settings_backup_reminder">Cópia recomendada</string>
-    <string name="settings_restore_backup">Restaurar .ostina</string>
+    <string name="settings_restore_backup">Restaurar .ostinati</string>
     <string name="settings_section_language">Idioma</string>
     <string name="settings_reset_only">Repor definições (manter biblioteca)</string>
     <string name="settings_reset_confirm_title">Repor todas as definições?</string>
@@ -292,7 +292,7 @@
     <string name="settings_reset_action">Repor</string>
     <string name="settings_reset_done">Definições repostas</string>
 
-    <string name="info_title">Acerca do Ostina</string>
+    <string name="info_title">Acerca do Ostinati</string>
     <string name="info_version_label">Versão %1$s</string>
     <string name="info_tagline">Estante offline, misturador Focus e partilha local</string>
     <string name="info_support_title">Apoio e Avaliação</string>
@@ -301,9 +301,9 @@
     <string name="info_author_title">Autor e Ligações</string>
     <string name="info_more_apps">Mais apps de Crock na Play Store</string>
     <string name="info_privacy_title">Privacidade 100 % Offline</string>
-    <string name="info_privacy_body">O Ostina não tem permissão INTERNET, sem anúncios, sem rastreadores, sem Firebase e sem contas na nuvem. O Nearby Connections é estritamente P2P local e só é pedido ao abrir uma sala.</string>
+    <string name="info_privacy_body">O Ostinati não tem permissão INTERNET, sem anúncios, sem rastreadores, sem Firebase e sem contas na nuvem. O Nearby Connections é estritamente P2P local e só é pedido ao abrir uma sala.</string>
     <string name="info_licenses_title">Código aberto e Créditos</string>
-    <string name="info_license_gpl">O Ostina é software livre sob licença GNU GPLv3.</string>
+    <string name="info_license_gpl">O Ostinati é software livre sob licença GNU GPLv3.</string>
 
     <!-- Lot 7.1: Acordeão do mixer e visibilidade global -->
     <string name="mixer_show_all">Mostrar tudo</string>

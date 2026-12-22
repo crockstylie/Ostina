@@ -1,11 +1,11 @@
-# MUSIC_ENGINES_SPEC.md — Spécification Technique des Moteurs Musicaux, Audio & Nearby (Ostina)
+# MUSIC_ENGINES_SPEC.md — Spécification Technique des Moteurs Musicaux, Audio & Nearby (Ostinati)
 
-> Référentiel technique détaillé pour les 5 briques les plus complexes d'**Ostina** :
+> Référentiel technique détaillé pour les 5 briques les plus complexes d'**Ostinati** :
 > 1. Import MusicXML & convertisseur MuseScore (`.mscz` / `.mscx` v3 & v4)
 > 2. Catalogue organologique (`InstrumentCatalog`), Transposition & Contrôle de Tessiture
 > 3. Mixer acoustique logarithmique & Focus 1 clic ($1/\sqrt{N}$)
 > 4. Contrat `ScoreViewportEngine` / `ScoreAudioEngine` (**Verovio** SVG SMuFL + `timemap` 100 % offline & **TinySoundFont `tsf.h` + `tml.h` + AAudio C/C++ aligné 16 Ko**)
-> 5. Paquets portables `.ostina` & Protocole Social Hors-Ligne Nearby (`P2P_STAR`)
+> 5. Paquets portables `.ostinati` & Protocole Social Hors-Ligne Nearby (`P2P_STAR`)
 
 ---
 
@@ -13,13 +13,13 @@
 
 ### 1.1. Formats supportés en V1
 
-| Extension | Type | Traitement dans Ostina |
+| Extension | Type | Traitement dans Ostinati |
 | :--- | :--- | :--- |
 | `.musicxml`, `.xml` | MusicXML brut (partwise / timewise) | Parse vers `ScoreDocument` + stockage MusicXML canonique |
 | `.mxl` | Archive ZIP MusicXML compressée | Lecture de `META-INF/container.xml` → extraction `.musicxml` → parse `ScoreDocument` |
 | `.mscx` | Projet XML MuseScore non compressé (v3 & v4) | Parseur `MuseScoreParser` (Kotlin pur) → `ScoreDocument` → export MusicXML canonique |
 | `.mscz` | Archive ZIP MuseScore (v3 & v4) | Extraction du fichier `*.mscx` interne → `MuseScoreParser` → `ScoreDocument` → MusicXML canonique |
-| `.ostina` | Paquet portable Ostina (ZIP) | Extraction de la partition + restauration `PracticePreset` (mix, focus, boucles, transposition) |
+| `.ostinati` | Paquet portable Ostinati (ZIP) | Extraction de la partition + restauration `PracticePreset` (mix, focus, boucles, transposition) |
 
 ### 1.2. Spécificités Critiques du Convertisseur MuseScore (`MuseScoreParser.kt`)
 
@@ -223,7 +223,7 @@ interface ScoreAudioEngine {
 - **Exécution 100 % hors-ligne sans `.so` tiers non aligné** : bundle officiel `verovio-toolkit-wasm.js` + polices SMuFL (*Bravura* / *Leipzig*) embarqués localement dans `app/src/main/assets/verovio/` et servis via `androidx.webkit:webkit:1.18.0` (`WebViewAssetLoader` sur `https://appassets.androidplatform.net/assets/verovio/...`), **sans aucune permission `INTERNET`** (`webView.settings.blockNetworkLoads = true`).
 - **Pipeline unique Gravure + MIDI + Timemap + Pagination Progressive (zéro désynchro, gros conducteurs fluides)** :
   1. `tk.loadData(musicXml)` avec hauteur de page réaliste (`pageHeight ≈ viewportHeight * 1.35`, `adjustPageHeight = true`, `breaks = "auto"`).
-  2. **Chargement progressif sans gel ni flash blanc (Lot 7 — `ADR-019`)** : couleur de fond `WebView` synchronisée immédiatement sur `SheetThemeMode` (`PAPER`/`NIGHT`), suppression du texte HTML brut `"Loading Verovio..."`, découpage asynchrone (`setTimeout(0)` / `requestAnimationFrame`) entre l'initialisation WASM, `loadData` + gravure SVG et la génération MIDI/`timemap`, remontée des étapes via `OstinaBridge.onLoadingStage(stage, detail)` alimentant l'overlay Compose `ScoreEngravingOverlay`.
+  2. **Chargement progressif sans gel ni flash blanc (Lot 7 — `ADR-019`)** : couleur de fond `WebView` synchronisée immédiatement sur `SheetThemeMode` (`PAPER`/`NIGHT`), suppression du texte HTML brut `"Loading Verovio..."`, découpage asynchrone (`setTimeout(0)` / `requestAnimationFrame`) entre l'initialisation WASM, `loadData` + gravure SVG et la génération MIDI/`timemap`, remontée des étapes via `OstinatiBridge.onLoadingStage(stage, detail)` alimentant l'overlay Compose `ScoreEngravingOverlay`.
   3. **Séparation Gravure compacte vs Timeline audio/curseur déroulée (`ADR-017`)** :
      - La **gravure SVG** reste compacte (non dépliée) pour préserver les barres de reprise `|: :|` et les crochets de volta `1.` / `2.`.
      - Le **flux MIDI (`renderToMIDI`)** et la **`timemap` (`renderToTimemap`)** sont générés avec les reprises et voltas **exactement déroulées** (au 2e passage, saut automatique des mesures de la boîte `1.` vers la boîte `2.`, y compris sur des voltas multi-mesures), les identifiants déroulés (`-rend\d+`) étant normalisés vers l'élément SVG gravé correspondant.
@@ -234,7 +234,7 @@ interface ScoreAudioEngine {
 
 ### 4.3. Implémentation V1 Audio Temps Réel C/C++ : `TsfNativeAudioEngine` (Aligné 16 Ko)
 
-- **Stack C/C++17 NDK r28c (`28.2.13676358`) / CMake `3.31.6` (`app/src/main/cpp/`, `libostina_audio.so`)** :
+- **Stack C/C++17 NDK r28c (`28.2.13676358`) / CMake `3.31.6` (`app/src/main/cpp/`, `libostinati_audio.so`)** :
   - **TinySoundFont (`tsf.h`, MIT)** : synthèse SoundFont2 polyphonique en virgule flottante C natif (`-O3`, **sans `-ffast-math`** pour garantir la stabilité DSP IEEE-754), headroom `-15.0 dB`, plafond **`64` voix**.
   - **TinyMidiLoader (`tml.h`, ZLIB)** + parseur SMF `MTrk` (`smf_track_parser.h`) : conserve l'indice `MTrk` et mappe **1 piste musicale → 1 canal virtuel `tsf.h`** (0-based jusqu'à `64` pistes, en ignorant `MTrk 0` méta/tempo sans notes pour éviter toute piste fantôme au Mixer Lot 2), supporte le **tempo temps réel (`0.25x .. 2.0x`)**, le `seekToTimeMs` instantané (`tsf_note_off_all` + rattrapage silencieux des `ProgramChange`/`CC`/`PitchBend`/`SetTempo`) et les **boucles A/B `sample-accurate`**.
   - **Sortie AAudio native** (`<aaudio/AAudio.h>`, `minSdk = 29`) en mode `AAUDIO_PERFORMANCE_MODE_NONE`, `AAUDIO_SHARING_MODE_SHARED`, buffer `min(framesPerBurst * 4, capacity)` anti-XRuns, **démarrage/arrêt paresseux** (`play()` / `pause()` / `stop()` / `ON_STOP`), `AudioFocus` (`AUDIOFOCUS_GAIN`), `ACTION_AUDIO_BECOMING_NOISY` (casque débranché) et reconnexion auto sur `AAUDIO_ERROR_DISCONNECTED`.
@@ -243,23 +243,23 @@ interface ScoreAudioEngine {
     - Gains et panoramique par piste musicale 0-based lissés (`one-pole smoothing` ~5 ms anti-clic) pilotés par `MixerGainCalculator` (`Focus 1 clic` `-14 dB` + $1/\sqrt{N}$, `Mute`, `Solo`, `Pan`, `programOverride`).
     - Métronome PCM synthétisé à l'échantillon près (clic aigu sur temps fort, clic doux sur temps faibles).
     - **Soft-clipper transparent à seuil** : 100 % linéaire tant que `|x| <= 0.75f`, compression douce `tanhf` uniquement entre `0.75f` et `0.98f`.
-    - Horloge atomique sans verrou (`std::atomic<int64_t> currentTimeMs` & `currentTick`) + télémétrie légère hors thread audio **`OstinaAudioDiag`** (1×/sec : `maxPeakBeforeLimiter`, `activeVoices`, `xRunCount`).
-  - **Conformité Google Play 16 KB Page Size (`ADR-015`)** : `CMakeLists.txt` impose `target_link_options(ostina_audio PRIVATE "-Wl,-z,max-page-size=16384")`, vérifié via `llvm-readelf -l` sur toutes les ABIs (`0x4000`).
+    - Horloge atomique sans verrou (`std::atomic<int64_t> currentTimeMs` & `currentTick`) + télémétrie légère hors thread audio **`OstinatiAudioDiag`** (1×/sec : `maxPeakBeforeLimiter`, `activeVoices`, `xRunCount`).
+  - **Conformité Google Play 16 KB Page Size (`ADR-015`)** : `CMakeLists.txt` impose `target_link_options(ostinati_audio PRIVATE "-Wl,-z,max-page-size=16384")`, vérifié via `llvm-readelf -l` sur toutes les ABIs (`0x4000`).
 - **Stratégie SoundFont hybride (`ADR-005`)** :
   - Banque libre **`TimGM6mb.sf2`** (5,9 Mo, GPLv2) embarquée dans `app/src/main/assets/soundfonts/TimGM6mb.sf2`.
   - Import SAF dès la V1 de n'importe quelle `.sf2` utilisateur (validation RIFF `RIFF....sfbk` sur `Dispatchers.IO`, copie dans `context.filesDir/soundfonts/`).
 
 ---
 
-## 5. Paquets Portables `.ostina` & Social Hors-Ligne Nearby (`P2P_STAR`)
+## 5. Paquets Portables `.ostinati` & Social Hors-Ligne Nearby (`P2P_STAR`)
 
-### 5.1. Format de Paquet Portable `.ostina` (ZIP)
+### 5.1. Format de Paquet Portable `.ostinati` (ZIP)
 
-Une archive `.ostina` (extension enregistrée dans l'`AndroidManifest.xml` pour ouverture directe) contient :
+Une archive `.ostinati` (extension enregistrée dans l'`AndroidManifest.xml` pour ouverture directe) contient :
 - `manifest.json` (`schemaVersion = 1`, `type = "SCORE" | "PLAYLIST"`, métadonnées titre/compositeur/groupe, `PracticePreset` JSON incluant mix, focus, tempo, transposition et boucles nommées).
 - `scores/<uuid>.musicxml` (ainsi que le format source `.mscz` original conservé en parallèle s'il existe).
 
-### 5.2. Protocole Nearby Connections (`fr.antoinehory.ostina.nearby.v1`)
+### 5.2. Protocole Nearby Connections (`fr.antoinehory.ostinati.nearby.v1`)
 
 - **Stratégie** : `Strategy.P2P_STAR` (hôte autoritaire jusqu'à 7–8 pupitres autour de lui en répétition).
 - **Contrôle d'accès & Droits** :
@@ -270,4 +270,4 @@ Une archive `.ostina` (extension enregistrée dans l'`AndroidManifest.xml` pour 
   - **Amis de confiance (`TrustedPeerEntity`)** : chaque appareil génère un `localPeerUuid` stocké dans DataStore (zéro identifiant matériel sensible) ; après un premier échange accepté, l'utilisateur peut marquer le musicien comme « Ami de confiance » pour approbation rapide lors des répétitions suivantes.
 - **Types de Payloads** :
   - `Payload.fromBytes` (JSON `kotlinx.serialization`) : `HandshakeHello`, `PinChallenge`, `PinResponse`, `RoomPolicyUpdate`, `StandSyncCommand` (`scoreSha256`, `measureIndex`, `loopRange`, `tempoRatio`), `TransferAnnouncement`.
-  - `Payload.fromFile` : transfert fiable avec barre de progression des archives `.ostina` (partition ou setlist complète).
+  - `Payload.fromFile` : transfert fiable avec barre de progression des archives `.ostinati` (partition ou setlist complète).

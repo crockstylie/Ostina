@@ -1,4 +1,4 @@
-# ROADMAP.md — Suivi d'Avancement du Projet (V1.0.0 — 6 Lots + Lot 7 v1.1.0 + Lot 8 v1.2.0 & Annexes V2/V3) — Ostina
+# ROADMAP.md — Suivi d'Avancement du Projet (V1.0.0 — 6 Lots + Lot 7 v1.1.0 + Lot 8 v1.2.0 & Annexes V2/V3) — Ostinati
 
 > L'agent IA doit consulter ce fichier avant chaque session, proposer **3 à 5 suggestions** avant d'entamer un nouveau Lot, et ne jamais démarrer le Lot `N+1` avant validation complète des tests unitaires et de la checklist du Lot `N`.
 >
@@ -9,9 +9,9 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
 ---
 
 ## Lot 1 : Socle, Domaine Pur (`ScoreDocument`), Import MusicXML / `.mscz` & Moteurs Natifs Verovio + `tsf.h` (16 Ko)
-- [x] Initialisation du projet Android `fr.antoinehory.ostina` (`gradle/libs.versions.toml`, `app/build.gradle.kts`, `AndroidManifest.xml`, `OstinaApplication`, SDK 37, AGP 9.5.3, Kotlin 2.2.10, R8 global `ADR-010`, `app/src/main/keepRules/rules.keep`)
+- [x] Initialisation du projet Android `fr.antoinehory.ostinati` (`gradle/libs.versions.toml`, `app/build.gradle.kts`, `AndroidManifest.xml`, `OstinatiApplication`, SDK 37, AGP 9.5.3, Kotlin 2.2.10, R8 global `ADR-010`, `app/src/main/keepRules/rules.keep`)
 - [x] Direction Artistique & Assets de démarrage :
-  - [x] `OstinaTheme` (**Obsidienne `#0B0D10` + Limetine `#B4E619`** en mode Sombre, **Papier `#F6F7F4` + Encre `#111317`** en mode Clair)
+  - [x] `OstinatiTheme` (**Obsidienne `#0B0D10` + Limetine `#B4E619`** en mode Sombre, **Papier `#F6F7F4` + Encre `#111317`** en mode Clair)
   - [x] Polices OFL embarquées **Plus Jakarta Sans** (`res/font/*.ttf`, 4 graisses + support `tnum`)
   - [x] Icône adaptative XML (« O » boucle de reprise + points `:` en Limetine sur Obsidienne) & Splash Screen Android 12+ (`core-splashscreen`)
   - [x] SoundFont General MIDI libre embarquée **`TimGM6mb.sf2`** (`app/src/main/assets/soundfonts/TimGM6mb.sf2`, 5,9 Mo, GPLv2)
@@ -24,13 +24,13 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
 - [x] Implémentation V1 des moteurs de référence **`VerovioViewportEngine`** & **`TsfNativeAudioEngine`** (`ADR-015` — suite au rejet terrain du PoC AlphaTab) :
   - [x] Purge complète d'AlphaTab/AlphaSynth et mise en place des squelettes découplés `VerovioViewportEngine`, `VerovioScoreHostView` et `TsfNativeAudioEngine`
   - [x] Intégration **Verovio 100 % offline** (`assets/verovio/` + `WebViewAssetLoader` sans réseau) : gravure vectorielle SVG SMuFL (Papier / Nuit, zoom fluide), génération MIDI (`renderToMIDI`) + `timemap` exacte (`renderToTimemap`), curseur Limetine 60 fps, auto-scroll pupitre anticipé et Tap-to-Seek sur toute mesure
-  - [x] Intégration C/C++ NDK / CMake **`libostina_audio.so` alignée 16 Ko** (`-Wl,-z,max-page-size=16384`) : **TinySoundFont (`tsf.h`)** + **TinyMidiLoader (`tml.h`)** + **AAudio** basse latence + limiteur doux `tanhf` + horloge atomique sans verrou (`ADR-003`)
+  - [x] Intégration C/C++ NDK / CMake **`libostinati_audio.so` alignée 16 Ko** (`-Wl,-z,max-page-size=16384`) : **TinySoundFont (`tsf.h`)** + **TinyMidiLoader (`tml.h`)** + **AAudio** basse latence + limiteur doux `tanhf` + horloge atomique sans verrou (`ADR-003`)
 - [x] `ScoreReaderScreen` V1 (import SAF, Play/Pause/Stop, `CursorTickBadge` isolé 0 recomposition, bascule Papier/Nuit, dialogue `ImportWarning`)
 - [x] Fiabilisation `domain/` & tests unitaires JVM (**16/16 verts**) : `<backup>` multi-voix dans `MusicXmlSerializer`, `MuseScoreParser` (`DIVISIONS = 480`, multi-portées `<Part>`, `<VBox>`, `<Tuplet>`, `<Spanner type="Tie">`, saut canal 10), `MusicXmlParser` (`divisions` propagées, clé stable, `timewise`, `<sound tempo>` direct, `<unpitched>`), `ScoreArchiveExtractorTest` (Zip Slip, `.mxl`, `.mscz` MS4), non-régression sur les 4 `sample_scores/*.xml` + `05_musescore4_piano_polyphony.mscz`
-- [x] Audio C++17 prêt Lot 2 & cycle de vie : `-O3` sans `-ffast-math`, 1 `MTrk` → 1 canal virtuel `tsf.h` (0-based, `MTrk 0` méta ignoré), headroom `-15 dB` / 64 voix, soft-clipper transparent (`0.75..0.98`), `AAUDIO_PERFORMANCE_MODE_NONE` (`burst × 4`), flux paresseux, `AudioFocus`, `ACTION_AUDIO_BECOMING_NOISY`, pause `ON_STOP`, télémétrie `OstinaAudioDiag` (`xRunCount = 0`)
+- [x] Audio C++17 prêt Lot 2 & cycle de vie : `-O3` sans `-ffast-math`, 1 `MTrk` → 1 canal virtuel `tsf.h` (0-based, `MTrk 0` méta ignoré), headroom `-15 dB` / 64 voix, soft-clipper transparent (`0.75..0.98`), `AAUDIO_PERFORMANCE_MODE_NONE` (`burst × 4`), flux paresseux, `AudioFocus`, `ACTION_AUDIO_BECOMING_NOISY`, pause `ON_STOP`, télémétrie `OstinatiAudioDiag` (`xRunCount = 0`)
 - [x] Pagination progressive Verovio (`IntersectionObserver` / `getPageWithElement`, éviction ±8 pages au-delà de 12 pages, normalisation IDs de reprises `-rend\d+`)
 - [x] Build Release R8 global (`:app:assembleRelease` `11,33 Mo` + `:app:bundleRelease` `11,65 Mo`) & vérification ELF 16 Ko (`0x4000`) sur tous les `.so` Release
-- [x] **Jalon critique de fin de Lot 1** : validation terrain `emulator-5554` (Clementi, Joplin `OstinaAudioDiag` `xRunCount = 0` & `maxPeakBeforeLimiter ≤ 0.221`, `.mscz` MuseScore 4)
+- [x] **Jalon critique de fin de Lot 1** : validation terrain `emulator-5554` (Clementi, Joplin `OstinatiAudioDiag` `xRunCount = 0` & `maxPeakBeforeLimiter ≤ 0.221`, `.mscz` MuseScore 4)
 
 ---
 
@@ -93,16 +93,16 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
 
 ---
 
-## Lot 4 : Bibliothèque Room, Groupes, Playlists (Setlists), Paquets `.ostina` & Confort Pupitre
+## Lot 4 : Bibliothèque Room, Groupes, Playlists (Setlists), Paquets `.ostinati` & Confort Pupitre
 - [x] Création de la base Room (`data/local/AppDatabase.kt` v1 + KSP + export schémas JSON) :
   - `ScoreEntity` & `ScoreDao` (métadonnées, chemins fichiers privés, Groupes/Tags, `PracticePreset` JSON sauvegardé automatiquement : mix, focus, tempo, boucles nommées, transposition)
   - `PlaylistEntity`, `PlaylistItemEntity` & `PlaylistDao` (Setlists ordonnées, réorganisation drag & drop / boutons, duplication)
   - `TrustedPeerEntity` & `TrustedPeerDao` (préparé pour Lot 5)
 - [x] Navigation basse épurée à **3 onglets max** (`LIBRARY` / `PLAYLISTS` / `NEARBY`) + `LibraryScreen` (Accueil) & `PlaylistsScreen` (alignés [`UI_UX_SPEC.md`](./UI_UX_SPEC.md) §2.1–2.3) :
-  - `LibraryScreen` : en-tête avec logo vectoriel Double Croissant + compteur tabulaire (accès `SettingsScreen` / `InfoScreen`), recherche instantanée (titre, compositeur, instruments), puces de filtres par **Groupes/Tags** (*Tous*, *Fanfare*, *Médiéval*, *Perso*…), carte Hero « Reprendre la répétition » (`Mes. X / Y` + barre de progression Limetine), liste avec pastilles de presets mémorisés, FAB étendu `＋ Importer` (SAF multi-formats & « Ouvrir avec Ostina »)
+  - `LibraryScreen` : en-tête avec logo vectoriel Double Croissant + compteur tabulaire (accès `SettingsScreen` / `InfoScreen`), recherche instantanée (titre, compositeur, instruments), puces de filtres par **Groupes/Tags** (*Tous*, *Fanfare*, *Médiéval*, *Perso*…), carte Hero « Reprendre la répétition » (`Mes. X / Y` + barre de progression Limetine), liste avec pastilles de presets mémorisés, FAB étendu `＋ Importer` (SAF multi-formats & « Ouvrir avec Ostinati »)
   - `PlaylistsScreen` : bouton pilule `＋ Nouvelle`, cartes Setlist avec badge de groupe, compteur tabulaire (`X morceaux • ~Y min`), aperçu des 3 premiers titres, réorganisation drag & drop / boutons, et CTA pleine largeur **« Lancer sur pupitre → »** (enchaînement fluide depuis `ScoreReaderScreen`)
 - [x] Alignement visuel `ScoreReaderScreen` & `MixerSheet` sur le référentiel UX/UI (§2.4–2.5) : barre haute `48.dp` (Papier/Nuit + verrou anti-touche), ~80 % partition SVG, bandeau boucle active + mini tiroir Tempo (`25..200 %`, Métronome, Décompte `0|1|2`), dock inférieur 1 main (5 emplacements dont Play/Pause rond Limetine `48.dp`), `MixerSheet` plafonné à **~62 % hauteur** (cycle Focus 3 états `FOCUS` / `SOLO` / `Normal`)
-- [x] Export / Import de **paquets portables `.ostina`** (`ScoreFileStorage.kt`, `OstinaPackageManifest.kt`) :
+- [x] Export / Import de **paquets portables `.ostinati`** (`ScoreFileStorage.kt`, `OstinatiPackageManifest.kt`) :
   - Export ZIP d'une partition (+ presets) ou d'une Setlist complète via la feuille de partage système, import sécurisé avec protection Zip Slip
 - [x] Confort Pupitre & Scène :
   - `keepScreenOn` intelligent + **Mode Éco Pupitre** (dimming `120 s` en pause + premier tap non destructif)
@@ -114,19 +114,19 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
   - Option dans `MixerSheet` de synchronisation automatique **`FOCUS` → « Afficher ma voix seule »** (avec bascule 1 tap *Toutes / Voix en Focus*)
   - Pré-calcul à l'import (`ScoreEntity`) de `measureCount`, `estimatedDurationSec` et `instrumentsSummary` pour des cartes Bibliothèque et Setlists instantanées
   - Préchargement en arrière-plan du morceau `N+1` dans l'enchaînement Setlist « Prêt sur pupitre »
-- [x] Tests unitaires JVM (`OstinaPackageTest`, `ZipSlipProtectionTest`, `PracticePresetCodecTest` — **68/68 verts**) + tests instrumentés Room (`AppDatabaseTest` écrit, build Release R8 vert)
+- [x] Tests unitaires JVM (`OstinatiPackageTest`, `ZipSlipProtectionTest`, `PracticePresetCodecTest` — **68/68 verts**) + tests instrumentés Room (`AppDatabaseTest` écrit, build Release R8 vert)
 
 ### Pré-Lot 5 : Stockage Hybride sans Perte, Import en Lot (99+ morceaux) & Expressivité Audio
 - [x] **Stockage hybride sans perte** : conserver le fichier source original intact (`.mscz`/`.mscx`/`.mxl`/`.musicxml`) + un cache MusicXML canonique généré à l'import pour une ouverture instantanée (évite toute perte sur `.mscz/.mscx` et tout re-parsing inutile)
 - [x] **Importeur en lot (99+ partitions en 1 fois)** :
   - Sélection multiple SAF (`OpenMultipleDocuments`) **et** import d'un dossier complet SAF (`OpenDocumentTree`) ignorant les fichiers non musicaux
-  - Support des archives `.zip`/`.ostina` multi-partitions
+  - Support des archives `.zip`/`.ostinati` multi-partitions
   - Barre de progression (`Import X / 99…`) et **rapport récapitulatif** (`importés • doublons ignorés • erreurs` avec détail consultable)
   - Options avant/pendant l'import : **tag de groupe commun** et **case « Regrouper dans une nouvelle Setlist »**
 - [x] **Déduplication SHA-256 & Migration Room v1 → v2** :
   - Colonne `content_hash` dans `ScoreEntity` (indexée) + colonne optionnelle `cached_xml_path` (cache MusicXML canonique)
   - Migration explicite Room `MIGRATION_1_2` + schéma JSON `2.json` exporté + test `AppDatabaseTest` (jamais de `fallbackToDestructiveMigration`)
-- [x] **Correctif nuances MIDI CC11 (`ostina_audio_engine.cpp`) & Expressivité** :
+- [x] **Correctif nuances MIDI CC11 (`ostinati_audio_engine.cpp`) & Expressivité** :
   - Découpler `midiTrackExpression_[vt]` (`TML_EXPRESSION_MSB`, CC 11) de `smoothedGain_[vt]` afin d'appliquer `midiTrackVolume_[vt] * midiTrackExpression_[vt] * smoothedGain_[vt]` sans écraser ni les nuances/crescendos ni le Mixer/Focus
   - Vérification des options MIDI Verovio (`index.html`) et test de non-régression sur les nuances/vélocités (`04_test_notation_osmd_all.xml` et une partition avec `<dynamics>`/`<wedge>`)
 
@@ -136,11 +136,11 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
 - [x] Intégration `com.google.android.gms:play-services-nearby:19.3.0` + `kotlinx-coroutines-play-services:1.11.0`
 - [x] Couche `data/nearby/` :
   - `NearbyPermissions` : permissions Android 10–16 pédagogiques (`neverForLocation` API 31+, zéro GPS requis sur Android 12+)
-  - `NearbyProtocol` (codec pur Kotlin `MiniJson`, zéro réflexion R8), `NearbyTransport` (`Strategy.P2P_STAR`, `fr.antoinehory.ostina.nearby.v1`), `InMemoryNearbyTransport` (loopback JVM)
-  - `NearbySessionController` autoritaire : salons **Ouvert** ou **Privé (PIN Limetine 4 chiffres)**, droits **Lecture seule (Chef)** ou **Collaboratif (Écriture)**, transfert de partitions/setlists/groupes/bibliothèque `.ostina` avec barre de progression (`Payload.fromFile`), **Synchro Pupitre** (morceau actif, mesure, boucle A/B, tempo) et **reconnexion douce aux micro-coupures**
+  - `NearbyProtocol` (codec pur Kotlin `MiniJson`, zéro réflexion R8), `NearbyTransport` (`Strategy.P2P_STAR`, `fr.antoinehory.ostinati.nearby.v1`), `InMemoryNearbyTransport` (loopback JVM)
+  - `NearbySessionController` autoritaire : salons **Ouvert** ou **Privé (PIN Limetine 4 chiffres)**, droits **Lecture seule (Chef)** ou **Collaboratif (Écriture)**, transfert de partitions/setlists/groupes/bibliothèque `.ostinati` avec barre de progression (`Payload.fromFile`), **Synchro Pupitre** (morceau actif, mesure, boucle A/B, tempo) et **reconnexion douce aux micro-coupures**
   - **Transfert différentiel (Delta Sync via SHA-256)** : échange des `content_hash` à la connexion pour ne transférer que les partitions manquantes chez chaque musicien
   - **Profil musicien local** (« Nom • Instrument ») exploité dans le salon et dans le carnet local d'**Amis de confiance** (`TrustedPeerEntity`)
-- [x] **Sauvegarde complète, Export granulaire & Restauration 1 clic (`.ostina` / `.zip` — Local, Google Drive & Nearby)** :
+- [x] **Sauvegarde complète, Export granulaire & Restauration 1 clic (`.ostinati` / `.zip` — Local, Google Drive & Nearby)** :
   - Export granulaire vers fichier (feuille de partage SAF → téléphone ou Google Drive) **ou** transfert Nearby : **Partition seule**, **Setlist**, **Groupe complet** (partitions + setlists du groupe), ou **Bibliothèque complète** (toutes les partitions originales intactes, groupes, setlists & ordre, **favoris `is_favorite`**, presets `PracticePreset`, et carnet `TrustedPeerEntity`)
   - Restauration complète sans perte en 1 import (détection automatique du type d'archive, déduplication SHA-256, recréation des groupes/setlists/favoris/presets/amis et régénération du cache MusicXML canonique)
   - **Affectation au groupe parent à la réception** : conserver automatiquement le groupe de l'expéditeur dans les onglets Bibliothèque et Setlists
@@ -148,38 +148,38 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
   - En-tête *Pupitre Local* + badge Limetine `100 % Hors-ligne • Nearby P2P`, switch segmenté **`Créer un pupitre` | `Rejoindre`**
   - Carte Code PIN géant Limetine tabulaire (`4 8 2 1`) + bascule rapide `🔒 Privé (PIN)` / `🔓 Ouvert`
   - Sélecteur **`Chef (Lecture seule)`** vs **`Collaboratif (Écriture)`**, switch **Synchro Pupitre** (pilule discrète **`Synchronisé avec [Chef]`** dans le lecteur avec **pause synchro locale en 1 tap** et bouton **`↻ Rejoindre`**), liste des musiciens connectés avec profil *Nom • Instrument* + badge `Ami de confiance ✓` (Room) et CTA bas **`Partager…`** (*Partition / Setlist / Groupe / Bibliothèque*)
-- [x] Tests unitaires JVM de protocole (`NearbyProtocolTest`), sauvegarde/restauration complète (`OstinaBackupRestoreTest`) et loopback bout en bout hôte ↔ 2 clients (`NearbyLoopbackTest`) — **80/80 verts**, `:app:assembleRelease` R8 & `:app:assembleDebug` verts
+- [x] Tests unitaires JVM de protocole (`NearbyProtocolTest`), sauvegarde/restauration complète (`OstinatiBackupRestoreTest`) et loopback bout en bout hôte ↔ 2 clients (`NearbyLoopbackTest`) — **80/80 verts**, `:app:assembleRelease` R8 & `:app:assembleDebug` verts
 
 ### Affinements Lot 5 / Pré-Lot 6 (Retours terrain & Finition Nearby)
-- [x] **Découpler Sauvegardes/Exports des permissions Nearby** : ne jamais exiger les permissions Bluetooth/Wi-Fi pour exporter ou sauvegarder une partition/setlist/groupe/bibliothèque en fichier `.ostina` (les permissions Nearby ne bloquent que la radio P2P)
+- [x] **Découpler Sauvegardes/Exports des permissions Nearby** : ne jamais exiger les permissions Bluetooth/Wi-Fi pour exporter ou sauvegarder une partition/setlist/groupe/bibliothèque en fichier `.ostinati` (les permissions Nearby ne bloquent que la radio P2P)
 - [x] **Correctif clavier (IME) sur `NearbyLobbyScreen`** : ajouter `imePadding()` / défilement automatique (`BringIntoViewRequester`) sur le profil musicien (*Nom • Instrument*) et le nom du salon pour que les champs restent visibles au-dessus du clavier
-- [x] **Sélection explicite dans `ShareOrBackupDialog`** : sélecteur à 4 onglets (*Partitions / Setlists / Groupes / Sauvegarde*) permettant de choisir précisément quelle partition, setlist ou groupe envoyer via Nearby ou exporter en `.ostina`
+- [x] **Sélection explicite dans `ShareOrBackupDialog`** : sélecteur à 4 onglets (*Partitions / Setlists / Groupes / Sauvegarde*) permettant de choisir précisément quelle partition, setlist ou groupe envoyer via Nearby ou exporter en `.ostinati`
 - [x] **Synchro Pupitre branchée sur `ScoreReaderViewModel`** : relier `NearbyUiEvent.SyncReceived` dans `MainActivity` / `ScoreReaderViewModel.applyNearbySync` pour ouvrir le bon morceau (`activeScoreHash`), sauter à la mesure, appliquer la boucle A/B et ajuster le tempo quand le Chef pilote
-- [x] **Persistance du profil musicien & réglages du salon** : `OstinaPreferences` (DataStore Preferences `1.3.0`) persistant `peerId`, *Nom • Instrument*, nom du salon, mode Privé/Ouvert et rôle Chef/Collab
+- [x] **Persistance du profil musicien & réglages du salon** : `OstinatiPreferences` (DataStore Preferences `1.3.0`) persistant `peerId`, *Nom • Instrument*, nom du salon, mode Privé/Ouvert et rôle Chef/Collab
 - [x] **Nettoyage & UX Nearby** : `NearbyPlaceholderScreen.kt` supprimé, personnalisation du nom du salon ajoutée, et carnet des **Amis de confiance** affiché même hors session (avec retrait)
-- [x] **Robustesse `GoogleNearbyTransport` & `NearbySessionController`** : purge automatique des fichiers temporaires `ostina_send_*.ostina` après transfert/échec/arrêt et reconnexion douce bornée à **3 tentatives** (`MAX_RECONNECT_ATTEMPTS = 3`)
+- [x] **Robustesse `GoogleNearbyTransport` & `NearbySessionController`** : purge automatique des fichiers temporaires `ostinati_send_*.ostinati` après transfert/échec/arrêt et reconnexion douce bornée à **3 tentatives** (`MAX_RECONNECT_ATTEMPTS = 3`)
 - [x] **Bonus Bibliothèque & Setlists** : renommage atomique d'un groupe (`ScoreDao` + `PlaylistDao` en `@Transaction`) et d'une setlist (`PlaylistsScreen`), plus bascule dynamique **`Tout / Aucun`** dans `LibraryScreen`
 
 ---
 
 ## Lot 6 : Finition, i18n (5 Langues), `ShareScreen`, `SettingsScreen`, `InfoScreen` & Générateur Play Store
 - [x] **Navigation basse à 4 onglets & `ShareScreen` dédié** (entre *Setlists* et *Nearby*) :
-  - Extraire l'interface de partage / export `.ostina` de `NearbyLobbyScreen` vers un écran dédié et clair (`ShareScreen` : *Partition / Setlist / Groupe / Sauvegarde complète* avec action directe *Exporter `.ostina`* ou *Envoyer via Nearby* si session active)
+  - Extraire l'interface de partage / export `.ostinati` de `NearbyLobbyScreen` vers un écran dédié et clair (`ShareScreen` : *Partition / Setlist / Groupe / Sauvegarde complète* avec action directe *Exporter `.ostinati`* ou *Envoyer via Nearby* si session active)
   - Alléger `NearbyLobbyScreen` pour qu'il reste focalisé à 100 % sur la session P2P (*Créer / Rejoindre*, PIN, rôle, synchro, participants, amis de confiance)
-- [x] `SettingsScreen` complet (DataStore Preferences via `OstinaPreferences.kt`) :
+- [x] `SettingsScreen` complet (DataStore Preferences via `OstinatiPreferences.kt`) :
   - **Aperçu instantané des thèmes** : mini carte de prévisualisation en direct (*Obsidienne / Clair* + *Papier / Nuit*) en haut de l'écran
   - **Profil musicien centralisé** : déplacer la configuration *Nom • Instrument* depuis `NearbyLobbyScreen` vers `SettingsScreen`, avec **sélecteur prérempli réutilisant `InstrumentCatalog`** (30 instruments / 5 familles + recherche + champ libre optionnel) et **icônes vectorielles XML par famille** (`res/drawable/ic_instrument_*.xml` : Cuivres, Bois, Cordes, Clavier/Pincés, Voix — léger, zéro dépendance tierce)
   - **Affichage & Thèmes** : thème UI (`Sombre Obsidienne` / `Clair` / `Système`), thème partition par défaut (`Papier` / `Nuit`), zoom par défaut, auto-scroll anticipé ON/OFF
   - **Pupitre & Batterie** : **garder l'écran allumé (`keepScreenOn`)** sur le lecteur, **Mode Éco Pupitre / économie de batterie** (dimming auto `screenBrightness = 0.15f` après `120 s` en pause + 1er tap non destructif, curseur à `0 FPS` au repos), verrou anti-touche
   - **Audio & Travail** : gestion `.sf2` (import, sélection, suppression, **taille affichée en Mo**) + bouton **Test rapide (`La 440`)** pour valider le son après import + **bouton d'accès / installation 1 clic vers une SoundFont open source supérieure** (ex. *GeneralUser GS* ~30 Mo / *FluidR3_GM* ~140 Mo / *MuseScore General* — via lien navigateur externe + import SAF pour conserver zéro permission `INTERNET`), niveau de ducking Focus par défaut (`-6..-24 dB`), décompte (`0 | 1 | 2` mesures) & volume métronome par défaut, préférence enharmonique par défaut (`Auto | ♯ | ♭`), mapping pédale Bluetooth HID
-  - **Sauvegardes & Restauration** : section dédiée dans `SettingsScreen` pour **exporter la bibliothèque complète (`.ostina`)**, **exporter un groupe**, **restaurer une sauvegarde**, afficher la date du dernier export et un **rappel doux** (pastille Limetine si > 30 jours sans export ou ≥ 10 partitions sans sauvegarde)
+  - **Sauvegardes & Restauration** : section dédiée dans `SettingsScreen` pour **exporter la bibliothèque complète (`.ostinati`)**, **exporter un groupe**, **restaurer une sauvegarde**, afficher la date du dernier export et un **rappel doux** (pastille Limetine si > 30 jours sans export ou ≥ 10 partitions sans sauvegarde)
   - **Langue** : sélecteur in-app (`SYS | FR | EN | DE | ES | PT`)
   - **Réinitialisation propre** : bouton discret *Réinitialiser les réglages* (DataStore uniquement, confirmation requise, sans toucher à la bibliothèque Room)
 - [x] **Confort Bibliothèque & Setlists (retours utilisateur Lot 5)** :
   - [x] **Renommer un groupe et/ou une setlist** (mise à jour atomique en base Room sur `scores.group_tag` et `playlists.group_tag` / `playlists.name` — livré dans Affinements Lot 5)
   - [x] **Tout sélectionner / Tout désélectionner** (bascule intelligente `Tout / Aucun` dans `LibraryScreen` — livré dans Affinements Lot 5)
 - [x] `InfoScreen` (même gabarit et standard que les autres applis d'Antoine « Crock » Hory, ex. **Green Bee Darts**) :
-  - Liens `antoinehory.fr`, `contact@antoinehory.fr`, soutien PayPal (`paypal.me/kuroku`), notation 5 ⭐ Play Store (`fr.antoinehory.ostina`), catalogue `pub:Crock`, 6 icônes vectorielles XML réseaux sociaux, version dynamique (`BuildConfig.VERSION_NAME`), résumé confidentialité **100 % offline**, mention licence **GNU GPLv3** & crédits open source (Verovio LGPLv3, TinySoundFont MIT, TinyMidiLoader ZLIB, `TimGM6mb.sf2` GPLv2, Plus Jakarta Sans OFL)
+  - Liens `antoinehory.fr`, `contact@antoinehory.fr`, soutien PayPal (`paypal.me/kuroku`), notation 5 ⭐ Play Store (`fr.antoinehory.ostinati`), catalogue `pub:Crock`, 6 icônes vectorielles XML réseaux sociaux, version dynamique (`BuildConfig.VERSION_NAME`), résumé confidentialité **100 % offline**, mention licence **GNU GPLv3** & crédits open source (Verovio LGPLv3, TinySoundFont MIT, TinyMidiLoader ZLIB, `TimGM6mb.sf2` GPLv2, Plus Jakarta Sans OFL)
 - [x] Traduction intégrale en **5 langues** : `values/` (EN défaut), `values-fr/`, `values-de/`, `values-es/`, `values-pt/` + `res/xml/locales_config.xml` + `LocaleHelper`
 - [x] Suite JVM générateur Play Store `app/src/test/.../tools/` + tâche Gradle `./gradlew :app:generatePlayStoreAssets` (basée visuellement sur [`UI_UX_SPEC.md`](./UI_UX_SPEC.md) & [`UI_UX_PROTOTYPE.html`](./UI_UX_PROTOTYPE.html)) :
   - `PlayStoreGraphicsRenderer` : mode préservation des artworks HD + génération de l'icône `512×512`, bannière `1024×500`, **5 screenshots marketing `1080×1920` × 5 langues** (`en-US`, `fr-FR`, `de-DE`, `es-ES`, `pt-PT`) et 5 planches de revue
@@ -247,19 +247,19 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
 - [ ] **Transpositions complexes & changements d'instrument en cours de morceau** :
   - Parser dans `MuseScoreParser.kt` les clés octaviées (`G8va`, `G8vb`, `F8vb` → `<clef-octave-change>`), `<Spanner type="Ottava">` et vérifier `<KeySig>` concert vs écrit (MS3 `<accidental>` vs MS4 `<concertKey>`) + `<transposeChromatic>`/`<transposeDiatonic>`/`<tpc2>`
   - Normaliser en pré-traitement MusicXML pur Kotlin les changements de `<attributes><transpose>` après la mesure 1 ainsi que `<sound transpose="..."/>` (vérifié sur Verovio `6.5.0` : Verovio ignore `<transpose>` au-delà de la mesure 1 et `<sound transpose/>`, générant jusqu'à 7 demi-tons d'écart)
-- [ ] **Fiabilisation canaux MIDI > 16 & drapeau batterie sur grands conducteurs** : empêcher qu'une piste mélodique d'un conducteur 23 pistes ne soit classée `trackIsDrum = true` dans `smf_track_parser.h` / `ostina_audio_engine.cpp` en cas de collision canal 10, et filtrer les CC/RPN parasites (`Bank Select` inexistant, tuning/pitch bend résiduels non réinitialisés) dans `applyMidiEvent`
-- [ ] **Polyphonie & Headroom C++ pour grands ensembles (`ostina_audio_engine.cpp`)** : porter `kMaxVoices` de `64` à **`160`** pour supprimer le vol de voix sur 23 pistes tutti (presets multi-couches `TimGM6mb.sf2`), et adapter dynamiquement le headroom global selon `musicalTrackCount` (`-15 dB` ≤ 8 pistes, progressif jusqu'à `-20 dB` au-delà de 16 pistes) afin d'éviter toute saturation/intermodulation
-- [ ] **Diagnostic terrain `OstinaHarmonieDiag` (debug)** : journaliser au chargement (hors thread RT) un résumé concis par piste (nom, clé, `<transpose>`, canal MIDI, programme GM, `isDrum`, plage MIDI min/max) pour diagnostiquer instantanément tout conducteur atypique (`.mscz` ou `.musicxml`) + test JVM synthétique « harmonie 23 pistes »
+- [ ] **Fiabilisation canaux MIDI > 16 & drapeau batterie sur grands conducteurs** : empêcher qu'une piste mélodique d'un conducteur 23 pistes ne soit classée `trackIsDrum = true` dans `smf_track_parser.h` / `ostinati_audio_engine.cpp` en cas de collision canal 10, et filtrer les CC/RPN parasites (`Bank Select` inexistant, tuning/pitch bend résiduels non réinitialisés) dans `applyMidiEvent`
+- [ ] **Polyphonie & Headroom C++ pour grands ensembles (`ostinati_audio_engine.cpp`)** : porter `kMaxVoices` de `64` à **`160`** pour supprimer le vol de voix sur 23 pistes tutti (presets multi-couches `TimGM6mb.sf2`), et adapter dynamiquement le headroom global selon `musicalTrackCount` (`-15 dB` ≤ 8 pistes, progressif jusqu'à `-20 dB` au-delà de 16 pistes) afin d'éviter toute saturation/intermodulation
+- [ ] **Diagnostic terrain `OstinatiHarmonieDiag` (debug)** : journaliser au chargement (hors thread RT) un résumé concis par piste (nom, clé, `<transpose>`, canal MIDI, programme GM, `isDrum`, plage MIDI min/max) pour diagnostiquer instantanément tout conducteur atypique (`.mscz` ou `.musicxml`) + test JVM synthétique « harmonie 23 pistes »
 
 ### 8.3. Synchronisation Audio / Affichage Haute Précision (Fanfare Multi-Voix, Vue Filtrée & Latence Bluetooth)
-- [ ] **Compensation de latence Bluetooth A2DP (`ostina_audio_engine.cpp`)** : lever le plafond trop restrictif `maxInFlight = max(bufferCapacityFrames_ * 2, bufferSizeFrames_)` (~40–80 ms) jusqu'à `0.5 s` (`sampleRate_ * 0.5`) pour suivre réellement la latence Bluetooth (`150–300 ms`), et ajouter un **réglage fin d'offset audio/curseur (`-250 ms .. +250 ms`)** dans `SettingsScreen` / `OstinaPreferences` avec **boutons rapides `0 ms` / `-120 ms` / `-180 ms`** et affichage de la latence brute estimée (zéro re-gravure Verovio)
+- [ ] **Compensation de latence Bluetooth A2DP (`ostinati_audio_engine.cpp`)** : lever le plafond trop restrictif `maxInFlight = max(bufferCapacityFrames_ * 2, bufferSizeFrames_)` (~40–80 ms) jusqu'à `0.5 s` (`sampleRate_ * 0.5`) pour suivre réellement la latence Bluetooth (`150–300 ms`), et ajouter un **réglage fin d'offset audio/curseur (`-250 ms .. +250 ms`)** dans `SettingsScreen` / `OstinatiPreferences` avec **boutons rapides `0 ms` / `-120 ms` / `-180 ms`** et affichage de la latence brute estimée (zéro re-gravure Verovio)
 - [ ] **Synchro note-à-note préservée en vue filtrée (`assets/verovio/index.html`)** : dans `relayoutSvgOnly` (`isFiltered = true`), ne plus vider `ev.noteIds = []` (qui faisait basculer sur une interpolation linéaire par mesure) ; ré-associer les événements du `timemap` complet aux notes du SVG filtré par `(measureIndex, relQ)`
 - [ ] **Boucle curseur unifiée sans double polling (`VerovioScoreHostView.kt` & `TsfNativeAudioEngine.kt`)** : éliminer le cumul de latence des deux boucles `delay(20 ms)` + `delay(25 ms)` au profit d'un rafraîchissement cadencé `withFrameNanos` (throttlé ~30–40 Hz, `0 FPS` en pause) lisant directement l'horloge native
 - [ ] **Élimination des micro-gels de changement de page sur 15–23 voix (`assets/verovio/index.html`)** : pré-rendre la page `N+1` de manière anticipée/asynchrone dès la seconde moitié de la page `N` et limiter `cachePageGeometry()` aux seuls éléments référencés par `cursorEvents` (éviter 1 000+ reflows `getBoundingClientRect()` synchrones en plein jeu)
 
 ### 8.4. Boucle A/B : Slider Unique à 2 Curseurs (`RangeSlider`) Limetine
 - [ ] Remplacer les deux `Slider` séparés (début / fin) dans `LoopSheet` (`ui/reader/LoopBarOverlay.kt`) par un **unique `RangeSlider` Material 3** (`value = startM.toFloat()..endM.toFloat()`, `valueRange = 0f..safeMaxMeasure.toFloat()`)
-- [ ] Appliquer les couleurs de piste explicites : **plage active entre les 2 curseurs en Limetine (`OstinaColors.Limetine`)**, zones hors boucle neutres (`MaterialTheme.colorScheme.outlineVariant`), poignées en Limetine
+- [ ] Appliquer les couleurs de piste explicites : **plage active entre les 2 curseurs en Limetine (`OstinatiColors.Limetine`)**, zones hors boucle neutres (`MaterialTheme.colorScheme.outlineVariant`), poignées en Limetine
 - [ ] Conserver l'affichage tabulaire (`tnum`) `M.A – M.B` (+ nombre de mesures), autoriser `A == B` (boucle 1 mesure), ajouter un bouton **Réinitialiser** (toute la partition) et placer les micro-boutons `− / +` directement sous chaque extrémité (`M.A` / `M.B`) avec retour haptique léger pour ajuster à la mesure près sur les longs conducteurs (100+ mesures)
 
 ### 8.5. Modale Complète Scrollable pour le Contenu d'une Setlist (`PlaylistsScreen.kt`)
@@ -268,21 +268,21 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
 - [ ] Fixer en bas de la modale (au-dessus des insets `navigationBarsPadding()`) le bouton CTA pleine largeur Limetine **« Lancer sur pupitre → »**
 
 ### 8.6. Contrôles Écouteurs Bluetooth (`MediaSession` Play / Pause / Suivant / Précédent)
-- [ ] Créer `data/engine/OstinaMediaSessionController.kt` adossé à **`android.media.session.MediaSession`** (natif API 29+, zéro dépendance externe supplémentaire), isolé hors `domain/`
+- [ ] Créer `data/engine/OstinatiMediaSessionController.kt` adossé à **`android.media.session.MediaSession`** (natif API 29+, zéro dépendance externe supplémentaire), isolé hors `domain/`
 - [ ] Activer la `MediaSession` tant que le lecteur est ouvert, synchroniser `PlaybackState` (`PLAYING` / `PAUSED` / `STOPPED`) et `MediaMetadata` (titre + compositeur de la partition active)
 - [ ] Router les commandes AVRCP des écouteurs Bluetooth :
   - `onPlay()` / `onPause()` / `onStop()` / `KEYCODE_HEADSETHOOK` / `KEYCODE_MEDIA_PLAY_PAUSE` → lecture / pause / arrêt
   - `onSkipToNext()` / `KEYCODE_MEDIA_NEXT` → **morceau suivant** dans la Setlist (si active, sinon repère de section suivant)
   - `onSkipToPrevious()` / `KEYCODE_MEDIA_PREVIOUS` → retour début du morceau si > 3 s écoulées, sinon **morceau précédent** dans la Setlist
-- [ ] Compléter `PedalKeyHandler.kt` avec `KEYCODE_MEDIA_PLAY`, `KEYCODE_MEDIA_PAUSE`, `KEYCODE_MEDIA_NEXT`, `KEYCODE_MEDIA_PREVIOUS`, `KEYCODE_HEADSETHOOK`, ajouter un réglage d'activation (ON par défaut) dans `SettingsScreen` / `OstinaPreferences`, et libérer proprement la session à la fermeture du lecteur
+- [ ] Compléter `PedalKeyHandler.kt` avec `KEYCODE_MEDIA_PLAY`, `KEYCODE_MEDIA_PAUSE`, `KEYCODE_MEDIA_NEXT`, `KEYCODE_MEDIA_PREVIOUS`, `KEYCODE_HEADSETHOOK`, ajouter un réglage d'activation (ON par défaut) dans `SettingsScreen` / `OstinatiPreferences`, et libérer proprement la session à la fermeture du lecteur
 
 ### 8.7. Métronome Autonome (Standalone) & Sons Batterie SoundFont (Temps 1 / Autres Temps)
 - [ ] **Domaine pur (`domain/playback/`)** : créer `MetronomeSoundCatalog.kt` (Clic synthétique classique par défaut + sélection musicale curatée de sons batterie GM — Woodblock aigu `76`/grave `77`, Rimshot `37`, Claves `75`, Cowbell `56`, Charley fermé `42`/pédale `44`, Shaker `69`, Triangle `80`, Caisse claire `38`, Grosse caisse `36`, Bongos `60`/`61` — + catalogue GM complet `35..81` dépliable) et `TapTempoCalculator.kt` (moyenne glissante 4–6 taps, reset auto après 2 s)
-- [ ] **Moteur C++ AAudio (`ostina_audio_engine.h/.cpp`, `jni_bridge.cpp`, `TsfNativeAudioEngine.kt`, `ScoreAudioEngine`)** :
+- [ ] **Moteur C++ AAudio (`ostinati_audio_engine.h/.cpp`, `jni_bridge.cpp`, `TsfNativeAudioEngine.kt`, `ScoreAudioEngine`)** :
   - Pré-allouer hors thread RT un canal virtuel dédié `kMetronomeDrumChannel = kMaxVirtualTracks` (`flag_mididrums = 1`, banque 128 de la `.sf2` active — zéro sample WAV supplémentaire, 0 octet en plus dans l'APK)
   - Supporter `setMetronomeSounds(accentKey: Int, beatKey: Int)` (`-1` = clic PCM synthétique, `35..81` = note batterie SoundFont GM) partagé entre le **métronome autonome**, le **métronome du lecteur** et le **décompte**, ainsi que `previewMetronomeSound(soundKey)` (pré-écoute au tap)
   - Implémenter le mode **Métronome Autonome `sample-accurate`** (`startStandaloneMetronome(bpm, beatsPerBar, beatUnit, subdivision)`, `updateStandaloneMetronome(...)`, `stopStandaloneMetronome()`) publiant sans verrou `currentStandaloneBeatAtomic` (animation des pastilles à 60 fps)
-- [ ] **UI (`ui/metronome/MetronomeScreen.kt` + persistance `OstinaPreferences`)** :
+- [ ] **UI (`ui/metronome/MetronomeScreen.kt` + persistance `OstinatiPreferences`)** :
   - Accès en 1 tap depuis l'en-tête de `LibraryScreen` (icône Métronome aux côtés de Paramètres/Infos, sans surcharger la barre basse) et raccourci depuis `LoopSheet`
   - Interface pupitre Obsidienne & Limetine : pastilles de temps animées (Temps 1 Limetine, tap sur une pastille pour basculer Accentué / Normal / Muet) + pulsation visuelle discrète autour du BPM, BPM géant tabulaire (`tnum`) `30..260 BPM` + `−5 / −1 / +1 / +5` + **Tap Tempo**, volume métronome dédié mémorisé séparément du mixer, chiffrages (`2/4`, `3/4`, `4/4`, `5/4`, `6/8`, `7/8`, `9/8`, `12/8`), subdivisions (noire / croche / triolet / double-croche), sélecteur indépendant **Son Temps 1** / **Son Autres temps** (`Clic PCM synthétique` `-1` par défaut, badge `SF2` sur sons SoundFont) avec pré-écoute instantanée + nom de la SoundFont active, coupure propre à l'ouverture d'une lecture partition, bouton rond central Limetine Démarrer/Arrêter, `keepScreenOn` actif en marche
 
@@ -302,7 +302,7 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
 ## Annexes — Évolutions Post-V1 (Ne pas implémenter en V1)
 
 ### V2 — Annotations Pupitre & Édition Légère
-- [ ] Couche d'annotations pupitre (doigtés, respirations, coups d'archet, surlignages) sauvegardée dans `.ostina`
+- [ ] Couche d'annotations pupitre (doigtés, respirations, coups d'archet, surlignages) sauvegardée dans `.ostinati`
 - [ ] Éditeur léger de partitions directement sur `ScoreDocument` (correction de notes, ajout de mesures, export `.musicxml`)
 
 ### V3 — Générateur de Partition à l'Écoute (100 % Offline)

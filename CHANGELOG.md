@@ -1,9 +1,14 @@
-# 📋 Changelog — Ostina
+# 📋 Changelog — Ostinati
 
 Toutes les modifications notables apportées à ce projet sont documentées dans ce fichier.
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/).
 
 ---
+
+## [Unreleased] - Rebranding complet « Ostina » → « Ostinati »
+- Renommage intégral en **Ostinati** : `applicationId`/`namespace` `fr.antoinehory.ostinati`, format portable `.ostinati`, bibliothèque native `libostinati_audio.so`, pont JNI, base Room `ostinati.db`, DataStore `ostinati_preferences`, service Nearby `fr.antoinehory.ostinati.nearby.v1`, classes et ressources internes `Ostinati*`.
+- Régénération du wordmark vectoriel **Ostinati** dans `ic_splash_logo.xml` depuis `plus_jakarta_sans_bold.ttf` (emblème adaptatif « O » inchangé).
+- Régénération des textes, notes de version (`<= 500` car. / locale) et visuels Play Store (`OSTINATI V1.2`, titre allemand `Ostinati — Offline-Notenpult`).
 
 ## [1.2.0] - Lot 8 Clôturé (Percussions officielles, Conducteurs 23+ voix, Synchro Bluetooth, Métronome autonome & Ergonomie pupitre)
 - **Percussions officielles Verovio (`ADR-020`)** :
@@ -14,7 +19,7 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 - **Grands conducteurs d'harmonie 23+ pistes** :
   - `MuseScoreParser` supporte les anacrouses `<Measure len="a/b">`, `<Rest><duration>a/b</duration>`, `<location><fractions>` (`<forward>`), et les clés octaviées (`G8va`/`G8vb`/`F8vb`).
   - `MusicXmlTransposeNormalizer` normalise les changements `<transpose>` après la mesure 1 et `<sound transpose="..."/>` ignorés par Verovio `6.5.0`.
-  - Moteur C++ AAudio : `kMaxVoices = 160`, headroom adaptatif (`-15 dB` ≤ 8 pistes → `-20 dB` > 16 pistes), filtrage `Bank Select` parasites et diagnostic `OstinaHarmonieDiag`.
+  - Moteur C++ AAudio : `kMaxVoices = 160`, headroom adaptatif (`-15 dB` ≤ 8 pistes → `-20 dB` > 16 pistes), filtrage `Bank Select` parasites et diagnostic `OstinatiHarmonieDiag`.
 - **Synchro audio / affichage & latence Bluetooth A2DP** :
   - Plafond `maxInFlight` relevé à `0.5 s` + offset fin `-250..+250 ms` dans `SettingsScreen` (boutons rapides `0 ms / -120 ms / -180 ms` + latence brute AAudio).
   - Boucle curseur `withFrameNanos` unifiée, ré-association `timemap` en vue filtrée, `cachePageGeometry()` ciblé et pré-rendu asynchrone de la page `N+1`.
@@ -23,7 +28,7 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
   - `PlaylistsScreen` remplace le `Toast` par une `ModalBottomSheet` (`SetlistDetailSheet`) scrollable avec bouton CTA fixe Limetine et lancement direct au morceau touché.
   - `LibraryScreen` remplace le champ de recherche permanent par un bouton icône Loupe dépliable (`AnimatedVisibility` + `FocusRequester`) et un placeholder 1 ligne dans les 5 langues.
 - **Contrôles écouteurs Bluetooth (`MediaSession`) & Métronome autonome** :
-  - `OstinaMediaSessionController` (API 29+ natif) + touches média AVRCP dans `PedalKeyHandler`.
+  - `OstinatiMediaSessionController` (API 29+ natif) + touches média AVRCP dans `PedalKeyHandler`.
   - Nouvel écran `MetronomeScreen` (horloge `sample-accurate` C++ AAudio, canal virtuel batterie dédié `kMetronomeDrumChannel`, sons GM de la `.sf2` active + clic synthétique par défaut, Tap Tempo, volume dédié, pastilles Accentué/Normal/Muet, `keepScreenOn`).
 - **Version `1.2.0` (`versionCode = 3`)** : traductions 5 langues, tests unitaires JVM `Lot8RegressionTest`, assets Play Store régénérés et build Release R8 global.
 
@@ -36,7 +41,7 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
   - Cartes pistes en **accordéon fluide** (`animateContentSize` + `AnimatedVisibility`) repliées sur 1 ligne compacte (`~48.dp`) quand masquées.
   - État vide non destructif sur `ScoreReaderScreen` lorsque toutes les pistes sont masquées (audio préservé).
 - **Chargement progressif Verovio sans flash blanc (`ADR-019`)** :
-  - `ScoreLoadingStage` exposé via `ScoreViewportEngine` / `OstinaBridge.onLoadingStage`.
+  - `ScoreLoadingStage` exposé via `ScoreViewportEngine` / `OstinatiBridge.onLoadingStage`.
   - Fond `WebView` immédiatement synchronisé sur `SheetThemeMode` (`?theme=PAPER|NIGHT`), texte brut `"Loading Verovio..."` supprimé et étapes WASM découpées de façon asynchrone (`requestAnimationFrame` + `setTimeout(0)`).
   - Overlay Compose **`ScoreEngravingOverlay`** : portées squelettes animées (shimmer déclenché après `150 ms`, coupé à `0 FPS` dès `READY`), barre Limetine par étape, message rassurant `> 2,5 s` et fondu sortant `graphicsLayer`.
 - **Icônes vectorielles individuelles d'instruments (`ADR-019`)** :
@@ -52,15 +57,15 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ## [1.0.0] - Lot 6 Clôturé (Finition, 4 onglets, `ShareScreen`, `SettingsScreen`, `InfoScreen`, i18n 5 langues & Play Store)
 - **Navigation basse à 4 onglets & `ShareScreen` dédié** :
-  - Nouvel onglet `SHARE` (*Partage*) entre *Setlists* et *Nearby* avec 4 onglets (*Partitions / Setlists / Groupes / Sauvegarde complète*), recherche instantanée, export `.ostina` toujours disponible et envoi Nearby P2P actif si des pairs sont connectés.
+  - Nouvel onglet `SHARE` (*Partage*) entre *Setlists* et *Nearby* avec 4 onglets (*Partitions / Setlists / Groupes / Sauvegarde complète*), recherche instantanée, export `.ostinati` toujours disponible et envoi Nearby P2P actif si des pairs sont connectés.
   - `NearbyLobbyScreen` allégé pour rester focalisé à 100 % sur la session P2P, avec lien discret vers `SettingsScreen` pour modifier le profil musicien.
 - **Icônes vectorielles XML** : 5 icônes monochromes par famille d'instrument (`ic_instrument_*.xml` + `InstrumentIconHelper`) et 6 icônes réseaux sociaux pour `InfoScreen`.
-- **`SettingsScreen` complet branché sur `OstinaPreferences`** :
+- **`SettingsScreen` complet branché sur `OstinatiPreferences`** :
   - Aperçu instantané des thèmes (*Obsidienne / Clair* + *Papier / Nuit*).
   - Profil musicien centralisé avec sélecteur `InstrumentCatalog` (30 instruments / 5 familles + recherche + champ libre).
   - Affichage & thèmes, pupitre & batterie (`keepScreenOn`, Mode Éco dimming 15 % après 120 s, verrou anti-touche).
   - Audio & travail : gestion `.sf2` avec taille en Mo + **Test rapide (`La 440`)** via `SoundFontTestTone`, liens navigateur externes vers SoundFonts open source (*GeneralUser GS*, *FluidR3 GM*, *MuseScore*), ducking Focus, décompte, métronome, enharmonie et mapping pédale Bluetooth HID configurable.
-  - Sauvegardes & restauration `.ostina` avec rappel doux Limetine (> 30 jours ou ≥ 10 partitions sans sauvegarde).
+  - Sauvegardes & restauration `.ostinati` avec rappel doux Limetine (> 30 jours ou ≥ 10 partitions sans sauvegarde).
   - Sélecteur de langue in-app (`SYS | FR | EN | DE | ES | PT`) et réinitialisation propre (DataStore uniquement).
 - **`InfoScreen`** : standard Antoine « Crock » Hory (`antoinehory.fr`, `contact@antoinehory.fr`, PayPal, Play Store 5⭐, catalogue `pub:Crock`, 6 réseaux sociaux, version dynamique `BuildConfig.VERSION_NAME`, confidentialité 100 % offline, licence GNU GPLv3 et crédits open source).
 - **i18n intégrale (5 langues)** : `values/` (EN), `values-fr/`, `values-de/`, `values-es/`, `values-pt/`, `res/xml/locales_config.xml` et `LocaleHelper`.
@@ -71,11 +76,11 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ## [Unreleased] - Affinements Lot 5 / Pré-Lot 6 (Finition Nearby, DataStore & Confort Bibliothèque)
 - **Permissions découplées & robustesse Nearby** :
-  - Les exports/sauvegardes `.ostina` restent accessibles même sans permissions Bluetooth/Wi-Fi ; seule la radio P2P (*Créer un pupitre* / *Rejoindre*) les requiert.
-  - `GoogleNearbyTransport` purge désormais les fichiers temporaires `ostina_send_*.ostina` après transfert, échec, annulation ou `stopAllEndpoints()`.
+  - Les exports/sauvegardes `.ostinati` restent accessibles même sans permissions Bluetooth/Wi-Fi ; seule la radio P2P (*Créer un pupitre* / *Rejoindre*) les requiert.
+  - `GoogleNearbyTransport` purge désormais les fichiers temporaires `ostinati_send_*.ostinati` après transfert, échec, annulation ou `stopAllEndpoints()`.
   - `NearbySessionController` borne la reconnexion douce à **3 tentatives** (`MAX_RECONNECT_ATTEMPTS = 3`).
 - **UX `NearbyLobbyScreen` & Persistance DataStore** :
-  - Ajout du socle `OstinaPreferences` (`androidx.datastore:datastore-preferences:1.3.0`) persistant `peerId`, profil musicien (*Nom • Instrument*), nom du salon, mode Privé/Ouvert et rôle Chef/Collab.
+  - Ajout du socle `OstinatiPreferences` (`androidx.datastore:datastore-preferences:1.3.0`) persistant `peerId`, profil musicien (*Nom • Instrument*), nom du salon, mode Privé/Ouvert et rôle Chef/Collab.
   - Correctif clavier (`imePadding()` + `BringIntoViewRequester`) sur les champs *Nom*, *Instrument* et *Nom du salon*.
   - `ShareOrBackupDialog` remplacé par un sélecteur complet à 4 onglets (**Partitions / Setlists / Groupes / Sauvegarde**) avec liste défilante.
   - Suppression de l'ancien `NearbyPlaceholderScreen.kt`, personnalisation du nom du salon, et affichage permanent du carnet des **Amis de confiance** même hors session (avec suppression).
@@ -92,15 +97,15 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
   - Ajout de `com.google.android.gms:play-services-nearby:19.3.0` et `kotlinx-coroutines-play-services:1.11.0`.
   - Permissions Nearby déclarées avec `neverForLocation` (API 31+, zéro GPS dès Android 12) et demandées uniquement à l'ouverture de `NearbyLobbyScreen`.
 - **Couche `data/nearby/`** :
-  - `NearbyPermissions`, `NearbyProtocol` (codec pur Kotlin `MiniJson`, zéro réflexion R8), `NearbyTransport` (`Strategy.P2P_STAR`, `fr.antoinehory.ostina.nearby.v1`) & `InMemoryNearbyTransport` (loopback JVM).
-  - `NearbySessionController` : salons **Ouvert** / **Privé (PIN 4 chiffres)**, rôles **Chef (Lecture seule)** / **Collaboratif (Écriture)**, profil *Nom • Instrument*, **Amis de confiance** (`TrustedPeerEntity`), **Delta Sync SHA-256**, transfert `.ostina` avec progression, **Synchro Pupitre** et reconnexion douce aux micro-coupures.
-- **Sauvegarde complète, Export granulaire & Restauration 1 clic (`.ostina` v2 rétro-compatible v1)** :
-  - `OstinaPackageManifest` / `OstinaPackageZip` étendus (`GROUP`, `LIBRARY_BACKUP`, `playlists`, `trustedPeers`, `isFavorite`, `contentHash`, `lastMeasureIndex`).
-  - `LibraryRepository` : `exportGroupPackage`, `exportFullLibraryBackup`, `buildOstinaBytesForHashes` (Delta Sync), et restauration sans perte avec déduplication SHA-256, remapping des IDs de setlists et préservation du groupe parent.
+  - `NearbyPermissions`, `NearbyProtocol` (codec pur Kotlin `MiniJson`, zéro réflexion R8), `NearbyTransport` (`Strategy.P2P_STAR`, `fr.antoinehory.ostinati.nearby.v1`) & `InMemoryNearbyTransport` (loopback JVM).
+  - `NearbySessionController` : salons **Ouvert** / **Privé (PIN 4 chiffres)**, rôles **Chef (Lecture seule)** / **Collaboratif (Écriture)**, profil *Nom • Instrument*, **Amis de confiance** (`TrustedPeerEntity`), **Delta Sync SHA-256**, transfert `.ostinati` avec progression, **Synchro Pupitre** et reconnexion douce aux micro-coupures.
+- **Sauvegarde complète, Export granulaire & Restauration 1 clic (`.ostinati` v2 rétro-compatible v1)** :
+  - `OstinatiPackageManifest` / `OstinatiPackageZip` étendus (`GROUP`, `LIBRARY_BACKUP`, `playlists`, `trustedPeers`, `isFavorite`, `contentHash`, `lastMeasureIndex`).
+  - `LibraryRepository` : `exportGroupPackage`, `exportFullLibraryBackup`, `buildOstinatiBytesForHashes` (Delta Sync), et restauration sans perte avec déduplication SHA-256, remapping des IDs de setlists et préservation du groupe parent.
 - **UI `NearbyLobbyScreen` & Pilule Synchro `ScoreReaderScreen`** :
   - Remplacement de `NearbyPlaceholderScreen` par `NearbyLobbyScreen` (aligné `UI_UX_SPEC.md` §2.7) avec CTA **`Partager…`** (*Partition / Setlist / Groupe / Bibliothèque*).
   - Pilule discrète **`Synchronisé avec [Chef]`** dans `ScoreReaderScreen` avec pause locale en 1 tap et bouton **`↻ Rejoindre`**.
-- **Tests & Build** : `NearbyProtocolTest`, `OstinaBackupRestoreTest` et `NearbyLoopbackTest` (hôte ↔ 2 clients en mémoire) — **80/80 tests unitaires JVM verts**, `:app:assembleRelease` R8 & `:app:assembleDebug` verts.
+- **Tests & Build** : `NearbyProtocolTest`, `OstinatiBackupRestoreTest` et `NearbyLoopbackTest` (hôte ↔ 2 clients en mémoire) — **80/80 tests unitaires JVM verts**, `:app:assembleRelease` R8 & `:app:assembleDebug` verts.
 
 ---
 
@@ -110,33 +115,33 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
   - Suppression propre des deux fichiers lors d'une suppression dans la bibliothèque.
 - **Migration Room v1 → v2 (`MIGRATION_1_2`) & Déduplication SHA-256** :
   - Ajout de `content_hash` (SHA-256 indexé via `ContentHasher.kt`) et `cached_xml_path` dans `ScoreEntity` / `ScoreDao` / `AppDatabase` (`version = 2`, zéro `fallbackToDestructiveMigration`).
-  - Schéma JSON `app/schemas/fr.antoinehory.ostina.data.local.AppDatabase/2.json` exporté + test `migration1To2_addsContentHashAndCachedXmlPath` dans `AppDatabaseTest`.
+  - Schéma JSON `app/schemas/fr.antoinehory.ostinati.data.local.AppDatabase/2.json` exporté + test `migration1To2_addsContentHashAndCachedXmlPath` dans `AppDatabaseTest`.
 - **Importeur en lot (99+ partitions en 1 fois)** :
   - Sélection multiple SAF (`OpenMultipleDocuments`) **et** import d'un dossier complet SAF (`OpenDocumentTree`) ignorant les fichiers non musicaux.
-  - Support des archives `.zip` multi-partitions (`ScoreArchiveExtractor.extractAllScoreEntries` anti Zip Slip / Zip Bomb) et des paquets `.ostina`.
+  - Support des archives `.zip` multi-partitions (`ScoreArchiveExtractor.extractAllScoreEntries` anti Zip Slip / Zip Bomb) et des paquets `.ostinati`.
   - Options pré-import (`BatchImportOptionsDialog` : tag de groupe commun + case « Regrouper dans une nouvelle Setlist »), barre de progression (`Import X / N…`) et rapport récapitulatif détaillé (`BatchImportReportDialog`).
-- **Correctif nuances MIDI CC11 (`ostina_audio_engine.cpp` / `.h`)** :
+- **Correctif nuances MIDI CC11 (`ostinati_audio_engine.cpp` / `.h`)** :
   - Découplage de `midiTrackExpression_[vt]` (`TML_EXPRESSION_MSB`, CC 11) vis-à-vis de `smoothedGain_[vt]` afin d'appliquer `midiTrackVolume_[vt] * midiTrackExpression_[vt] * smoothedGain_[vt]` sans écraser les nuances/crescendos ni le Mixer/Focus.
   - Tests JVM de non-régression ajoutés (`ContentHasherAndBatchTest`, `DynamicsAndExpressionRegressionTest`) : **73/73 tests unitaires JVM verts**, `:app:assembleRelease` R8 & `:app:assembleDebug` verts, déployé sur `R5GYA1HSSRN`.
 
 ---
 
-## [Unreleased] - Lot 4 Clôturé (Room v1, Bibliothèque, Setlists, Paquets `.ostina` & Confort Pupitre)
+## [Unreleased] - Lot 4 Clôturé (Room v1, Bibliothèque, Setlists, Paquets `.ostinati` & Confort Pupitre)
 - **Base de données locale Room v1 (`2.8.5` + KSP `2.3.16`)** :
-  - `AppDatabase` (`ostina.db`, export schémas JSON dans `app/schemas/`), `ScoreEntity`/`ScoreDao` (pré-calcul à l'import de `measureCount`, `estimatedDurationSec`, `instrumentsSummary` et `preset_json`), `PlaylistEntity`/`PlaylistItemEntity`/`PlaylistDao` (FK cascade + réordonnancement atomique) et `TrustedPeerEntity`/`TrustedPeerDao` (préparé Lot 5).
+  - `AppDatabase` (`ostinati.db`, export schémas JSON dans `app/schemas/`), `ScoreEntity`/`ScoreDao` (pré-calcul à l'import de `measureCount`, `estimatedDurationSec`, `instrumentsSummary` et `preset_json`), `PlaylistEntity`/`PlaylistItemEntity`/`PlaylistDao` (FK cascade + réordonnancement atomique) et `TrustedPeerEntity`/`TrustedPeerDao` (préparé Lot 5).
   - Codec JSON pur Kotlin (`MiniJson.kt`, `PracticePreset.kt`, `PracticePresetCodec`) persistant automatiquement `hiddenTrackIndices`, `zoomScale`, `autoHideOtherTracksOnFocus`, mix, focus, tempo, métronome, count-in, boucles nommées, thème partition et transposition.
 - **Navigation basse 3 onglets & Écrans Bibliothèque / Setlists (`UI_UX_SPEC.md` §2.1–2.3)** :
-  - `OstinaTab` (`LIBRARY` / `PLAYLISTS` / `NEARBY` stub Lot 5) + FAB étendu Limetine `＋ Importer`.
-  - `LibraryScreen` : en-tête logo vectoriel + compteur tabulaire, recherche instantanée, puces Groupes/Tags, carte Hero « Reprendre la répétition », pastilles de presets actifs, menus groupe / ajout setlist / export `.ostina` / suppression.
-  - `PlaylistsScreen` : création, duplication, réorganisation ↑/↓, suppression, export `.ostina` et CTA **« Lancer sur pupitre → »**.
-- **Paquets portables `.ostina` & Protection Zip Slip / Zip Bomb** :
-  - `OstinaPackageManifest.kt` / `OstinaPackageZip` (validation stricte des chemins relatifs, blocage `../`, chemins absolus, backslashes, octets nuls, plafonds nombre/taille).
+  - `OstinatiTab` (`LIBRARY` / `PLAYLISTS` / `NEARBY` stub Lot 5) + FAB étendu Limetine `＋ Importer`.
+  - `LibraryScreen` : en-tête logo vectoriel + compteur tabulaire, recherche instantanée, puces Groupes/Tags, carte Hero « Reprendre la répétition », pastilles de presets actifs, menus groupe / ajout setlist / export `.ostinati` / suppression.
+  - `PlaylistsScreen` : création, duplication, réorganisation ↑/↓, suppression, export `.ostinati` et CTA **« Lancer sur pupitre → »**.
+- **Paquets portables `.ostinati` & Protection Zip Slip / Zip Bomb** :
+  - `OstinatiPackageManifest.kt` / `OstinatiPackageZip` (validation stricte des chemins relatifs, blocage `../`, chemins absolus, backslashes, octets nuls, plafonds nombre/taille).
   - `ScoreFileStorage` + `FileProvider` (`res/xml/file_paths.xml`) pour export/partage sécurisé de partitions ou Setlists complètes.
 - **Alignement `ScoreReaderScreen` / `MixerSheet` & Confort Pupitre** :
   - Barre haute `48.dp` (Retour, titre + `Mes. X / Y` tabulaire, Papier/Nuit, verrou anti-touche Limetine), dock inférieur 1 main à 5 emplacements (`Tempo`, `Boucle`, `Play/Pause` rond Limetine `48.dp`, `Mixer` + pastille Focus, `Transpo`).
   - `MixerSheet` plafonné à **~62 % hauteur** (Portrait) avec option de synchronisation automatique **`FOCUS` → « Afficher ma voix seule »** et bascule 1 tap *Toutes / Voix en Focus*.
   - `keepScreenOn`, **Mode Éco Pupitre** (dimming `0.15f` après `120 s` en pause + 1er tap non destructif), panneau latéral Setlist en Paysage/Tablette, **préchargement N+1** en arrière-plan et **`PedalKeyHandler`** Bluetooth HID (cooldown anti-rebond `300 ms`).
-- **Tests & Build Release** : **68/68 tests unitaires JVM verts** (16 suites dont `OstinaPackageTest`, `ZipSlipProtectionTest`, `PracticePresetCodecTest`), `AppDatabaseTest` instrumenté Room ajouté, `:app:assembleRelease` R8 vert & `:app:assembleDebug` vert.
+- **Tests & Build Release** : **68/68 tests unitaires JVM verts** (16 suites dont `OstinatiPackageTest`, `ZipSlipProtectionTest`, `PracticePresetCodecTest`), `AppDatabaseTest` instrumenté Room ajouté, `:app:assembleRelease` R8 vert & `:app:assembleDebug` vert.
 
 ---
 
@@ -149,7 +154,7 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
   - Échelle Verovio adaptée au ratio paysage (`computeScale`) pour afficher plus de mesures par système, avec repositionnement auto du scroll et du curseur sur la mesure en cours.
   - Contrôle de zoom manuel compact (`CompactZoomPill` `− 100% +`, `60 %..180 %`) superposé en haut à droite de la partition.
 - **Affichage sélectif des voix / pistes (SVG-only, Focus 1 clic intact)** :
-  - Nouveau filtre DOM MusicXML *in-place* pur Kotlin [`MusicXmlPartFilter.kt`](app/src/main/java/fr/antoinehory/ostina/domain/music/MusicXmlPartFilter.kt) (suppression des `<part-group>` vides, filtrage `<staff>` piano 2 portées avec recalcul `<attributes>`/`<clef>`/`<backup>`).
+  - Nouveau filtre DOM MusicXML *in-place* pur Kotlin [`MusicXmlPartFilter.kt`](app/src/main/java/fr/antoinehory/ostinati/domain/music/MusicXmlPartFilter.kt) (suppression des `<part-group>` vides, filtrage `<staff>` piano 2 portées avec recalcul `<attributes>`/`<clef>`/`<backup>`).
   - Icône visibilité (œil ON/OFF) par piste dans `MixerSheet` (avec garde empêchant de masquer la dernière voix visible) et propagation via `ScoreRenderRequest.displayMusicXml` / `setDisplayXml` sans recharger le MIDI.
 - **Correctif curseur bloqué sur la 1re note de chaque mesure (reprises/voltas & pistes filtrées)** :
   - Conservation des `noteIds` SVG compacts de la Passe 1 Verovio par `(measureIdx, relQ)` lors du dépliage audio des reprises/voltas (`index.html`).
@@ -176,11 +181,11 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 ## [Unreleased] - Lot 2 Clôturé (Mixer Acoustique Focus 1 Clic, Boucles A/B & Speed Trainer, Tempo/Métronome/Décompte, SoundFonts `.sf2`)
 - **Mixer Acoustique Pur Kotlin (`domain/mixer/MixerGainCalculator.kt`)** :
   - Courbe logarithmique dB (`-48 dB .. 0 dB`) + **Focus 1 clic** avec compensation d'énergie acoustique $1/\sqrt{N}$ (cible `-14 dB` par défaut, réglable `-24..-6 dB`) + cycle tactile `Focus → Solo → Normal`, Mute, Solo, Pan et réassignation de programme MIDI.
-  - **Alignement strict 0-based `MTrk` ↔ `MixerSheet`** (`resolveMixerTracks`, `AudioTrackDescriptor`, `ScoreTrackInfo.staffCount`) : lecture des noms SMF (`meta 0x03`, assainis ASCII imprimable) et drapeaux `isDrum` depuis `libostina_audio.so`, gestion des partitions piano 2 portées (`<staves>`), et élimination des pistes fantômes.
+  - **Alignement strict 0-based `MTrk` ↔ `MixerSheet`** (`resolveMixerTracks`, `AudioTrackDescriptor`, `ScoreTrackInfo.staffCount`) : lecture des noms SMF (`meta 0x03`, assainis ASCII imprimable) et drapeaux `isDrum` depuis `libostinati_audio.so`, gestion des partitions piano 2 portées (`<staves>`), et élimination des pistes fantômes.
 - **Contrôleur de Boucles & Speed Trainer (`domain/playback/LoopController.kt`)** :
   - Sélection tactile **Mesure A → Mesure B**, sélection en 1 tap d'une section (`RehearsalSection`) ou du morceau entier, boucles nommées multiples et **Boucle progressive (Speed Trainer)**.
   - Surlignage **Limetine** dynamique via CSS (`setLoopRange`) dans Verovio sans re-gravure, et `setLoopTimeMs(startMs, endMs)` aligné directement sur la `timemap`.
-- **Garde-fous Audio Temps Réel C++17 (`ostina_audio_engine.cpp`, `smf_track_parser.h`)** :
+- **Garde-fous Audio Temps Réel C++17 (`ostinati_audio_engine.cpp`, `smf_track_parser.h`)** :
   - **Persistance `midiProgramOverride`** : préservation de l'instrument forcé dans `preallocateVirtualChannelsLocked()`, `processSeek()` (retour de boucle A/B / `seekToTimeMs`) et `TML_PROGRAM_CHANGE`.
   - **Signature rythmique active & `Count-in` réel (1–2 mesures)** : décodage du méta-événement SMF `0x58` (`Time Signature`), calcul exact de l'intervalle de temps et de l'accentuation du 1er temps, décompte audible même si le métronome continu est à 0 %, curseur figé pendant le décompte et garde contre le double-clic au tick 0.
 - **SoundFonts personnalisées (`.sf2`)** (`SoundFontStorage.kt`) : import SAF asynchrone sur `Dispatchers.IO`, validation binaire `RIFF....sfbk` et garde-fou mémoire, stockage privé, sélection et suppression (protection de `TimGM6mb.sf2`).
@@ -191,7 +196,7 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 ---
 
 ## [Unreleased] - Lot 1 Clôturé (Domaine Pur, Verovio 6.5.0 Offline Paginé & TinySoundFont/AAudio 16 Ko)
-- **Socle Android & Direction Artistique** : Projet `fr.antoinehory.ostina` (SDK 37, AGP 9.5.3, Kotlin 2.2.10, R8 global `ADR-010`, règles R8 JNI & `@JavascriptInterface`), thème **Obsidienne & Limetine (`#B4E619`)** Sombre/Clair, polices OFL **Plus Jakarta Sans** (4 graisses + `tnum`), icône adaptative XML, Splash Screen Android 12+ et SoundFont libre **`TimGM6mb.sf2`** (5,9 Mo, GPLv2).
+- **Socle Android & Direction Artistique** : Projet `fr.antoinehory.ostinati` (SDK 37, AGP 9.5.3, Kotlin 2.2.10, R8 global `ADR-010`, règles R8 JNI & `@JavascriptInterface`), thème **Obsidienne & Limetine (`#B4E619`)** Sombre/Clair, polices OFL **Plus Jakarta Sans** (4 graisses + `tnum`), icône adaptative XML, Splash Screen Android 12+ et SoundFont libre **`TimGM6mb.sf2`** (5,9 Mo, GPLv2).
 - **Domaine Musical Pur Kotlin (`domain/`)** :
   - `ScoreDocument`, `MusicXmlParser` (propagation `divisions`, clé initiale stable en `partwise` & `timewise`, `<sound tempo>` direct, `<unpitched>`).
   - `ScoreArchiveExtractor` (`.mxl`/`.mscz`, protection Zip Slip, limite 25 Mo).
@@ -201,12 +206,12 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 - **Moteur Gravure & Synchro Verovio `6.5.0` (100 % Hors-Ligne)** :
   - Embarqué via `androidx.webkit:webkit:1.18.0` / `WebViewAssetLoader` (`blockNetworkLoads = true`, zéro permission `INTERNET`).
   - **Pagination progressive fenêtrée** (`IntersectionObserver` + `getPageWithElement`, éviction ±8 pages au-delà de 12 pages, normalisation des IDs de reprises `-rend\d+`), extraction unique `renderToMIDI()` + `renderToTimemap()`, bascule instantanée Papier/Nuit CSS, curseur Limetine 60 fps (`O(log M)`), auto-scroll anticipé et Tap-to-Seek.
-- **Moteur Audio Natif C/C++17 (`libostina_audio.so` — NDK r28c / CMake `3.31.6`, 16 Ko)** :
+- **Moteur Audio Natif C/C++17 (`libostinati_audio.so` — NDK r28c / CMake `3.31.6`, 16 Ko)** :
   - **TinySoundFont (`tsf.h`, MIT)** + **TinyMidiLoader (`tml.h`, ZLIB)** + parseur SMF `MTrk` (`smf_track_parser.h`) + **AAudio** (`-O3`, **sans `-ffast-math`**).
   - Mapping **1 piste musicale `MTrk` → 1 canal virtuel `tsf.h`** (0-based jusqu'à 64 pistes, piste méta/tempo `MTrk 0` ignorée).
   - Headroom **`-15.0 dB`**, plafond **64 voix**, **soft-clipper transparent** linéaire jusqu'à `0.75f` (compression douce `0.75..0.98f`), `AAUDIO_PERFORMANCE_MODE_NONE` avec buffer `burst × 4` (borné à la capacité), panoramique `tsf_channel_set_pan` branché, sous-blocs 64 frames et `memset` systématique.
   - Cycle de vie batterie complet : flux AAudio paresseux, `AudioFocus` (`AUDIOFOCUS_GAIN`), `ACTION_AUDIO_BECOMING_NOISY` (casque débranché), pause sur `ON_STOP` et reconnexion auto `AAUDIO_ERROR_DISCONNECTED`.
-  - Télémétrie hors thread audio **`OstinaAudioDiag`** validée sur *Joplin Elite Syncopations* (`xRunCount = 0`, `maxPeakBeforeLimiter = 0.131..0.221`).
+  - Télémétrie hors thread audio **`OstinatiAudioDiag`** validée sur *Joplin Elite Syncopations* (`xRunCount = 0`, `maxPeakBeforeLimiter = 0.131..0.221`).
 - **Build & Conformité Release** :
   - **APK Release (R8 global)** : `11,33 Mo` | **AAB Release (`bundleRelease`)** : `11,65 Mo`.
   - **Alignement ELF 16 Ko (`0x4000`)** confirmé sur tous les segments `LOAD` des 7 `.so` Release (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`).

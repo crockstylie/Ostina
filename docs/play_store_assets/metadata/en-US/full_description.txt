@@ -1,4 +1,4 @@
-Ostina is a 100% offline digital music stand designed for band, ensemble, orchestral, and solo musicians.
+Ostinati is a 100% offline digital music stand designed for band, ensemble, orchestral, and solo musicians.
 
 Import your MusicXML (.musicxml, .xml, .mxl) and .mscz / .mscx (v3/v4) scores, practice with crystal-clear Verovio vector engraving, isolate your part in one tap with our acoustic Focus mixer, and share setlists directly between stands with zero cloud or Internet required.
 
@@ -11,7 +11,7 @@ KEY FEATURES
 • Ordered Setlists with background preloading, groups/tags, favorites & batch import (99+ files, folders, .zip)
 • Bluetooth HID page-turner pedal support with anti-bounce debounce and custom mapping
 • Stand comfort: keep screen on, Eco dim mode (15% after 120s paused), touch lock
-• 100% offline Nearby Connections P2P sharing (PIN rooms, Leader/Collaborative rights, Stand sync) & portable .ostina archives
+• 100% offline Nearby Connections P2P sharing (PIN rooms, Leader/Collaborative rights, Stand sync) & portable .ostinati archives
 
 PRIVACY & OPEN SOURCE
 • Zero INTERNET permission, zero ads, zero trackers, zero Firebase, zero accounts

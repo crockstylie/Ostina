@@ -1,8 +1,8 @@
-# Politique de Confidentialité — Ostina
+# Politique de Confidentialité — Ostinati
 
 **Dernière mise à jour :** 21 décembre 2026
 
-La présente Politique de Confidentialité décrit la manière dont l'application mobile open source **Ostina** (ci-après « l'Application »), développée par **Antoine « Crock » Hory** sous licence **GNU GPLv3**, traite les informations sur votre appareil.
+La présente Politique de Confidentialité décrit la manière dont l'application mobile open source **Ostinati** (ci-après « l'Application »), développée par **Antoine « Crock » Hory** sous licence **GNU GPLv3**, traite les informations sur votre appareil.
 
 L'Application applique un principe strict de **minimisation des données et de fonctionnement 100 % hors-ligne** : aucun compte utilisateur, aucune publicité, aucun traceur comportemental, aucun serveur cloud tiers et aucune vente de données.
 
@@ -10,8 +10,8 @@ L'Application applique un principe strict de **minimisation des données et de f
 
 ## 1. Données traitées localement sur votre appareil
 
-* **Partitions, Playlists (Setlists) et réglages de répétition :** Les fichiers importés (MusicXML, MuseScore `.mscz/.mscx`, paquets `.ostina`), vos banques sonores personnelles (`.sf2`), vos playlists, vos groupes, votre carnet local d'amis de confiance et vos réglages (mixage, Focus, transposition, boucles, thème, langue) sont stockés **exclusivement en local** dans l'espace privé de l'Application (stockage interne, AndroidX Room & DataStore).
-* **Accès aux fichiers (SAF) :** L'Application n'accède qu'aux fichiers explicitement sélectionnés par vous via le sélecteur système Android (Storage Access Framework) ou ouverts via « Ouvrir avec Ostina ». Elle ne scanne jamais votre stockage sans action explicite.
+* **Partitions, Playlists (Setlists) et réglages de répétition :** Les fichiers importés (MusicXML, MuseScore `.mscz/.mscx`, paquets `.ostinati`), vos banques sonores personnelles (`.sf2`), vos playlists, vos groupes, votre carnet local d'amis de confiance et vos réglages (mixage, Focus, transposition, boucles, thème, langue) sont stockés **exclusivement en local** dans l'espace privé de l'Application (stockage interne, AndroidX Room & DataStore).
+* **Accès aux fichiers (SAF) :** L'Application n'accède qu'aux fichiers explicitement sélectionnés par vous via le sélecteur système Android (Storage Access Framework) ou ouverts via « Ouvrir avec Ostinati ». Elle ne scanne jamais votre stockage sans action explicite.
 
 ---
 
@@ -31,7 +31,7 @@ L'Application applique un principe strict de **minimisation des données et de f
 
 ## 4. Conservation et suppression des données
 
-* **Contrôle total :** Vous pouvez exporter vos partitions et presets au format `.ostina`, supprimer individuellement toute partition, banque `.sf2` ou ami de confiance dans l'Application, ou effacer l'ensemble des données depuis les paramètres Android ou en désinstallant l'Application.
+* **Contrôle total :** Vous pouvez exporter vos partitions et presets au format `.ostinati`, supprimer individuellement toute partition, banque `.sf2` ou ami de confiance dans l'Application, ou effacer l'ensemble des données depuis les paramètres Android ou en désinstallant l'Application.
 
 ---
 

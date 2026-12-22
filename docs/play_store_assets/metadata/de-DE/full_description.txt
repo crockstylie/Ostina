@@ -1,4 +1,4 @@
-Ostina ist ein 100 % offline nutzbarer digitaler Notenständer für Blasmusik, Ensembles, Orchester und Solisten.
+Ostinati ist ein 100 % offline nutzbarer digitaler Notenständer für Blasmusik, Ensembles, Orchester und Solisten.
 
 Importiere MusicXML- (.musicxml, .xml, .mxl) und .mscz/.mscx-Partituren (v3/v4), übe mit gestochen scharfem Verovio-Vektorsatz, isoliere deine Stimme mit einem Tipp im Fokus-Mixer und teile Setlists direkt lokal ohne Internet oder Cloud.
 
@@ -11,7 +11,7 @@ FUNKTIONEN
 • Geordnete Setlists, Gruppen, Favoriten & Stapelimport (99+ Dateien, Ordner, .zip)
 • Bluetooth-HID-Pedalunterstützung mit Entprellung & freier Tastenbelegung
 • Komfort: Bildschirm aktiv, Öko-Modus (15 % nach 120 s Pause), Tastensperre
-• Lokales Nearby-P2P-Teilen (PIN-Räume, Leitung/Kollaborativ, Pult-Sync) & .ostina-Archive
+• Lokales Nearby-P2P-Teilen (PIN-Räume, Leitung/Kollaborativ, Pult-Sync) & .ostinati-Archive
 
 DATENSCHUTZ & OPEN SOURCE
 • Keine INTERNET-Berechtigung, keine Werbung, keine Tracker, kein Cloud-Konto

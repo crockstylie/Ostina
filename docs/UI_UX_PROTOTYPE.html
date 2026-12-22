@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ostina — Prototype UX/UI Minimaliste</title>
-  <!-- Police officielle Ostina : Plus Jakarta Sans -->
+  <title>Ostinati — Prototype UX/UI Minimaliste</title>
+  <!-- Police officielle Ostinati : Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     /* ==========================================================================
-       TOKENS DE DESIGN OSTINA (Obsidienne & Limetine / Clair Papier)
+       TOKENS DE DESIGN OSTINATI (Obsidienne & Limetine / Clair Papier)
        ========================================================================== */
     :root {
       --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -111,7 +111,7 @@
     }
 
     /* Range sliders minimalistes */
-    input[type="range"].ostina-slider {
+    input[type="range"].ostinati-slider {
       -webkit-appearance: none;
       appearance: none;
       width: 100%;
@@ -121,7 +121,7 @@
       outline: none;
       cursor: pointer;
     }
-    input[type="range"].ostina-slider::-webkit-slider-thumb {
+    input[type="range"].ostinati-slider::-webkit-slider-thumb {
       -webkit-appearance: none;
       appearance: none;
       width: 16px;
@@ -132,7 +132,7 @@
       box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
       transition: transform 0.12s ease;
     }
-    input[type="range"].ostina-slider::-webkit-slider-thumb:active {
+    input[type="range"].ostinati-slider::-webkit-slider-thumb:active {
       transform: scale(1.18);
     }
 
@@ -159,7 +159,7 @@
     }
 
     /* Toast non-bloquant */
-    .ostina-toast {
+    .ostinati-toast {
       position: absolute;
       top: 46px;
       left: 50%;
@@ -169,7 +169,7 @@
       transition: all 0.22s ease;
       z-index: 60;
     }
-    .ostina-toast.show {
+    .ostinati-toast.show {
       opacity: 1;
       transform: translateX(-50%) translateY(0);
     }
@@ -183,10 +183,10 @@
   <header class="sticky top-0 z-40 border-b px-4 py-3 backdrop-blur-md"
           style="background-color: color-mix(in srgb, var(--surface) 88%, transparent); border-color: var(--border);">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-      <!-- Identité Ostina + Logo SVG Double Croissant -->
+      <!-- Identité Ostinati + Logo SVG Double Croissant -->
       <div class="flex items-center gap-3">
         <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background: #0B0D10; border: 1px solid #232A36;">
-          <svg viewBox="0 0 108 108" class="w-7 h-7" aria-label="Logo Ostina">
+          <svg viewBox="0 0 108 108" class="w-7 h-7" aria-label="Logo Ostinati">
             <!-- Croissant gauche/haut Limetine -->
             <path d="M 68 23 A 33 33 0 1 0 68 85 A 25 25 0 1 1 68 23 Z" fill="#B4E619" />
             <!-- Croissant droite/bas Ardoise -->
@@ -198,7 +198,7 @@
         </div>
         <div>
           <div class="flex items-center gap-2">
-            <span class="font-extrabold tracking-tight text-base">Ostina</span>
+            <span class="font-extrabold tracking-tight text-base">Ostinati</span>
             <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full"
                   style="background: var(--accent-soft); color: var(--accent-text); border: 1px solid var(--accent-border);">
               Prototype UX/UI • GNU GPLv3
@@ -278,7 +278,7 @@
         </div>
 
         <!-- Toast non-bloquant intégré -->
-        <div id="phoneToast" class="ostina-toast px-3.5 py-2 rounded-full text-xs font-semibold shadow-lg whitespace-nowrap"
+        <div id="phoneToast" class="ostinati-toast px-3.5 py-2 rounded-full text-xs font-semibold shadow-lg whitespace-nowrap"
              style="background: var(--accent); color: var(--accent-ink);">
           Message
         </div>
@@ -324,7 +324,7 @@
   <section id="viewBoard" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 py-8">
     <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
       <div>
-        <h1 class="text-xl font-extrabold tracking-tight">Planche 4 Écrans — Cohérence Visuelle Ostina</h1>
+        <h1 class="text-xl font-extrabold tracking-tight">Planche 4 Écrans — Cohérence Visuelle Ostinati</h1>
         <p class="text-xs mt-1" style="color: var(--text-secondary);">
           Cliquez sur n’importe quel écran pour l’ouvrir immédiatement en mode Prototype Interactif.
         </p>
@@ -485,7 +485,7 @@
        ======================================================================== -->
   <script>
     // ------------------------------------------------------------------------
-    // DONNÉES MÉTIER REALISTES OSTINA
+    // DONNÉES MÉTIER REALISTES OSTINATI
     // ------------------------------------------------------------------------
     const SCORES = [
       {
@@ -597,7 +597,7 @@
         points: [
           'Compteur tabulaire du nombre de morceaux et durée estimée.',
           'Bouton « Lancer sur pupitre » qui ouvre le premier morceau avec navigation précédent/suivant.',
-          'Partageable en 1 clic hors-ligne via Nearby (.ostina).'
+          'Partageable en 1 clic hors-ligne via Nearby (.ostinati).'
         ],
         tip: 'Cliquez sur « Lancer sur pupitre » pour ouvrir directement la session de répétition.'
       },
@@ -626,7 +626,7 @@
       transpose: {
         badge: 'BottomSheet • Organologie',
         title: 'Assistant Instrument & contrôle de tessiture',
-        summary: 'Fini les calculs mentaux entre Tuba en Ut clé de Fa et Euphonium en Sib clé de Sol : Ostina adapte la clé, l’armure et vérifie la tessiture.',
+        summary: 'Fini les calculs mentaux entre Tuba en Ut clé de Fa et Euphonium en Sib clé de Sol : Ostinati adapte la clé, l’armure et vérifie la tessiture.',
         points: [
           'Résumé clair avant/après (clé, demi-tons, armure enharmonique propre).',
           'Jauge visuelle de tessiture signalant immédiatement les notes trop graves ou trop aiguës.',
@@ -1205,7 +1205,7 @@
         </div>
 
         <!-- Bouton flottant + Importer -->
-        <button onclick="showToast('Import SAF : .mscz, .musicxml, .mxl, .ostina')"
+        <button onclick="showToast('Import SAF : .mscz, .musicxml, .mxl, .ostinati')"
                 class="absolute right-4 bottom-20 px-4 py-2.5 rounded-full font-extrabold text-xs shadow-lg flex items-center gap-1.5"
                 style="background: var(--accent); color: var(--accent-ink);">
           <span>＋</span><span>Importer</span>
@@ -1344,7 +1344,7 @@
             </div>
             <input type="range" min="50" max="150" step="5" value="${state.tempoPercent}"
                    oninput="state.tempoPercent = parseInt(this.value, 10); renderPhone();"
-                   class="ostina-slider mb-3" />
+                   class="ostinati-slider mb-3" />
             <div class="flex items-center justify-between gap-2 text-[11px]">
               <button onclick="state.metronomeOn = !state.metronomeOn; renderPhone();"
                       class="px-3 py-1.5 rounded-lg border font-bold"
@@ -1469,7 +1469,7 @@
                       </div>
                     </div>
                     <input type="range" min="0" max="1" step="0.02" value="${t.slider}"
-                           oninput="setTrackSlider(${idx}, this.value)" class="ostina-slider" />
+                           oninput="setTrackSlider(${idx}, this.value)" class="ostinati-slider" />
                   </div>
                 `;
               }).join('')}
@@ -1482,7 +1482,7 @@
                 <span class="font-bold tnum">${state.focusDuckDb} dB</span>
               </div>
               <input type="range" min="-24" max="-6" step="1" value="${state.focusDuckDb}"
-                     oninput="state.focusDuckDb = parseInt(this.value, 10); renderPhone();" class="ostina-slider" />
+                     oninput="state.focusDuckDb = parseInt(this.value, 10); renderPhone();" class="ostinati-slider" />
               <div class="flex items-center justify-between pt-1 text-[11px]">
                 <span style="color: var(--text-secondary);">SoundFont : <strong style="color: var(--text-primary);">TimGM6mb.sf2</strong></span>
                 <button onclick="showToast('Sélecteur SAF : Importer .sf2')" class="font-bold" style="color: var(--accent-text);">
@@ -1596,7 +1596,7 @@
                   <div class="text-xs mt-1" style="color: var(--text-secondary);">demi-tons</div>
                 </div>
                 <input type="range" min="-12" max="12" step="1" value="${state.manualSemitones}"
-                       oninput="state.manualSemitones = parseInt(this.value, 10); renderPhone();" class="ostina-slider" />
+                       oninput="state.manualSemitones = parseInt(this.value, 10); renderPhone();" class="ostinati-slider" />
                 <div class="flex justify-center gap-2">
                   <button onclick="state.manualSemitones=0; renderPhone();"
                           class="px-3 py-1.5 rounded-lg border text-xs font-bold"
@@ -1715,10 +1715,10 @@
             </div>
           </div>
 
-          <button onclick="showToast('Setlist envoyée à 3 pupitres (.ostina)')"
+          <button onclick="showToast('Setlist envoyée à 3 pupitres (.ostinati)')"
                   class="w-full py-3 rounded-xl font-extrabold text-xs shadow-md"
                   style="background: var(--accent); color: var(--accent-ink);">
-            Partager la setlist (.ostina)
+            Partager la setlist (.ostinati)
           </button>
         </div>
         ${renderBottomNav('nearby')}

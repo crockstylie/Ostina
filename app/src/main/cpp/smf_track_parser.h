@@ -9,7 +9,7 @@
 
 #include "third_party/tml.h"
 
-namespace ostina {
+namespace ostinati {
 
 static constexpr int kMaxVirtualTracks = 64;
 static constexpr uint8_t kSmfMetaTimeSignature = 0x58u;
@@ -327,4 +327,4 @@ inline bool parseSmfPreserveTracks(const uint8_t* data, int size, SmfParsedSong&
     return true;
 }
 
-}  // namespace ostina
+}  // namespace ostinati

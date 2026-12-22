@@ -1,4 +1,4 @@
-Ostina é uma estante digital 100 % offline criada para bandas, grupos, orquestras e músicos a solo.
+Ostinati é uma estante digital 100 % offline criada para bandas, grupos, orquestras e músicos a solo.
 
 Importe partituras MusicXML (.musicxml, .xml, .mxl) e .mscz / .mscx (v3/v4), leia com gravação vetorial Verovio, isole a sua voz num toque com o misturador Focus e partilhe setlists diretamente no ensaio sem Internet nem contas na nuvem.
 
@@ -11,7 +11,7 @@ FUNCIONALIDADES
 • Setlists ordenadas, grupos, favoritos e importação em lote (99+ ficheiros, pastas, .zip)
 • Suporte a pedais Bluetooth HID com antirresalto e mapeamento configurável
 • Conforto em estante: ecrã ligado, modo Eco e bloqueio tátil
-• Partilha local Nearby P2P (salas PIN, Maestro/Colab, Sync) e arquivos .ostina
+• Partilha local Nearby P2P (salas PIN, Maestro/Colab, Sync) e arquivos .ostinati
 
 PRIVACIDADE E CÓDIGO ABERTO
 • Sem permissão INTERNET, sem anúncios, sem rastreadores, sem Firebase, sem contas

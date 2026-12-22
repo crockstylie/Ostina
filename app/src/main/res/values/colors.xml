@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ostina_obsidian">#FF0B0D10</color>
-    <color name="ostina_surface_dark">#FF141820</color>
-    <color name="ostina_limetine">#FFB4E619</color>
-    <color name="ostina_limetine_dark_text">#FF4D6600</color>
-    <color name="ostina_paper_light">#FFF6F7F4</color>
-    <color name="ostina_ink_light">#FF111317</color>
+    <color name="ostinati_obsidian">#FF0B0D10</color>
+    <color name="ostinati_surface_dark">#FF141820</color>
+    <color name="ostinati_limetine">#FFB4E619</color>
+    <color name="ostinati_limetine_dark_text">#FF4D6600</color>
+    <color name="ostinati_paper_light">#FFF6F7F4</color>
+    <color name="ostinati_ink_light">#FF111317</color>
     <color name="ic_launcher_background">#FF0B0D10</color>
 </resources>

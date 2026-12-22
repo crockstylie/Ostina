@@ -67,6 +67,6 @@ Inside `AAudioStream_dataCallback`:
 ## 5. SoundFont (`.sf2`) Safety & Verification Protocol
 
 - **Validation on `Dispatchers.IO`:** Before copying or loading any user `.sf2` via SAF, verify the 12-byte RIFF header (`bytes[0..3] == "RIFF"` and `bytes[8..11] == "sfbk"`) and enforce a safe size guard.
-- **Lock-free diagnostics (`OstinaAudioDiag`):** Track `maxPeakBeforeLimiter`, `activeVoices` (`tsf_active_voice_count`), and `xRunCount` (`AAudioStream_getXRunCount`) in atomics and log once per second off the RT thread during debug verification.
+- **Lock-free diagnostics (`OstinatiAudioDiag`):** Track `maxPeakBeforeLimiter`, `activeVoices` (`tsf_active_voice_count`), and `xRunCount` (`AAudioStream_getXRunCount`) in atomics and log once per second off the RT thread during debug verification.
   - Healthy targets on dense polyphonic scores: `maxPeakBeforeLimiter <= 0.80` and `xRunCount == 0`.
-- **Emulator caveat:** Android AVD audio virtualization introduces host jitter and crackling. Never tune DSP or judge sound quality solely on AVD; verify with `OstinaAudioDiag`, offline PCM/WAV rendering, and a physical Android device.
+- **Emulator caveat:** Android AVD audio virtualization introduces host jitter and crackling. Never tune DSP or judge sound quality solely on AVD; verify with `OstinatiAudioDiag`, offline PCM/WAV rendering, and a physical Android device.

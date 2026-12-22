@@ -27,7 +27,7 @@
         tools:targetApi="tiramisu" />
 
     <application
-        android:name=".OstinaApplication"
+        android:name=".OstinatiApplication"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -36,19 +36,19 @@
         android:localeConfig="@xml/locales_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Ostina.Splash">
+        android:theme="@style/Theme.Ostinati.Splash">
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
-            android:theme="@style/Theme.Ostina.Splash"
+            android:theme="@style/Theme.Ostinati.Splash"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Ouverture directe de partitions (MusicXML, MuseScore, Ostina) -->
+            <!-- Ouverture directe de partitions (MusicXML, MuseScore, Ostinati) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -65,7 +65,7 @@
                 <data android:pathPattern=".*\\.xml" />
                 <data android:pathPattern=".*\\.mscz" />
                 <data android:pathPattern=".*\\.mscx" />
-                <data android:pathPattern=".*\\.ostina" />
+                <data android:pathPattern=".*\\.ostinati" />
             </intent-filter>
         </activity>
 

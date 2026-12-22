@@ -1,13 +1,13 @@
-# DECISIONS.md — Journal des Décisions Techniques (ADR) — Ostina
+# DECISIONS.md — Journal des Décisions Techniques (ADR) — Ostinati
 
-> Ce fichier consigne les arbitrages structurants d'architecture, de moteurs musicaux, d'acoustique, d'ergonomie, de confidentialité et de distribution pour **Ostina**.
+> Ce fichier consigne les arbitrages structurants d'architecture, de moteurs musicaux, d'acoustique, d'ergonomie, de confidentialité et de distribution pour **Ostinati**.
 
 ---
 
-## ADR-001 : Identité du Projet — « Ostina » (`fr.antoinehory.ostina`) & Licence GNU GPLv3
+## ADR-001 : Identité du Projet — « Ostinati » (`fr.antoinehory.ostinati`) & Licence GNU GPLv3
 - **Date** : 2026-12-21
 - **Contexte** : Concevoir une alternative open source, ergonomique et 100 % hors-ligne aux lecteurs de partitions lourds ou fermés, compréhensible à l'international dans 5 langues (`en`, `fr`, `de`, `es`, `pt`).
-- **Décision** : Nommer l'application **Ostina** (dérivé d'*ostinato*, 6 / 30 car. Play Store), package `fr.antoinehory.ostina`, extension portable `.ostina`, sous licence **GNU GPLv3** (*copyleft* protégeant la communauté contre toute réappropriation fermée, compatible MPL-2.0 et LGPLv3).
+- **Décision** : Nommer l'application **Ostinati** (dérivé d'*ostinato*, 8 / 30 car. Play Store), package `fr.antoinehory.ostinati`, extension portable `.ostinati`, sous licence **GNU GPLv3** (*copyleft* protégeant la communauté contre toute réappropriation fermée, compatible MPL-2.0 et LGPLv3).
 - **Conséquences** : Identité forte, mémorable et juridiquement protectrice pour un projet musical libre.
 
 ## ADR-002 : Règle d'Or — Découplage Domaine Pur (`ScoreDocument`) vs Moteurs (`ScoreViewportEngine` / `ScoreAudioEngine`)
@@ -46,10 +46,10 @@
 - **Décision** : Intégrer un `InstrumentCatalog` complet et un `MusicXmlTransposer` pur Kotlin exécuté *avant* le moteur de rendu, combinant intervalle diatonique/chromatique, changement de clé, normalisation enharmonique sur le cercle des quintes (`[-6, +6]`) et détection hors tessiture avec bouton `±8va` en 1 clic.
 - **Conséquences** : Outil immédiatement pratique en répétition, 100 % indépendant du moteur de gravure.
 
-## ADR-008 : Social Maîtrisé 100 % Hors-Ligne (Nearby `P2P_STAR` + `.ostina`, Zéro Cloud, Zéro Play Jeux)
+## ADR-008 : Social Maîtrisé 100 % Hors-Ligne (Nearby `P2P_STAR` + `.ostinati`, Zéro Cloud, Zéro Play Jeux)
 - **Date** : 2026-12-21
 - **Contexte** : Offrir le partage de partitions/playlists entre amis et groupes (ouvert/privé, lecture seule/écriture) sans aucun serveur tiers payant, sans compte obligatoire, sans exposition juridique UGC public et avec un usage d'Internet quasi nul.
-- **Décision** : Retirer totalement Google Play Jeux et tout backend Cloud/Firebase. S'appuyer exclusivement sur **Google Nearby Connections (`Strategy.P2P_STAR`)** pour les Pupitres Partagés Locaux (PIN 4 chiffres, modes Lecture seule / Collaboratif, Synchro Pupitre, carnet local d'amis de confiance Room) et sur des paquets portables `.ostina` (ZIP) pour le partage hors-session.
+- **Décision** : Retirer totalement Google Play Jeux et tout backend Cloud/Firebase. S'appuyer exclusivement sur **Google Nearby Connections (`Strategy.P2P_STAR`)** pour les Pupitres Partagés Locaux (PIN 4 chiffres, modes Lecture seule / Collaboratif, Synchro Pupitre, carnet local d'amis de confiance Room) et sur des paquets portables `.ostinati` (ZIP) pour le partage hors-session.
 - **Conséquences** : Coût d'infrastructure nul, vie privée exemplaire, zéro besoin de modération serveur, fonctionnement garanti en salle de répétition sans réseau.
 
 ## ADR-009 : Direction Artistique Minimaliste Obsidienne & Limetine + Thème Partition Indépendant
@@ -96,7 +96,7 @@
   3. **Non-conformité Google Play 16 KB Page Size** : le binaire précompilé `libalphaskiajni.so` inclus dans l'AAR AlphaTab `1.3.0` n'a pas ses segments ELF `LOAD` alignés sur `16 Ko`, ce qui bloque toute soumission sur Google Play pour les appareils Android 15+ (`targetSdk = 37`).
 - **Décision** : Purger intégralement AlphaTab dès la fin du Lot 1 (zéro impact sur `domain/` et l'UI grâce à `ADR-002`) et adopter directement pour la V1 la stack open-source de référence :
   1. **Gravure & Synchronisation (`VerovioViewportEngine`)** : **Verovio `6.5.0`** (LGPLv3, compatible GPLv3) embarqué à **100 % hors-ligne** dans `assets/verovio/` via `androidx.webkit:webkit:1.18.0` / `WebViewAssetLoader` (zéro réseau) avec **pagination progressive fenêtrée** (`IntersectionObserver` + `getPageWithElement`, éviction au-delà de ±8 pages sur les conducteurs > 12 pages). Verovio génère à la fois le **SVG vectoriel SMuFL** (Papier/Nuit, zoom infini), le **MIDI exact (`renderToMIDI`)** et la **`timemap` (`renderToTimemap`)** associant chaque mesure et chaque note SVG à sa milliseconde exacte — rendant toute désynchronisation image/son impossible.
-  2. **Synthèse Audio Temps Réel (`TsfNativeAudioEngine` / `libostina_audio.so`)** : **TinySoundFont (`tsf.h`, MIT)** + **TinyMidiLoader (`tml.h`, ZLIB)** + parseur SMF `MTrk` (`smf_track_parser.h`) + **AAudio** compilés en vrai C/C++17 natif (`-O3`, sans `-ffast-math`) via **Android NDK r28c (`28.2.13676358`) / CMake `3.31.6`** avec le flag obligatoire **`-Wl,-z,max-page-size=16384`** (100 % conforme Google Play 16 Ko), alimentés par la SoundFont libre **`TimGM6mb.sf2`** (GPLv2) ou toute `.sf2` utilisateur. Routage **1 piste musicale `MTrk` → 1 canal virtuel `tsf.h`** (0-based jusqu'à 64 pistes, en ignorant la piste méta/tempo `MTrk 0` sans notes), headroom `-15 dB`, `64` voix max, soft-clipper transparent à seuil (`0.75..0.98`), `AAUDIO_PERFORMANCE_MODE_NONE` (`burst × 4`), flux AAudio paresseux et gestion complète d'`AudioFocus` / `ACTION_AUDIO_BECOMING_NOISY`.
+  2. **Synthèse Audio Temps Réel (`TsfNativeAudioEngine` / `libostinati_audio.so`)** : **TinySoundFont (`tsf.h`, MIT)** + **TinyMidiLoader (`tml.h`, ZLIB)** + parseur SMF `MTrk` (`smf_track_parser.h`) + **AAudio** compilés en vrai C/C++17 natif (`-O3`, sans `-ffast-math`) via **Android NDK r28c (`28.2.13676358`) / CMake `3.31.6`** avec le flag obligatoire **`-Wl,-z,max-page-size=16384`** (100 % conforme Google Play 16 Ko), alimentés par la SoundFont libre **`TimGM6mb.sf2`** (GPLv2) ou toute `.sf2` utilisateur. Routage **1 piste musicale `MTrk` → 1 canal virtuel `tsf.h`** (0-based jusqu'à 64 pistes, en ignorant la piste méta/tempo `MTrk 0` sans notes), headroom `-15 dB`, `64` voix max, soft-clipper transparent à seuil (`0.75..0.98`), `AAUDIO_PERFORMANCE_MODE_NONE` (`burst × 4`), flux AAudio paresseux et gestion complète d'`AudioFocus` / `ACTION_AUDIO_BECOMING_NOISY`.
 - **Conséquences** : Gravure classique/ensemble irréprochable, synchronisation partition ↔ audio mathématiquement verrouillée, performances audio C++ natives propres sans écrêtage ni XRun, support natif des fanfares >16 voix, et conformité 16 Ko Google Play garantie de bout en bout.
 
 ## ADR-016 : Transposition Double Mode (Instrument par Piste à Audio Concert Intact vs Tonalité Globale) & Transformation MusicXML *In-Place*
@@ -130,7 +130,7 @@
 - **Décision** :
   1. Autoriser le masquage complet des pistes (`setAllTracksVisible`), afficher un état vide non destructif sur `ScoreReaderScreen` (audio préservé), et replier chaque piste masquée en **une seule ligne compacte accordéon** (`~48.dp`) animée (`animateContentSize` + `AnimatedVisibility`).
   2. Créer des icônes vectorielles XML monochromes `24×24 dp` individuelles (`res/drawable/ic_inst_*.xml`) pour chaque profil d'`InstrumentCatalog` (+ Cornemuse & Percussions, avec fallback par famille).
-  3. Synchroniser le fond de la `WebView` sur `SheetThemeMode`, céder des frames entre les étapes WASM (`setTimeout(0)` / `requestAnimationFrame`), exposer `ScoreLoadingStage` via `OstinaBridge.onLoadingStage` et superposer l'overlay Compose thématisé **`ScoreEngravingOverlay`** (portées squelettes animées + barre Limetine + message rassurant > 2,5 s).
+  3. Synchroniser le fond de la `WebView` sur `SheetThemeMode`, céder des frames entre les étapes WASM (`setTimeout(0)` / `requestAnimationFrame`), exposer `ScoreLoadingStage` via `OstinatiBridge.onLoadingStage` et superposer l'overlay Compose thématisé **`ScoreEngravingOverlay`** (portées squelettes animées + barre Limetine + message rassurant > 2,5 s).
 - **Conséquences** : Ergonomie pupitre rapide à 1 main sur grands conducteurs, lisibilité immédiate de chaque instrument et disparition complète du flash blanc / doute de freeze au chargement.
 
 ## ADR-020 : Percussions Officielles Verovio, Grands Conducteurs 23+ Voix (160 Voix / Headroom Adaptatif), Synchro Bluetooth & Métronome Autonome Natif
@@ -138,8 +138,15 @@
 - **Contexte** : Les retours terrain de la v1.1.0 ont révélé plusieurs axes majeurs : (1) la notation de percussions était sérialisée en `<pitch>` au lieu d'`<unpitched>` + `<midi-unpitched>` 1-based, et la 10e piste mélodique sans `<midi-channel>` recevait le canal 10 ; (2) les grands conducteurs d'harmonie (23+ voix) souffraient d'anacrouses/locations non gérées, de `<transpose>` ignorés après la mesure 1 par Verovio `6.5.0`, de vol de voix (`kMaxVoices = 64`) et de plafonnement `maxInFlight` face à la latence Bluetooth A2DP ; (3) l'ergonomie pupitre bénéficie d'un `RangeSlider` Limetine unique, d'une modale Setlist scrollable, d'une recherche dépliable sur icône Loupe, des contrôles écouteurs AVRCP (`MediaSession`) et d'un métronome autonome `sample-accurate` réutilisant les sons batterie GM de la SoundFont `.sf2` active.
 - **Décision** :
   1. Introduire `DrumKitMapping` (portées 1/3/5 lignes, têtes `notehead`, table GM `35..81`), `<midi-unpitched>` 1-based, correction canal 10 auto et invalidation du cache `cache_v3_`.
-  2. Étendre `MuseScoreParser` (`<Measure len>`, `<Rest><duration>`, `<location>`, clés octaviées `G8va/G8vb/F8vb`), ajouter `MusicXmlTransposeNormalizer` en pré-traitement pur Kotlin, porter `kMaxVoices` à `160` avec headroom adaptatif (`-15 dB` ≤ 8 pistes → `-20 dB` > 16 pistes), filtrer les CC `Bank Select` parasites et logger `OstinaHarmonieDiag`.
+  2. Étendre `MuseScoreParser` (`<Measure len>`, `<Rest><duration>`, `<location>`, clés octaviées `G8va/G8vb/F8vb`), ajouter `MusicXmlTransposeNormalizer` en pré-traitement pur Kotlin, porter `kMaxVoices` à `160` avec headroom adaptatif (`-15 dB` ≤ 8 pistes → `-20 dB` > 16 pistes), filtrer les CC `Bank Select` parasites et logger `OstinatiHarmonieDiag`.
   3. Relever `maxInFlight` à `0.5 s` + offset fin Bluetooth `-250..+250 ms` dans `SettingsScreen`, unifier la boucle curseur sur `withFrameNanos`, préserver la synchro note-à-note en vue filtrée et pré-rendre `N+1` de façon asynchrone.
-  4. Ajouter `OstinaMediaSessionController` (API 29+ natif) + touches média dans `PedalKeyHandler`, ainsi que le métronome autonome sur un canal virtuel batterie dédié `kMetronomeDrumChannel = kMaxVirtualTracks` (0 octet supplémentaire dans l'APK).
+  4. Ajouter `OstinatiMediaSessionController` (API 29+ natif) + touches média dans `PedalKeyHandler`, ainsi que le métronome autonome sur un canal virtuel batterie dédié `kMetronomeDrumChannel = kMaxVirtualTracks` (0 octet supplémentaire dans l'APK).
 - **Conséquences** : Fidélité complète des percussions et grands conducteurs d'harmonie, latence Bluetooth maîtrisée, zéro dépendance tierce supplémentaire et conformité ELF 16 Ko préservée.
+
+## ADR-021 : Rebranding complet « Ostina » → « Ostinati » (`fr.antoinehory.ostinati`)
+- **Date** : 2026-12-22
+- **Contexte** : Le nom initial « Ostina » n'était pas disponible ; l'application n'étant pas encore publiée sur Google Play, un rebranding intégral immédiat est sans impact utilisateur et évite toute dette de nommage.
+- **Décision** : Renommer intégralement le projet en **Ostinati** : `namespace`/`applicationId` `fr.antoinehory.ostinati`, extension portable `.ostinati` (sans rétro-compatibilité `.ostina`), bibliothèque native `libostinati_audio.so`, pont JNI, service Nearby `fr.antoinehory.ostinati.nearby.v1`, base Room `ostinati.db` / schémas, DataStore `ostinati_preferences`, classes/ressources internes `Ostinati*`, wordmark vectoriel `ic_splash_logo.xml` et assets Play Store.
+- **Conséquences** : Identité cohérente de bout en bout (l'emblème adaptatif « O » sans texte reste inchangé). La mise à jour du dépôt GitHub (`crockstylie/Ostinati`) et du dossier local reste à finaliser par l'utilisateur.
+
 

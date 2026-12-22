@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "fr.antoinehory.ostina"
+    namespace = "fr.antoinehory.ostinati"
     compileSdk {
         version = release(37)
     }
@@ -13,7 +13,7 @@ android {
     ndkVersion = "28.2.13676358"
 
     defaultConfig {
-        applicationId = "fr.antoinehory.ostina"
+        applicationId = "fr.antoinehory.ostinati"
         minSdk = 29
         targetSdk = 37
         versionCode = 3

@@ -6,7 +6,7 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Croissant extérieur Limetine (boucle gauche du « O » Ostina) -->
+    <!-- Croissant extérieur Limetine (boucle gauche du « O » Ostinati) -->
     <path
         android:fillColor="#B4E619"
         android:pathData="M75.5,33.05 A30,30 0 1,0 75.5,74.95 A26,26 0 1,1 75.5,33.05 Z" />

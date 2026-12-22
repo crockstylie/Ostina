@@ -1,6 +1,6 @@
-# CODING_STANDARDS.md — Standards de Code & Best Practices (Ostina)
+# CODING_STANDARDS.md — Standards de Code & Best Practices (Ostinati)
 
-> Conventions de code, idiomes Kotlin/Compose/NDK, découplage moteur musical, audio C++ `sample-accurate` aligné 16 Ko, hôte Verovio SVG isolé, batterie pupitre et règles de qualité obligatoires pour **Ostina**.
+> Conventions de code, idiomes Kotlin/Compose/NDK, découplage moteur musical, audio C++ `sample-accurate` aligné 16 Ko, hôte Verovio SVG isolé, batterie pupitre et règles de qualité obligatoires pour **Ostinati**.
 
 ---
 
@@ -26,11 +26,11 @@
 ## 2. Audio `sample-accurate`, Threading & Zéro ANR
 
 - **Main Thread réservé à l'UI** :
-  - Parsing XML/ZIP (`.mxl`, `.mscz`, `.ostina`), transposition MusicXML, chargement de SoundFonts `.sf2` (parfois 10 à 35 Mo !), opérations Room, DataStore et sérialisation Nearby s'exécutent **impérativement** sur `Dispatchers.IO` ou `Dispatchers.Default`.
+  - Parsing XML/ZIP (`.mxl`, `.mscz`, `.ostinati`), transposition MusicXML, chargement de SoundFonts `.sf2` (parfois 10 à 35 Mo !), opérations Room, DataStore et sérialisation Nearby s'exécutent **impérativement** sur `Dispatchers.IO` ou `Dispatchers.Default`.
 - **Règle d'or de l'horloge audio (`ADR-003`) & Alignement NDK 16 Ko (`ADR-015`)** :
   - Le callback audio temps réel C++ (`AAudio` + `tsf.h` + `tml.h` / `smf_track_parser.h`) est l'unique maître du temps et met à jour sans verrou `currentTimeMsAtomic` et `currentTickAtomic` (`std::atomic<int64_t>` / `AtomicLong`).
   - Compiler avec `-O3` **sans `-ffast-math`** (stabilité DSP IEEE-754) et zéro allocation mémoire / zéro mutex bloquant dans `AAudioStream_dataCallback`.
-  - Tout binaire natif CMake (`libostina_audio.so`) doit impérativement lier avec `-Wl,-z,max-page-size=16384` pour une compatibilité totale avec les appareils Android 15+ à pages mémoire de **16 Ko** sur Google Play.
+  - Tout binaire natif CMake (`libostinati_audio.so`) doit impérativement lier avec `-Wl,-z,max-page-size=16384` pour une compatibilité totale avec les appareils Android 15+ à pages mémoire de **16 Ko** sur Google Play.
   - L'UI observe l'horloge à `~60 fps` uniquement quand `isPlaying == true` (**0 FPS au repos**).
 - **Validation des SoundFonts `.sf2`** :
   - Avant copie ou chargement JNI, vérifier sur `Dispatchers.IO` la signature binaire RIFF (`bytes[0..3] == "RIFF"` et `bytes[8..11] == "sfbk"`) et une taille raisonnable pour éviter les OOM sur fichiers corrompus.
@@ -73,7 +73,7 @@
 - **Nearby Connections (`NearbyTransport`)** :
   - Demander les permissions de proximité (`BLUETOOTH_ADVERTISE`, `BLUETOOTH_CONNECT`, `BLUETOOTH_SCAN`, `NEARBY_WIFI_DEVICES` avec `android:usesPermissionFlags="neverForLocation"`, `ACCESS_FINE_LOCATION` limité à `maxSdkVersion="30"`) **uniquement** à l'ouverture de `NearbyLobbyScreen`, avec écran pédagogique préalable.
   - Toujours appeler `stopAdvertising()`, `stopDiscovery()` et `stopAllEndpoints()` à la fermeture de session et dans `onCleared()`.
-  - Valider la taille et le contenu ZIP des paquets `.ostina` reçus (protection Zip Slip : vérifier `canonicalPath.startsWith(targetDir.canonicalPath)` !).
+  - Valider la taille et le contenu ZIP des paquets `.ostinati` reçus (protection Zip Slip : vérifier `canonicalPath.startsWith(targetDir.canonicalPath)` !).
 
 ---
 
@@ -85,4 +85,4 @@
 - **Build Release R8 (`ADR-010`)** :
   - `optimization { enable = true }` global en Release (**jamais de `packageScope` partiel** sous AGP 9).
   - Conserver `EdgeToEdge.enable*`, les méthodes JNI `native`, `@android.webkit.JavascriptInterface` et les classes `@Serializable` dans `app/src/main/keepRules/rules.keep`.
-  - Contraindre `androidx.fragment:fragment:1.9.1+` et vérifier l'alignement ELF 16 Ko de `libostina_audio.so` pour la conformité Play Console API 35+.
+  - Contraindre `androidx.fragment:fragment:1.9.1+` et vérifier l'alignement ELF 16 Ko de `libostinati_audio.so` pour la conformité Play Console API 35+.

@@ -15,6 +15,7 @@ import fr.antoinehory.ostina.domain.model.ScoreTrackInfo
 import fr.antoinehory.ostina.domain.model.SlurMark
 import fr.antoinehory.ostina.domain.model.TupletInfo
 import fr.antoinehory.ostina.domain.model.TupletMark
+import fr.antoinehory.ostina.domain.model.UnpitchedSpec
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 import org.xml.sax.InputSource
@@ -87,21 +88,31 @@ object MusicXmlParser {
     private fun parsePartList(root: Element): Map<String, ScoreTrackInfo> {
         val partList = root.firstChildElement("part-list") ?: return emptyMap()
         val result = linkedMapOf<String, ScoreTrackInfo>()
+        var autoChannel = 1
         for (elem in partList.childElements("score-part")) {
             val id = elem.getAttribute("id").ifBlank { "P${result.size + 1}" }
             val name = elem.firstChildText("part-name")?.trim().orEmpty().ifBlank { id }
             val shortName = elem.firstChildText("part-abbreviation")?.trim().orEmpty().ifBlank { name }
             val midiInst = elem.firstChildElement("midi-instrument")
             val midiProgram = midiInst?.firstChildText("midi-program")?.toIntOrNull()?.minus(1)?.coerceIn(0, 127) ?: 0
-            val midiChannel = midiInst?.firstChildText("midi-channel")?.toIntOrNull()?.coerceIn(1, 16)
-                ?: (result.size + 1).coerceAtMost(16)
+            val explicitChannel = midiInst?.firstChildText("midi-channel")?.toIntOrNull()?.coerceIn(1, 16)
+            val midiChannel = if (explicitChannel != null) {
+                explicitChannel
+            } else {
+                val ch = autoChannel.coerceIn(1, 16)
+                autoChannel++
+                if (autoChannel == 10) autoChannel = 11
+                if (autoChannel > 16) autoChannel = 1
+                ch
+            }
+            val isExplicitPerc = explicitChannel == 10
             result[id] = ScoreTrackInfo(
                 partId = id,
                 name = name,
                 shortName = shortName,
                 midiProgram = midiProgram,
                 midiChannel = midiChannel,
-                isPercussion = midiChannel == 10
+                isPercussion = isExplicitPerc
             )
         }
         return result
@@ -113,7 +124,12 @@ object MusicXmlParser {
             val baseInfo = trackMetaById[partId] ?: ScoreTrackInfo(partId = partId, name = partId)
             var clefSign = baseInfo.clefSign
             var clefLine = baseInfo.clefLine
+            var clefOctaveChange = baseInfo.clefOctaveChange
+            var staffLines = baseInfo.staffLines
+            var transposeChromatic = baseInfo.transposeChromatic
+            var transposeDiatonic = baseInfo.transposeDiatonic
             var initialClefSet = false
+            var initialTransposeSet = false
             var maxStaves = baseInfo.staffCount.coerceAtLeast(1)
             var currentDivisions = 4
 
@@ -122,19 +138,48 @@ object MusicXmlParser {
                 attrs?.firstChildText("staves")?.toIntOrNull()?.let { staves ->
                     if (staves > maxStaves) maxStaves = staves
                 }
+                attrs?.firstChildElement("staff-details")?.firstChildText("staff-lines")?.toIntOrNull()?.let { lines ->
+                    if (lines in 1..6) staffLines = lines
+                }
                 if (!initialClefSet) {
                     attrs?.firstChildElement("clef")?.let { clef ->
                         clef.firstChildText("sign")?.trim()?.takeIf { it.isNotEmpty() }?.let { clefSign = it }
                         clef.firstChildText("line")?.toIntOrNull()?.let { clefLine = it }
+                        clef.firstChildText("clef-octave-change")?.toIntOrNull()?.let { clefOctaveChange = it }
                         initialClefSet = true
+                    }
+                }
+                if (!initialTransposeSet) {
+                    attrs?.firstChildElement("transpose")?.let { tr ->
+                        tr.firstChildText("chromatic")?.toIntOrNull()?.let { transposeChromatic = it }
+                        tr.firstChildText("diatonic")?.toIntOrNull()?.let { transposeDiatonic = it }
+                        initialTransposeSet = true
                     }
                 }
                 val parsed = parseMeasureElement(mElem, mIdx + 1, currentDivisions)
                 currentDivisions = parsed.divisions
                 parsed
             }
+            val hasUnpitched = measures.any { m ->
+                m.voices.values.any { evs ->
+                    evs.any { ev -> ev is ScoreEvent.NoteGroup && ev.notes.any { it.unpitched != null } }
+                }
+            }
+            val isPerc = baseInfo.isPercussion ||
+                clefSign.equals("percussion", ignoreCase = true) ||
+                hasUnpitched
             ScorePart(
-                info = baseInfo.copy(clefSign = clefSign, clefLine = clefLine, staffCount = maxStaves),
+                info = baseInfo.copy(
+                    clefSign = clefSign,
+                    clefLine = clefLine,
+                    clefOctaveChange = clefOctaveChange,
+                    staffCount = maxStaves,
+                    staffLines = staffLines,
+                    transposeChromatic = transposeChromatic,
+                    transposeDiatonic = transposeDiatonic,
+                    isPercussion = isPerc,
+                    midiChannel = if (isPerc) 10 else baseInfo.midiChannel
+                ),
                 measures = measures
             )
         }
@@ -191,6 +236,13 @@ object MusicXmlParser {
         val timeElem = attrs?.firstChildElement("time")
         val timeBeats = timeElem?.firstChildText("beats")?.toIntOrNull()
         val timeBeatType = timeElem?.firstChildText("beat-type")?.toIntOrNull()
+        val clefElem = attrs?.firstChildElement("clef")
+        val clefSign = clefElem?.firstChildText("sign")?.trim()?.takeIf { it.isNotEmpty() }
+        val clefLine = clefElem?.firstChildText("line")?.toIntOrNull()
+        val clefOctaveChange = clefElem?.firstChildText("clef-octave-change")?.toIntOrNull()
+        val transposeElem = attrs?.firstChildElement("transpose")
+        val transposeChromatic = transposeElem?.firstChildText("chromatic")?.toIntOrNull()
+        val transposeDiatonic = transposeElem?.firstChildText("diatonic")?.toIntOrNull()
 
         var tempoBpm: Int? = null
         var rehearsalMark: String? = null
@@ -379,12 +431,27 @@ object MusicXmlParser {
                                 else -> 4
                             }
                             val pitch = PitchValue(step = step, alter = alter, octave = octave)
+                            val unpitchedSpec = if (unpitchedElem != null) {
+                                UnpitchedSpec(
+                                    displayStep = step,
+                                    displayOctave = octave,
+                                    notehead = node.firstChildText("notehead")?.trim()?.takeIf { it.isNotEmpty() },
+                                    midiUnpitched = 38, // sera résolu via score-instrument si présent
+                                    instrumentId = node.firstChildElement("instrument")?.getAttribute("id")?.takeIf { it.isNotBlank() },
+                                    stemDirection = node.firstChildText("stem")?.trim()?.takeIf { it.isNotEmpty() }
+                                )
+                            } else null
                             val tiedElems = notationsElem?.childElements("tied").orEmpty()
                             val tieStart = node.childElements("tie").any { it.getAttribute("type") == "start" } ||
                                 tiedElems.any { it.getAttribute("type") == "start" }
                             val tieStop = node.childElements("tie").any { it.getAttribute("type") == "stop" } ||
                                 tiedElems.any { it.getAttribute("type") == "stop" }
-                            val scoreNote = ScoreNote(pitch = pitch, tieStart = tieStart, tieStop = tieStop)
+                            val scoreNote = ScoreNote(
+                                pitch = pitch,
+                                tieStart = tieStart,
+                                tieStop = tieStop,
+                                unpitched = unpitchedSpec
+                            )
 
                             if (isChord && list.isNotEmpty() && list.last() is ScoreEvent.NoteGroup) {
                                 val prev = list.removeAt(list.lastIndex) as ScoreEvent.NoteGroup
@@ -431,7 +498,12 @@ object MusicXmlParser {
             barStyleRight = barStyleRight,
             rehearsalMark = rehearsalMark,
             directions = directions,
-            voices = voices
+            voices = voices,
+            clefSign = clefSign,
+            clefLine = clefLine,
+            clefOctaveChange = clefOctaveChange,
+            transposeChromatic = transposeChromatic,
+            transposeDiatonic = transposeDiatonic
         )
     }
 

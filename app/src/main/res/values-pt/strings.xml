@@ -85,7 +85,7 @@
     <string name="nav_nearby">Nearby</string>
     <string name="library_title">Biblioteca</string>
     <string name="library_count_scores">%1$d partituras</string>
-    <string name="library_search_hint">Procurar título, compositor, instrumento…</string>
+    <string name="library_search_hint">Procurar…</string>
     <string name="library_filter_all">Todas</string>
     <string name="library_resume_title">Retomar ensaio</string>
     <string name="library_resume_measure">C. %1$d / %2$d</string>
@@ -322,4 +322,24 @@
     <string name="loading_stage_audio">A preparar áudio e sincro…</string>
     <string name="loading_stage_ready">Pronto</string>
     <string name="loading_score_slow_hint">Partituras grandes com várias vozes podem demorar alguns segundos offline.</string>
+    <!-- Lot 8 (v1.2.0) -->
+    <string name="loop_reset_range">Repor</string>
+    <string name="playlists_tracks_count">%1$d obras</string>
+    <string name="metronome_title">Metrónomo</string>
+    <string name="metronome_tap_tempo">Tap</string>
+    <string name="metronome_start">Iniciar</string>
+    <string name="metronome_stop">Parar</string>
+    <string name="metronome_time_sig">Compasso</string>
+    <string name="metronome_subdivision">Subdivisão</string>
+    <string name="metronome_sounds">Sons do clique</string>
+    <string name="metronome_accent_sound">Tempo 1 (acento)</string>
+    <string name="metronome_beat_sound">Outros tempos</string>
+    <string name="metronome_sounds_all_gm">Todo o catálogo GM (35–81)</string>
+    <string name="metronome_sounds_curated">Sons essenciais</string>
+    <string name="settings_bt_sync_offset">Desvio sincro Bluetooth</string>
+    <string name="settings_bt_media_controls">Controlos auscultadores Bluetooth</string>
+    <string name="settings_bt_media_controls_sub">Play/Pausa/Seguinte/Anterior via AVRCP</string>
+    <string name="reader_rewind_start">Voltar ao início</string>
+    <string name="reader_fullscreen_enter">Ecrã inteiro</string>
+    <string name="reader_fullscreen_exit">Sair de ecrã inteiro</string>
 </resources>

@@ -63,6 +63,64 @@ class TsfNativeAudioEngine : ScoreAudioEngine {
     val outputLatencyMs: Int
         get() = if (nativeHandle != 0L) TsfNativeBridge.nativeGetOutputLatencyMs(nativeHandle) else 0
 
+    override val estimatedOutputLatencyMs: Int
+        get() = outputLatencyMs
+
+    private val audioSyncOffsetMs = java.util.concurrent.atomic.AtomicInteger(0)
+
+    override fun setAudioSyncOffsetMs(offsetMs: Int) {
+        audioSyncOffsetMs.set(offsetMs.coerceIn(-250, 250))
+    }
+
+    override fun setMetronomeSounds(accentKey: Int, beatKey: Int) {
+        if (nativeHandle != 0L) {
+            TsfNativeBridge.nativeSetMetronomeSounds(nativeHandle, accentKey, beatKey)
+        }
+    }
+
+    override fun previewMetronomeSound(soundKey: Int) {
+        if (nativeHandle != 0L) {
+            TsfNativeBridge.nativePreviewMetronomeSound(nativeHandle, soundKey)
+        }
+    }
+
+    override fun startStandaloneMetronome(bpm: Int, beatsPerBar: Int, beatUnit: Int, subdivision: Int, volume01: Float) {
+        if (nativeHandle == 0L) return
+        stopClockPolling()
+        requestAudioFocusIfNeeded()
+        TsfNativeBridge.nativeStartStandaloneMetronome(nativeHandle, bpm, beatsPerBar, beatUnit, subdivision, volume01)
+    }
+
+    override fun updateStandaloneMetronome(bpm: Int, beatsPerBar: Int, beatUnit: Int, subdivision: Int, volume01: Float) {
+        if (nativeHandle != 0L) {
+            TsfNativeBridge.nativeUpdateStandaloneMetronome(nativeHandle, bpm, beatsPerBar, beatUnit, subdivision, volume01)
+        }
+    }
+
+    override fun setStandaloneBeatMode(beatIndex: Int, mode: Int) {
+        if (nativeHandle != 0L) {
+            TsfNativeBridge.nativeSetStandaloneBeatMode(nativeHandle, beatIndex, mode)
+        }
+    }
+
+    override fun stopStandaloneMetronome() {
+        if (nativeHandle != 0L) {
+            TsfNativeBridge.nativeStopStandaloneMetronome(nativeHandle)
+        }
+        if (_playbackState.value != PlaybackStatus.PLAYING) {
+            abandonAudioFocus()
+        }
+    }
+
+    override val currentStandaloneBeat: Int
+        get() = if (nativeHandle != 0L) TsfNativeBridge.nativeGetCurrentStandaloneBeat(nativeHandle) else 0
+
+    override val currentStandaloneSubBeat: Int
+        get() = if (nativeHandle != 0L) TsfNativeBridge.nativeGetCurrentStandaloneSubBeat(nativeHandle) else 0
+
+    override val isStandaloneMetronomeRunning: Boolean
+        get() = if (nativeHandle != 0L) TsfNativeBridge.nativeIsStandaloneMetronomeRunning(nativeHandle) else false
+
     private val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var clockPollJob: Job? = null
     private var diagJob: Job? = null
@@ -220,6 +278,9 @@ class TsfNativeAudioEngine : ScoreAudioEngine {
             Log.w(DIAG_TAG, "AudioFocus denied; playback skipped")
             return
         }
+        if (_playbackState.value == PlaybackStatus.ENDED) {
+            seekToTimeMs(0L)
+        }
         if (nativeHandle != 0L) {
             TsfNativeBridge.nativePlay(nativeHandle)
         }
@@ -269,6 +330,9 @@ class TsfNativeAudioEngine : ScoreAudioEngine {
             currentTickAtomic.set(TsfNativeBridge.nativeGetCurrentTick(nativeHandle))
         } else {
             currentTickAtomic.set(clamped)
+        }
+        if (_playbackState.value == PlaybackStatus.ENDED) {
+            _playbackState.value = if (clamped <= 0L) PlaybackStatus.READY else PlaybackStatus.PAUSED
         }
     }
 
@@ -371,9 +435,13 @@ class TsfNativeAudioEngine : ScoreAudioEngine {
                     if (!TsfNativeBridge.nativeIsPlaying(nativeHandle) &&
                         _playbackState.value == PlaybackStatus.PLAYING
                     ) {
+                        val dur = _durationMs.value
+                        val cur = currentTimeMsAtomic.get()
+                        val reachedEnd = dur > 0L && cur >= (dur - 250L).coerceAtLeast(0L)
+                        TsfNativeBridge.nativePause(nativeHandle)
                         stopDiagLogging()
                         abandonAudioFocus()
-                        _playbackState.value = PlaybackStatus.READY
+                        _playbackState.value = if (reachedEnd) PlaybackStatus.ENDED else PlaybackStatus.READY
                         break
                     }
                 }
@@ -419,7 +487,9 @@ class TsfNativeAudioEngine : ScoreAudioEngine {
 
     private fun syncClockFromNative() {
         if (nativeHandle == 0L) return
-        currentTimeMsAtomic.set(TsfNativeBridge.nativeGetCurrentTimeMs(nativeHandle))
+        val rawMs = TsfNativeBridge.nativeGetCurrentTimeMs(nativeHandle)
+        val offset = audioSyncOffsetMs.get().toLong()
+        currentTimeMsAtomic.set((rawMs + offset).coerceAtLeast(0L))
         currentTickAtomic.set(TsfNativeBridge.nativeGetCurrentTick(nativeHandle))
     }
 

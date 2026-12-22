@@ -63,6 +63,7 @@ import fr.antoinehory.ostina.ui.library.LibraryViewModel
 import fr.antoinehory.ostina.ui.navigation.OstinaTab
 import fr.antoinehory.ostina.ui.nearby.NearbyLobbyScreen
 import fr.antoinehory.ostina.ui.nearby.NearbyLobbyViewModel
+import fr.antoinehory.ostina.ui.metronome.MetronomeScreen
 import fr.antoinehory.ostina.ui.nearby.NearbyUiEvent
 import fr.antoinehory.ostina.ui.playlists.PlaylistsScreen
 import fr.antoinehory.ostina.ui.reader.PedalAction
@@ -121,9 +122,70 @@ class MainActivity : ComponentActivity() {
             var showReader by rememberSaveable { mutableStateOf(false) }
             var showSettings by rememberSaveable { mutableStateOf(false) }
             var showInfo by rememberSaveable { mutableStateOf(false) }
+            var showMetronome by rememberSaveable { mutableStateOf(false) }
             var showImportChooser by remember { mutableStateOf(false) }
             isReaderVisible = showReader
             val snackbarHostState = remember { SnackbarHostState() }
+
+            LaunchedEffect(settings.audioSyncOffsetMs) {
+                readerViewModel.audioEngine.setAudioSyncOffsetMs(settings.audioSyncOffsetMs)
+            }
+            LaunchedEffect(settings.metronomeAccentSoundKey, settings.metronomeBeatSoundKey) {
+                readerViewModel.audioEngine.setMetronomeSounds(
+                    settings.metronomeAccentSoundKey,
+                    settings.metronomeBeatSoundKey
+                )
+            }
+
+            // Lot 8.6 : Contrôles écouteurs Bluetooth (MediaSession native API 29+)
+            val mediaSessionController = remember {
+                fr.antoinehory.ostina.data.engine.OstinaMediaSessionController(
+                    context = this@MainActivity,
+                    onPlay = {
+                        if (readerViewModel.uiState.value.playbackStatus != fr.antoinehory.ostina.domain.playback.PlaybackStatus.PLAYING) {
+                            readerViewModel.togglePlayPause()
+                        }
+                    },
+                    onPause = {
+                        if (readerViewModel.uiState.value.playbackStatus == fr.antoinehory.ostina.domain.playback.PlaybackStatus.PLAYING) {
+                            readerViewModel.togglePlayPause()
+                        }
+                    },
+                    onStop = { readerViewModel.stopPlayback() },
+                    onSkipToNext = {
+                        if (readerViewModel.uiState.value.hasNextInSetlist) readerViewModel.openNextInSetlist()
+                    },
+                    onSkipToPrevious = {
+                        val st = readerViewModel.uiState.value
+                        if (readerViewModel.audioEngine.currentTimeMsAtomic.get() > 3_000L) {
+                            readerViewModel.stopPlayback()
+                        } else if (st.hasPrevInSetlist) {
+                            readerViewModel.openPreviousInSetlist()
+                        } else {
+                            readerViewModel.stopPlayback()
+                        }
+                    }
+                )
+            }
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                onDispose { mediaSessionController.release() }
+            }
+            LaunchedEffect(showReader, settings.bluetoothMediaControlsEnabled) {
+                mediaSessionController.setEnabled(settings.bluetoothMediaControlsEnabled)
+                mediaSessionController.setActive(showReader)
+            }
+            LaunchedEffect(readerState.playbackStatus, readerState.scoreDocument?.title) {
+                val doc = readerState.scoreDocument
+                if (doc != null) {
+                    mediaSessionController.updateMetadata(doc.title, doc.composer)
+                }
+                mediaSessionController.updatePlaybackState(
+                    isPlaying = readerState.playbackStatus == fr.antoinehory.ostina.domain.playback.PlaybackStatus.PLAYING,
+                    positionMs = readerViewModel.audioEngine.currentTimeMsAtomic.get(),
+                    isStopped = readerState.playbackStatus == fr.antoinehory.ostina.domain.playback.PlaybackStatus.IDLE ||
+                        readerState.playbackStatus == fr.antoinehory.ostina.domain.playback.PlaybackStatus.ENDED
+                )
+            }
 
             LaunchedEffect(settings.pedalNextAction, settings.pedalPrevAction, settings.pedalCenterAction) {
                 pedalKeyHandler.nextKeyAction = settings.pedalNextAction
@@ -208,8 +270,12 @@ class MainActivity : ComponentActivity() {
             OstinaTheme(darkTheme = darkTheme) {
                 if (showReader) {
                     BackHandler {
-                        readerViewModel.closeReader()
-                        showReader = false
+                        if (readerState.isFullscreen) {
+                            readerViewModel.setFullscreen(false)
+                        } else {
+                            readerViewModel.closeReader()
+                            showReader = false
+                        }
                     }
                     ScoreReaderRoute(
                         viewModel = readerViewModel,
@@ -325,7 +391,36 @@ class MainActivity : ComponentActivity() {
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }
+                        },
+                        estimatedOutputLatencyMs = readerViewModel.audioEngine.estimatedOutputLatencyMs,
+                        onUpdateAudioSyncOffsetMs = { offset ->
+                            lifecycleScope.launch { preferences.updateAudioSyncOffsetMs(offset) }
+                        },
+                        onUpdateBluetoothMediaControls = { enabled ->
+                            lifecycleScope.launch { preferences.updateBluetoothMediaControlsEnabled(enabled) }
                         }
+                    )
+                } else if (showMetronome) {
+                    BackHandler { showMetronome = false }
+                    val activeSfName = readerState.soundFonts
+                        .firstOrNull { it.id == settings.activeSoundFontId }?.displayName ?: "TimGM6mb.sf2"
+                    MetronomeScreen(
+                        audioEngine = readerViewModel.audioEngine,
+                        initialBpm = settings.standaloneMetronomeBpm,
+                        initialVolume = settings.standaloneMetronomeVolume,
+                        accentSoundKey = settings.metronomeAccentSoundKey,
+                        beatSoundKey = settings.metronomeBeatSoundKey,
+                        activeSoundFontName = activeSfName,
+                        onBpmChanged = { newBpm ->
+                            lifecycleScope.launch { preferences.updateStandaloneMetronomeBpm(newBpm) }
+                        },
+                        onVolumeChanged = { newVol ->
+                            lifecycleScope.launch { preferences.updateStandaloneMetronomeVolume(newVol) }
+                        },
+                        onSoundsChanged = { accent, beat ->
+                            lifecycleScope.launch { preferences.updateMetronomeSounds(accent, beat) }
+                        },
+                        onBack = { showMetronome = false }
                     )
                 } else if (showInfo) {
                     BackHandler { showInfo = false }
@@ -399,7 +494,8 @@ class MainActivity : ComponentActivity() {
                                     onAddScoreToPlaylist = libraryViewModel::addScoreToPlaylist,
                                     onImportClick = { showImportChooser = true },
                                     onSettingsPlaceholderClick = { showSettings = true },
-                                    onInfoPlaceholderClick = { showInfo = true }
+                                    onInfoPlaceholderClick = { showInfo = true },
+                                    onMetronomeClick = { showMetronome = true }
                                 )
 
                                 OstinaTab.PLAYLISTS -> PlaylistsScreen(
@@ -413,6 +509,10 @@ class MainActivity : ComponentActivity() {
                                     onExportPlaylist = libraryViewModel::exportPlaylist,
                                     onLaunchSetlist = { setlist ->
                                         readerViewModel.openSetlist(setlist, startIndex = 0)
+                                        showReader = true
+                                    },
+                                    onLaunchSetlistAtIndex = { setlist, idx ->
+                                        readerViewModel.openSetlist(setlist, startIndex = idx)
                                         showReader = true
                                     }
                                 )

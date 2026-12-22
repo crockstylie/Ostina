@@ -25,15 +25,20 @@ class PedalKeyHandler(
     fun mapKeyCode(keyCode: Int): PedalAction? = when (keyCode) {
         KeyEvent.KEYCODE_DPAD_RIGHT,
         KeyEvent.KEYCODE_PAGE_DOWN,
-        KeyEvent.KEYCODE_DPAD_DOWN -> nextKeyAction
+        KeyEvent.KEYCODE_DPAD_DOWN,
+        KeyEvent.KEYCODE_MEDIA_NEXT -> nextKeyAction
 
         KeyEvent.KEYCODE_DPAD_LEFT,
         KeyEvent.KEYCODE_PAGE_UP,
-        KeyEvent.KEYCODE_DPAD_UP -> prevKeyAction
+        KeyEvent.KEYCODE_DPAD_UP,
+        KeyEvent.KEYCODE_MEDIA_PREVIOUS -> prevKeyAction
 
         KeyEvent.KEYCODE_SPACE,
         KeyEvent.KEYCODE_ENTER,
-        KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> centerKeyAction
+        KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+        KeyEvent.KEYCODE_MEDIA_PLAY,
+        KeyEvent.KEYCODE_MEDIA_PAUSE,
+        KeyEvent.KEYCODE_HEADSETHOOK -> centerKeyAction
 
         else -> null
     }

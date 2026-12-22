@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -32,6 +33,8 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Pause
@@ -39,6 +42,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Tune
@@ -73,12 +77,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.antoinehory.ostina.R
 import fr.antoinehory.ostina.data.engine.verovio.VerovioScoreHostView
@@ -139,6 +147,7 @@ fun ScoreReaderRoute(
         onToggleFocusVoiceVisibility = viewModel::toggleFocusVoiceVisibility,
         onBackClick = onBackClick,
         onToggleTouchLock = viewModel::toggleTouchLock,
+        onToggleFullscreen = viewModel::toggleFullscreen,
         onEcoDimmedChanged = viewModel::setEcoDimmed,
         onOpenPrevInSetlist = viewModel::openPreviousInSetlist,
         onOpenNextInSetlist = viewModel::openNextInSetlist,
@@ -258,6 +267,7 @@ fun ScoreReaderScreen(
     onToggleFocusVoiceVisibility: (Boolean) -> Unit = {},
     onBackClick: (() -> Unit)? = null,
     onToggleTouchLock: () -> Unit = {},
+    onToggleFullscreen: () -> Unit = {},
     onEcoDimmedChanged: (Boolean) -> Unit = {},
     onOpenPrevInSetlist: () -> Unit = {},
     onOpenNextInSetlist: () -> Unit = {},
@@ -287,6 +297,24 @@ fun ScoreReaderScreen(
         }
     }
     val context = LocalContext.current
+    val view = LocalView.current
+    DisposableEffect(uiState.isFullscreen) {
+        val window = (context as? Activity)?.window
+        val controller = if (window != null) WindowCompat.getInsetsController(window, view) else null
+        if (controller != null) {
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (uiState.isFullscreen) {
+                controller.hide(WindowInsetsCompat.Type.systemBars())
+            } else {
+                controller.show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+        onDispose {
+            controller?.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
     DisposableEffect(uiState.isEcoDimmed, ecoModeEnabled) {
         val window = (context as? Activity)?.window
         if (window != null) {
@@ -311,11 +339,12 @@ fun ScoreReaderScreen(
         modifier = modifier
             .fillMaxSize()
             .then(if (keepScreenOnEnabled) Modifier.keepScreenOn() else Modifier)
-            .background(MaterialTheme.colorScheme.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .background(if (uiState.isFullscreen) sheetBg else MaterialTheme.colorScheme.background)
+            .then(if (uiState.isFullscreen) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing))
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Barre supérieure minimaliste 48.dp (UI_UX_SPEC.md §2.4)
+            // Barre supérieure minimaliste 48.dp (masquée en mode Plein Écran)
+            if (!uiState.isFullscreen) {
             Surface(
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 1.dp
@@ -399,6 +428,18 @@ fun ScoreReaderScreen(
                         )
                     }
 
+                    // Plein écran pupitre (masque toute l'interface)
+                    IconButton(
+                        onClick = onToggleFullscreen,
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Fullscreen,
+                            contentDescription = stringResource(R.string.reader_fullscreen_enter),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
                     // Verrou anti-touche (Limetine quand actif)
                     IconButton(
                         onClick = onToggleTouchLock,
@@ -412,9 +453,10 @@ fun ScoreReaderScreen(
                     }
                 }
             }
+            }
 
             // Bandeau discret Setlist (précédent / suivant + morceau N+1 préchargé)
-            if (uiState.setlistQueue.isNotEmpty()) {
+            if (!uiState.isFullscreen && uiState.setlistQueue.isNotEmpty()) {
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                     modifier = Modifier.fillMaxWidth()
@@ -465,7 +507,7 @@ fun ScoreReaderScreen(
             }
 
             // Pilule discrète Synchro Pupitre Nearby (pause locale en 1 tap + Rejoindre)
-            if (!nearbySyncLeaderName.isNullOrBlank()) {
+            if (!uiState.isFullscreen && !nearbySyncLeaderName.isNullOrBlank()) {
                 Surface(
                     color = if (isNearbySyncPaused) {
                         OstinaColors.WarningAmber.copy(alpha = 0.16f)
@@ -517,7 +559,7 @@ fun ScoreReaderScreen(
                     .weight(1f)
                     .fillMaxWidth()
             ) {
-                val showSideQueue = uiState.showSetlistPanel && maxWidth >= 600.dp && uiState.setlistQueue.isNotEmpty()
+                val showSideQueue = !uiState.isFullscreen && uiState.showSetlistPanel && maxWidth >= 600.dp && uiState.setlistQueue.isNotEmpty()
                 Row(modifier = Modifier.fillMaxSize()) {
                     Box(
                         modifier = Modifier
@@ -590,7 +632,7 @@ fun ScoreReaderScreen(
                         onMeasureTapped = onMeasureTapped
                     )
                     // Contrôle de zoom manuel compact (60 %..180 %) sans interruption audio
-                    if (!uiState.isTouchLocked && !uiState.allTracksHidden) {
+                    if (!uiState.isFullscreen && !uiState.isTouchLocked && !uiState.allTracksHidden) {
                         CompactZoomPill(
                             zoomScale = uiState.zoomScale,
                             onZoomOut = onZoomOut,
@@ -764,93 +806,123 @@ fun ScoreReaderScreen(
                 }
             }
 
-            // Bandeau discret de boucle A/B & sélection tactile
-            LoopBarOverlay(
-                loopState = uiState.loopState,
-                isLoopSelectMode = uiState.isLoopSelectMode,
-                onOpenLoopSheet = onOpenLoopSheet,
-                onCancelSelectOrClear = onClearLoop
-            )
+            // Bandeau discret de boucle A/B & sélection tactile (masqué en Plein Écran)
+            if (!uiState.isFullscreen) {
+                LoopBarOverlay(
+                    loopState = uiState.loopState,
+                    isLoopSelectMode = uiState.isLoopSelectMode,
+                    onOpenLoopSheet = onOpenLoopSheet,
+                    onCancelSelectOrClear = onClearLoop
+                )
 
-            // Dock inférieur à 1 main : 5 emplacements équilibrés (UI_UX_SPEC.md §2.4)
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 2.dp
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                // Dock inférieur à 1 main : 5 emplacements équilibrés (UI_UX_SPEC.md §2.4)
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 2.dp
                 ) {
-                    val hasScore = uiState.scoreDocument != null
-                    val focusActive = uiState.focusMode !is FocusModeState.None
-
-                    // 1. Tempo
-                    DockSlotButton(
-                        icon = Icons.Rounded.Speed,
-                        label = "${(uiState.tempoRatio * 100).roundToInt()}%",
-                        active = kotlin.math.abs(uiState.tempoRatio - 1.0f) >= 0.01f,
-                        enabled = hasScore,
-                        onClick = onOpenLoopSheet
-                    )
-
-                    // 2. Boucle
-                    DockSlotButton(
-                        icon = Icons.Rounded.Repeat,
-                        label = stringResource(R.string.loop_button),
-                        active = uiState.loopState.isLoopEnabled || uiState.isLoopSelectMode,
-                        enabled = hasScore && !uiState.isTouchLocked,
-                        onClick = onOpenLoopSheet
-                    )
-
-                    // 3. Play / Pause central proéminent Limetine 48.dp
-                    Box(
+                    Row(
                         modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (hasScore) OstinaColors.Limetine
-                                else MaterialTheme.colorScheme.surfaceVariant
-                            )
-                            .clickable(enabled = hasScore, onClick = onTogglePlayPause),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        Icon(
-                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = if (isPlaying) {
-                                stringResource(R.string.pause)
+                        val hasScore = uiState.scoreDocument != null
+                        val focusActive = uiState.focusMode !is FocusModeState.None
+                        val isEnded = uiState.playbackStatus == PlaybackStatus.ENDED
+
+                        // 1. Tempo
+                        DockSlotButton(
+                            icon = Icons.Rounded.Speed,
+                            label = "${(uiState.tempoRatio * 100).roundToInt()}%",
+                            active = kotlin.math.abs(uiState.tempoRatio - 1.0f) >= 0.01f,
+                            enabled = hasScore,
+                            onClick = onOpenLoopSheet
+                        )
+
+                        // 2. Boucle
+                        DockSlotButton(
+                            icon = Icons.Rounded.Repeat,
+                            label = stringResource(R.string.loop_button),
+                            active = uiState.loopState.isLoopEnabled || uiState.isLoopSelectMode,
+                            enabled = hasScore && !uiState.isTouchLocked,
+                            onClick = onOpenLoopSheet
+                        )
+
+                        // 3. Play / Pause / Retour au début (en fin de partition) Limetine 48.dp
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (hasScore) OstinaColors.Limetine
+                                    else MaterialTheme.colorScheme.surfaceVariant
+                                )
+                                .clickable(enabled = hasScore, onClick = onTogglePlayPause),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = when {
+                                    isPlaying -> Icons.Rounded.Pause
+                                    isEnded -> Icons.Rounded.Replay
+                                    else -> Icons.Rounded.PlayArrow
+                                },
+                                contentDescription = when {
+                                    isPlaying -> stringResource(R.string.pause)
+                                    isEnded -> stringResource(R.string.reader_rewind_start)
+                                    else -> stringResource(R.string.play)
+                                },
+                                tint = if (hasScore) OstinaColors.Obsidian else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+
+                        // 4. Mixer (pastille Limetine si Focus/Solo actif)
+                        DockSlotButton(
+                            icon = Icons.Rounded.Tune,
+                            label = stringResource(R.string.mixer_button),
+                            active = focusActive,
+                            showDot = focusActive,
+                            enabled = hasScore,
+                            onClick = onOpenMixer
+                        )
+
+                        // 5. Transposition
+                        DockSlotButton(
+                            icon = Icons.Rounded.SwapVert,
+                            label = if (uiState.transposeState.isActive) {
+                                val st = uiState.transposeState.previewDeltaSemitones
+                                if (st >= 0) "+$st" else "$st"
                             } else {
-                                stringResource(R.string.play)
+                                stringResource(R.string.transpose_button)
                             },
-                            tint = if (hasScore) OstinaColors.Obsidian else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(28.dp)
+                            active = uiState.transposeState.isActive,
+                            enabled = hasScore,
+                            onClick = onOpenTransposeSheet
                         )
                     }
+                }
+            }
+        }
 
-                    // 4. Mixer (pastille Limetine si Focus/Solo actif)
-                    DockSlotButton(
-                        icon = Icons.Rounded.Tune,
-                        label = stringResource(R.string.mixer_button),
-                        active = focusActive,
-                        showDot = focusActive,
-                        enabled = hasScore,
-                        onClick = onOpenMixer
-                    )
-
-                    // 5. Transposition
-                    DockSlotButton(
-                        icon = Icons.Rounded.SwapVert,
-                        label = if (uiState.transposeState.isActive) {
-                            val st = uiState.transposeState.previewDeltaSemitones
-                            if (st >= 0) "+$st" else "$st"
-                        } else {
-                            stringResource(R.string.transpose_button)
-                        },
-                        active = uiState.transposeState.isActive,
-                        enabled = hasScore,
-                        onClick = onOpenTransposeSheet
+        // Bouton discret flottant de sortie du mode Plein Écran (en haut à droite)
+        if (uiState.isFullscreen) {
+            Surface(
+                onClick = onToggleFullscreen,
+                shape = CircleShape,
+                color = OstinaColors.Obsidian.copy(alpha = 0.72f),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(10.dp)
+                    .size(40.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.FullscreenExit,
+                        contentDescription = stringResource(R.string.reader_fullscreen_exit),
+                        tint = OstinaColors.Limetine,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
             }

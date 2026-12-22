@@ -1,6 +1,5 @@
 package fr.antoinehory.ostina.ui.playlists
 
-import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,11 +15,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,16 +46,19 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -90,11 +95,13 @@ fun PlaylistsScreen(
     onUpdatePlaylistOrder: (playlistId: String, orderedScoreIds: List<String>) -> Unit,
     onExportPlaylist: (Setlist) -> Unit,
     onLaunchSetlist: (Setlist) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onLaunchSetlistAtIndex: (Setlist, Int) -> Unit = { s, _ -> onLaunchSetlist(s) }
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
     var managingSetlist by remember { mutableStateOf<Setlist?>(null) }
     var renamingSetlist by remember { mutableStateOf<Setlist?>(null) }
+    var detailSetlist by remember { mutableStateOf<Setlist?>(null) }
 
     Column(
         modifier = modifier
@@ -204,20 +211,9 @@ fun PlaylistsScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(items = uiState.filteredSetlists, key = { it.id }) { setlist ->
-                    val context = LocalContext.current
                     SetlistCard(
                         setlist = setlist,
-                        onCardClick = {
-                            val message = if (setlist.items.isEmpty()) {
-                                "${setlist.name} — (vide)"
-                            } else {
-                                val tracks = setlist.items.mapIndexed { index, item ->
-                                    "${index + 1}. ${item.score.title}"
-                                }.joinToString("\n")
-                                "${setlist.name} (${setlist.items.size}) :\n$tracks"
-                            }
-                            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-                        },
+                        onCardClick = { detailSetlist = setlist },
                         onLaunch = { onLaunchSetlist(setlist) },
                         onManage = { managingSetlist = setlist },
                         onRename = { renamingSetlist = setlist },
@@ -228,6 +224,26 @@ fun PlaylistsScreen(
                 }
             }
         }
+    }
+
+    detailSetlist?.let { current ->
+        val fresh = uiState.setlists.firstOrNull { it.id == current.id } ?: current
+        SetlistDetailSheet(
+            setlist = fresh,
+            onDismiss = { detailSetlist = null },
+            onManage = {
+                detailSetlist = null
+                managingSetlist = fresh
+            },
+            onLaunchAll = {
+                detailSetlist = null
+                onLaunchSetlist(fresh)
+            },
+            onLaunchAtIndex = { idx ->
+                detailSetlist = null
+                onLaunchSetlistAtIndex(fresh, idx)
+            }
+        )
     }
 
     if (showCreateDialog) {
@@ -674,4 +690,161 @@ private fun ManageSetlistDialog(
             }
         }
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SetlistDetailSheet(
+    setlist: Setlist,
+    onDismiss: () -> Unit,
+    onManage: () -> Unit,
+    onLaunchAll: () -> Unit,
+    onLaunchAtIndex: (Int) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+        ) {
+            // En-tête de la setlist
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (setlist.groupTag.isNotBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = OstinaColors.Limetine.copy(alpha = 0.16f)
+                        ) {
+                            Text(
+                                text = setlist.groupTag,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = OstinaColors.Limetine,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = setlist.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.playlists_tracks_count,
+                            setlist.items.size
+                        ),
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = onManage) {
+                    Icon(
+                        imageVector = Icons.Rounded.Tune,
+                        contentDescription = stringResource(R.string.playlists_manage),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+            // Liste scrollable des morceaux
+            if (setlist.items.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 28.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = stringResource(R.string.playlists_empty_title),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 380.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    itemsIndexed(items = setlist.items, key = { idx, item -> "${item.score.id}_$idx" }) { index, item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onLaunchAtIndex(index) }
+                                .padding(horizontal = 8.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                text = "${index + 1}",
+                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                color = OstinaColors.Limetine,
+                                modifier = Modifier.width(24.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.score.title,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (item.score.composer.isNotBlank()) {
+                                    Text(
+                                        text = item.score.composer,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Bouton CTA fixe en bas
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
+            ) {
+                Button(
+                    onClick = onLaunchAll,
+                    enabled = setlist.items.isNotEmpty(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = OstinaColors.Limetine,
+                        contentColor = OstinaColors.Obsidian
+                    )
+                ) {
+                    Text(
+                        text = stringResource(R.string.playlists_launch_stand),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
 }

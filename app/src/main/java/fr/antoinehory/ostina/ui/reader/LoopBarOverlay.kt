@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -46,6 +47,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -303,23 +306,99 @@ fun LoopSheet(
                 }
             }
 
-            // Réglage manuel des bornes A / B
+            // Réglage manuel des bornes A / B — RangeSlider unique Limetine (Lot 8.4)
             if (totalMeasures > 1) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "${stringResource(R.string.loop_measures_range)} : M.${startM + 1} – M.${endM + 1}",
-                        style = MaterialTheme.typography.labelLarge
+                val haptics = LocalHapticFeedback.current
+                val loopMeasureCount = (endM - startM + 1).coerceAtLeast(1)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${stringResource(R.string.loop_measures_range)} : M.${startM + 1} – M.${endM + 1} ($loopMeasureCount)",
+                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                            color = OstinaColors.Limetine
+                        )
+                        TextButton(
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelectWholeScore()
+                            }
+                        ) {
+                            Text(text = stringResource(R.string.loop_reset_range))
+                        }
+                    }
+                    RangeSlider(
+                        value = startM.toFloat()..endM.toFloat(),
+                        onValueChange = { range ->
+                            val newStart = range.start.roundToInt().coerceIn(0, safeMaxMeasure)
+                            val newEnd = range.endInclusive.roundToInt().coerceIn(newStart, safeMaxMeasure)
+                            if (newStart != startM || newEnd != endM) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSetLoopMeasures(newStart, newEnd)
+                            }
+                        },
+                        valueRange = 0f..safeMaxMeasure.toFloat(),
+                        colors = SliderDefaults.colors(
+                            thumbColor = OstinaColors.Limetine,
+                            activeTrackColor = OstinaColors.Limetine,
+                            inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
+                        )
                     )
-                    Slider(
-                        value = startM.toFloat(),
-                        onValueChange = { onSetLoopMeasures(it.roundToInt(), maxOf(it.roundToInt(), endM)) },
-                        valueRange = 0f..safeMaxMeasure.toFloat()
-                    )
-                    Slider(
-                        value = endM.toFloat(),
-                        onValueChange = { onSetLoopMeasures(minOf(startM, it.roundToInt()), it.roundToInt()) },
-                        valueRange = 0f..safeMaxMeasure.toFloat()
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Micro-boutons − / + sous M.A
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "M.${startM + 1}",
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            TextButton(
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSetLoopMeasures((startM - 1).coerceAtLeast(0), endM)
+                                },
+                                enabled = startM > 0
+                            ) { Text("−") }
+                            TextButton(
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    val next = (startM + 1).coerceAtMost(endM)
+                                    onSetLoopMeasures(next, endM)
+                                },
+                                enabled = startM < endM
+                            ) { Text("+") }
+                        }
+                        // Micro-boutons − / + sous M.B
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            TextButton(
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    val next = (endM - 1).coerceAtLeast(startM)
+                                    onSetLoopMeasures(startM, next)
+                                },
+                                enabled = endM > startM
+                            ) { Text("−") }
+                            TextButton(
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSetLoopMeasures(startM, (endM + 1).coerceAtMost(safeMaxMeasure))
+                                },
+                                enabled = endM < safeMaxMeasure
+                            ) { Text("+") }
+                            Text(
+                                text = "M.${endM + 1}",
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             }
 

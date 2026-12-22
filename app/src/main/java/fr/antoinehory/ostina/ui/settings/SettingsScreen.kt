@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -128,7 +129,10 @@ fun SettingsScreen(
     onRestoreBackupClick: () -> Unit,
     onUpdateLanguageTag: (String) -> Unit,
     onResetSettingsOnly: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    estimatedOutputLatencyMs: Int = 0,
+    onUpdateAudioSyncOffsetMs: (Int) -> Unit = {},
+    onUpdateBluetoothMediaControls: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     var nameText by remember(settings.displayName) { mutableStateOf(settings.displayName) }
@@ -499,6 +503,49 @@ fun SettingsScreen(
                         value = settings.defaultMetronomeVolume,
                         range = 0f..1f,
                         onValueChange = onUpdateMetronomeVolume
+                    )
+
+                    // Lot 8.3 : Offset fin audio/curseur (latence Bluetooth A2DP)
+                    SettingsSliderRow(
+                        label = stringResource(R.string.settings_bt_sync_offset),
+                        valueLabel = if (settings.audioSyncOffsetMs > 0) "+${settings.audioSyncOffsetMs} ms" else "${settings.audioSyncOffsetMs} ms",
+                        value = settings.audioSyncOffsetMs.toFloat(),
+                        range = -250f..250f,
+                        onValueChange = { onUpdateAudioSyncOffsetMs(it.roundToInt()) }
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        listOf(0 to "0 ms", -120 to "-120 ms", -180 to "-180 ms").forEach { (preset, label) ->
+                            FilterChip(
+                                selected = settings.audioSyncOffsetMs == preset,
+                                onClick = { onUpdateAudioSyncOffsetMs(preset) },
+                                label = {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum")
+                                    )
+                                }
+                            )
+                        }
+                        if (estimatedOutputLatencyMs > 0) {
+                            Spacer(modifier = Modifier.weight(1f))
+                            Text(
+                                text = "AAudio: ${estimatedOutputLatencyMs}ms",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    // Lot 8.6 : Contrôles écouteurs Bluetooth (MediaSession)
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_bt_media_controls),
+                        subtitle = stringResource(R.string.settings_bt_media_controls_sub),
+                        checked = settings.bluetoothMediaControlsEnabled,
+                        onCheckedChange = onUpdateBluetoothMediaControls
                     )
 
                     Text(

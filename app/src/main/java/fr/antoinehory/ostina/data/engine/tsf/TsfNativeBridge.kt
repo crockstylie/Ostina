@@ -50,4 +50,27 @@ internal object TsfNativeBridge {
     external fun nativeGetXRunCount(handle: Long): Int
     external fun nativeGetOutputLatencyMs(handle: Long): Int
     external fun nativeIsPlaying(handle: Long): Boolean
+    external fun nativeSetMetronomeSounds(handle: Long, accentKey: Int, beatKey: Int)
+    external fun nativePreviewMetronomeSound(handle: Long, soundKey: Int)
+    external fun nativeStartStandaloneMetronome(
+        handle: Long,
+        bpm: Int,
+        beatsPerBar: Int,
+        beatUnit: Int,
+        subdivision: Int,
+        volume01: Float
+    )
+    external fun nativeUpdateStandaloneMetronome(
+        handle: Long,
+        bpm: Int,
+        beatsPerBar: Int,
+        beatUnit: Int,
+        subdivision: Int,
+        volume01: Float
+    )
+    external fun nativeSetStandaloneBeatMode(handle: Long, beatIndex: Int, mode: Int)
+    external fun nativeStopStandaloneMetronome(handle: Long)
+    external fun nativeIsStandaloneMetronomeRunning(handle: Long): Boolean
+    external fun nativeGetCurrentStandaloneBeat(handle: Long): Int
+    external fun nativeGetCurrentStandaloneSubBeat(handle: Long): Int
 }

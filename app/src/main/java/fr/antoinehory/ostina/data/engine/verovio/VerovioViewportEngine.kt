@@ -45,6 +45,16 @@ class VerovioViewportEngine : ScoreViewportEngine {
     private val _timemapDurationMs = MutableStateFlow(0L)
     val timemapDurationMs: StateFlow<Long> = _timemapDurationMs.asStateFlow()
 
+    data class ScrollCommand(
+        val measureIndex: Int,
+        val smooth: Boolean,
+        val nonce: Long
+    )
+
+    private val _scrollCommand = MutableStateFlow<ScrollCommand?>(null)
+    val scrollCommand: StateFlow<ScrollCommand?> = _scrollCommand.asStateFlow()
+    private var scrollNonce = 0L
+
     private var revisionCounter = 0L
 
     override fun loadMusicXml(xml: String, displayOptions: ScoreDisplayOptions) {
@@ -105,7 +115,11 @@ class VerovioViewportEngine : ScoreViewportEngine {
     }
 
     override fun scrollToMeasure(measureIndex: Int, smooth: Boolean) {
-        // Exécuté directement par VerovioScoreHostView sur la WebView locale.
+        _scrollCommand.value = ScrollCommand(
+            measureIndex = measureIndex.coerceAtLeast(0),
+            smooth = smooth,
+            nonce = ++scrollNonce
+        )
     }
 
     override fun updateCursorTick(tick: Long) {

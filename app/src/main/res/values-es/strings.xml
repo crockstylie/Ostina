@@ -85,7 +85,7 @@
     <string name="nav_nearby">Nearby</string>
     <string name="library_title">Biblioteca</string>
     <string name="library_count_scores">%1$d partituras</string>
-    <string name="library_search_hint">Buscar título, compositor, instrumento…</string>
+    <string name="library_search_hint">Buscar…</string>
     <string name="library_filter_all">Todas</string>
     <string name="library_resume_title">Reanudar ensayo</string>
     <string name="library_resume_measure">C. %1$d / %2$d</string>
@@ -322,4 +322,24 @@
     <string name="loading_stage_audio">Preparando audio y sincro…</string>
     <string name="loading_stage_ready">Listo</string>
     <string name="loading_score_slow_hint">Las partituras grandes con varias voces pueden tardar unos segundos sin conexión.</string>
+    <!-- Lot 8 (v1.2.0) -->
+    <string name="loop_reset_range">Restablecer</string>
+    <string name="playlists_tracks_count">%1$d obras</string>
+    <string name="metronome_title">Metrónomo</string>
+    <string name="metronome_tap_tempo">Tap</string>
+    <string name="metronome_start">Iniciar</string>
+    <string name="metronome_stop">Detener</string>
+    <string name="metronome_time_sig">Compás</string>
+    <string name="metronome_subdivision">Subdivisión</string>
+    <string name="metronome_sounds">Sonidos de clic</string>
+    <string name="metronome_accent_sound">Tiempo 1 (acento)</string>
+    <string name="metronome_beat_sound">Otros tiempos</string>
+    <string name="metronome_sounds_all_gm">Todo el catálogo GM (35–81)</string>
+    <string name="metronome_sounds_curated">Sonidos esenciales</string>
+    <string name="settings_bt_sync_offset">Desfase sincro Bluetooth</string>
+    <string name="settings_bt_media_controls">Controles auriculares Bluetooth</string>
+    <string name="settings_bt_media_controls_sub">Play/Pausa/Siguiente/Anterior vía AVRCP</string>
+    <string name="reader_rewind_start">Volver al inicio</string>
+    <string name="reader_fullscreen_enter">Pantalla completa</string>
+    <string name="reader_fullscreen_exit">Salir de pantalla completa</string>
 </resources>

@@ -5,6 +5,30 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [1.2.0] - Lot 8 Clôturé (Percussions officielles, Conducteurs 23+ voix, Synchro Bluetooth, Métronome autonome & Ergonomie pupitre)
+- **Percussions officielles Verovio (`ADR-020`)** :
+  - `DrumKitMapping` (positions `<line>` → `<display-step>/<display-octave>` sur portées 1/3/5 lignes, têtes de notes `x`/`circle-x`/`diamond`/`triangle`/`slash`, table de repli GM `35..81`).
+  - `MusicXmlSerializer` émet `<score-instrument>`, `<midi-instrument>` avec `<midi-unpitched>` **1-based**, `<staff-lines>`, `<unpitched>`, `<notehead>`, `<stem>` et omet `<key>` sur les percussions.
+  - Correction `MusicXmlParser` : la 10e piste mélodique sans `<midi-channel>` n'est plus jamais classée batterie (`canal 10`).
+  - Cache disque invalidé proprement (`cache_v3_`).
+- **Grands conducteurs d'harmonie 23+ pistes** :
+  - `MuseScoreParser` supporte les anacrouses `<Measure len="a/b">`, `<Rest><duration>a/b</duration>`, `<location><fractions>` (`<forward>`), et les clés octaviées (`G8va`/`G8vb`/`F8vb`).
+  - `MusicXmlTransposeNormalizer` normalise les changements `<transpose>` après la mesure 1 et `<sound transpose="..."/>` ignorés par Verovio `6.5.0`.
+  - Moteur C++ AAudio : `kMaxVoices = 160`, headroom adaptatif (`-15 dB` ≤ 8 pistes → `-20 dB` > 16 pistes), filtrage `Bank Select` parasites et diagnostic `OstinaHarmonieDiag`.
+- **Synchro audio / affichage & latence Bluetooth A2DP** :
+  - Plafond `maxInFlight` relevé à `0.5 s` + offset fin `-250..+250 ms` dans `SettingsScreen` (boutons rapides `0 ms / -120 ms / -180 ms` + latence brute AAudio).
+  - Boucle curseur `withFrameNanos` unifiée, ré-association `timemap` en vue filtrée, `cachePageGeometry()` ciblé et pré-rendu asynchrone de la page `N+1`.
+- **Boucle A/B `RangeSlider` Limetine, Modale Setlist & Loupe dépliable** :
+  - `LoopSheet` utilise un unique `RangeSlider` Material 3 Limetine avec micro-boutons `− / +` haptiques et bouton `Réinitialiser`.
+  - `PlaylistsScreen` remplace le `Toast` par une `ModalBottomSheet` (`SetlistDetailSheet`) scrollable avec bouton CTA fixe Limetine et lancement direct au morceau touché.
+  - `LibraryScreen` remplace le champ de recherche permanent par un bouton icône Loupe dépliable (`AnimatedVisibility` + `FocusRequester`) et un placeholder 1 ligne dans les 5 langues.
+- **Contrôles écouteurs Bluetooth (`MediaSession`) & Métronome autonome** :
+  - `OstinaMediaSessionController` (API 29+ natif) + touches média AVRCP dans `PedalKeyHandler`.
+  - Nouvel écran `MetronomeScreen` (horloge `sample-accurate` C++ AAudio, canal virtuel batterie dédié `kMetronomeDrumChannel`, sons GM de la `.sf2` active + clic synthétique par défaut, Tap Tempo, volume dédié, pastilles Accentué/Normal/Muet, `keepScreenOn`).
+- **Version `1.2.0` (`versionCode = 3`)** : traductions 5 langues, tests unitaires JVM `Lot8RegressionTest`, assets Play Store régénérés et build Release R8 global.
+
+---
+
 ## [1.1.0] - Lot 7 Clôturé (Gravure expressive, Mixer accordéon, Chargement progressif & Icônes d'instruments)
 - **Mixer accordéon & visibilité globale (`ADR-019`)** :
   - Contrôles globaux **`Tout afficher` / `Tout masquer`** en 1 tap + retrait du blocage sur la dernière piste visible.

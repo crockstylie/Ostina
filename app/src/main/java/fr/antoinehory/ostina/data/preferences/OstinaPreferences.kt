@@ -66,7 +66,14 @@ data class AppSettings(
     val lastBackupEpochMs: Long = 0L,
     val languageTag: String = "",
     val displayName: String = "Musicien",
-    val instrumentLabel: String = "Instrument"
+    val instrumentLabel: String = "Instrument",
+    // Lot 8.3 / 8.6 / 8.7
+    val audioSyncOffsetMs: Int = 0,
+    val bluetoothMediaControlsEnabled: Boolean = true,
+    val metronomeAccentSoundKey: Int = -1,
+    val metronomeBeatSoundKey: Int = -1,
+    val standaloneMetronomeBpm: Int = 120,
+    val standaloneMetronomeVolume: Float = 0.80f
 )
 
 /**
@@ -123,7 +130,13 @@ class OstinaPreferences(context: Context) {
                 lastBackupEpochMs = prefs[Keys.LAST_BACKUP_EPOCH_MS] ?: 0L,
                 languageTag = prefs[Keys.LANGUAGE_TAG].orEmpty(),
                 displayName = prefs[Keys.NEARBY_DISPLAY_NAME].orEmpty().ifBlank { "Musicien" },
-                instrumentLabel = prefs[Keys.NEARBY_INSTRUMENT].orEmpty().ifBlank { "Instrument" }
+                instrumentLabel = prefs[Keys.NEARBY_INSTRUMENT].orEmpty().ifBlank { "Instrument" },
+                audioSyncOffsetMs = (prefs[Keys.AUDIO_SYNC_OFFSET_MS] ?: 0).coerceIn(-250, 250),
+                bluetoothMediaControlsEnabled = prefs[Keys.BLUETOOTH_MEDIA_CONTROLS_ENABLED] ?: true,
+                metronomeAccentSoundKey = prefs[Keys.METRONOME_ACCENT_SOUND_KEY] ?: -1,
+                metronomeBeatSoundKey = prefs[Keys.METRONOME_BEAT_SOUND_KEY] ?: -1,
+                standaloneMetronomeBpm = (prefs[Keys.STANDALONE_METRONOME_BPM] ?: 120).coerceIn(30, 260),
+                standaloneMetronomeVolume = (prefs[Keys.STANDALONE_METRONOME_VOLUME] ?: 0.80f).coerceIn(0f, 1f)
             )
         }
 
@@ -228,6 +241,29 @@ class OstinaPreferences(context: Context) {
         dataStore.edit { it[Keys.LANGUAGE_TAG] = tag }
     }
 
+    suspend fun updateAudioSyncOffsetMs(offsetMs: Int) {
+        dataStore.edit { it[Keys.AUDIO_SYNC_OFFSET_MS] = offsetMs.coerceIn(-250, 250) }
+    }
+
+    suspend fun updateBluetoothMediaControlsEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.BLUETOOTH_MEDIA_CONTROLS_ENABLED] = enabled }
+    }
+
+    suspend fun updateMetronomeSounds(accentKey: Int, beatKey: Int) {
+        dataStore.edit {
+            it[Keys.METRONOME_ACCENT_SOUND_KEY] = accentKey
+            it[Keys.METRONOME_BEAT_SOUND_KEY] = beatKey
+        }
+    }
+
+    suspend fun updateStandaloneMetronomeBpm(bpm: Int) {
+        dataStore.edit { it[Keys.STANDALONE_METRONOME_BPM] = bpm.coerceIn(30, 260) }
+    }
+
+    suspend fun updateStandaloneMetronomeVolume(volume: Float) {
+        dataStore.edit { it[Keys.STANDALONE_METRONOME_VOLUME] = volume.coerceIn(0f, 1f) }
+    }
+
     /**
      * Réinitialise uniquement les réglages DataStore (préserve `NEARBY_PEER_ID` et ne touche jamais Room).
      */
@@ -271,5 +307,11 @@ class OstinaPreferences(context: Context) {
         val PEDAL_CENTER_ACTION = stringPreferencesKey("pedal_center_action")
         val LAST_BACKUP_EPOCH_MS = longPreferencesKey("last_backup_epoch_ms")
         val LANGUAGE_TAG = stringPreferencesKey("language_tag")
+        val AUDIO_SYNC_OFFSET_MS = intPreferencesKey("audio_sync_offset_ms")
+        val BLUETOOTH_MEDIA_CONTROLS_ENABLED = booleanPreferencesKey("bluetooth_media_controls_enabled")
+        val METRONOME_ACCENT_SOUND_KEY = intPreferencesKey("metronome_accent_sound_key")
+        val METRONOME_BEAT_SOUND_KEY = intPreferencesKey("metronome_beat_sound_key")
+        val STANDALONE_METRONOME_BPM = intPreferencesKey("standalone_metronome_bpm")
+        val STANDALONE_METRONOME_VOLUME = floatPreferencesKey("standalone_metronome_volume")
     }
 }

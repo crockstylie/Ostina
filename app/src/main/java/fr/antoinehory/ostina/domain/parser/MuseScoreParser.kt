@@ -1,8 +1,10 @@
 package fr.antoinehory.ostina.domain.parser
 
+import fr.antoinehory.ostina.domain.model.DrumInstrumentSpec
 import fr.antoinehory.ostina.domain.model.GraceType
 import fr.antoinehory.ostina.domain.model.ImportWarning
 import fr.antoinehory.ostina.domain.model.MeasureDirection
+import fr.antoinehory.ostina.domain.model.PitchValue
 import fr.antoinehory.ostina.domain.model.ScoreDocument
 import fr.antoinehory.ostina.domain.model.ScoreEvent
 import fr.antoinehory.ostina.domain.model.ScoreFormat
@@ -13,6 +15,7 @@ import fr.antoinehory.ostina.domain.model.ScoreTrackInfo
 import fr.antoinehory.ostina.domain.model.SlurMark
 import fr.antoinehory.ostina.domain.model.TupletInfo
 import fr.antoinehory.ostina.domain.model.TupletMark
+import fr.antoinehory.ostina.domain.model.UnpitchedSpec
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 import org.xml.sax.InputSource
@@ -61,6 +64,8 @@ object MuseScoreParser {
 
         val partsMeta = parsePartsMeta(scoreElem)
 
+        var refTimeByMeasure: List<Triple<Int?, Int?, Int?>> = emptyList()
+
         val parts = staffElements.mapIndexed { idx, staffElem ->
             val staffId = staffElem.getAttribute("id").ifBlank { "${idx + 1}" }
             val meta = partsMeta[staffId] ?: ScoreTrackInfo(
@@ -75,18 +80,28 @@ object MuseScoreParser {
             val openSlurNumbers = mutableSetOf<Int>()
             val openTieIds = mutableSetOf<String>()
             val measures = rawMeasures.mapIndexed { mIdx, mElem ->
+                val refMeasure = if (idx > 0) refTimeByMeasure.getOrNull(mIdx) else null
                 parseMeasure(
                     mElem = mElem,
                     measureNumber = mIdx + 1,
+                    trackMeta = meta,
                     currentBeats = currentBeats,
                     currentBeatType = currentBeatType,
+                    refTimeBeats = refMeasure?.first,
+                    refTimeBeatType = refMeasure?.second,
+                    refActualDurationTicks = refMeasure?.third,
                     pendingVoltaStops = pendingVoltaStops,
                     totalMeasures = rawMeasures.size,
                     openSlurNumbers = openSlurNumbers,
                     openTieIds = openTieIds
                 ).also { parsed ->
-                    parsed.timeBeats?.let { currentBeats = it }
-                    parsed.timeBeatType?.let { currentBeatType = it }
+                    (parsed.timeBeats ?: refMeasure?.first)?.let { currentBeats = it }
+                    (parsed.timeBeatType ?: refMeasure?.second)?.let { currentBeatType = it }
+                }
+            }
+            if (idx == 0) {
+                refTimeByMeasure = measures.map { m ->
+                    Triple(m.timeBeats, m.timeBeatType, m.actualDurationTicks)
                 }
             }
             val measuresWithStops = measures.mapIndexed { mIdx, m ->
@@ -180,18 +195,45 @@ object MuseScoreParser {
             effectiveStaves.forEachIndexed { staffIdx, staffElem ->
                 val staffId = staffElem?.getAttribute("id").orEmpty().ifBlank { "${result.size + 1}" }
                 val defaultClef = staffElem?.firstChildText("defaultClef")?.trim().orEmpty()
-                val isPerc = useDrumset || defaultClef.equals("PERC", ignoreCase = true)
-                val (clefSign, clefLine) = clefFromMuseScore(
+                val staffTypeElem = staffElem?.firstChildElement("StaffType")
+                val staffTypeGroup = staffTypeElem?.getAttribute("group")?.trim()?.lowercase().orEmpty()
+                val staffLines = staffTypeElem?.firstChildText("lines")?.toIntOrNull()?.coerceIn(1, 6) ?: 5
+                val isPerc = useDrumset ||
+                    defaultClef.equals("PERC", ignoreCase = true) ||
+                    staffTypeGroup == "percussion"
+                val (clefSign, clefLine, clefOctChange) = clefFromMuseScore(
                     code = defaultClef,
                     isPerc = isPerc,
                     secondaryPianoStaff = staffIdx > 0 && effectiveStaves.size == 2 && defaultClef.isEmpty()
                 )
+                val drumInstruments = if (isPerc && instrument != null) {
+                    instrument.childElements("Drum").mapNotNull { drumElem ->
+                        val pitch = drumElem.getAttribute("pitch").toIntOrNull() ?: return@mapNotNull null
+                        val line = drumElem.firstChildText("line")?.toIntOrNull() ?: 4
+                        val head = drumElem.firstChildText("head")?.trim().orEmpty().ifBlank { "normal" }
+                        val stemDir = drumElem.firstChildText("stemDirection")?.trim().orEmpty().ifBlank { "auto" }
+                        val name = drumElem.firstChildText("name")?.trim().orEmpty()
+                            .ifBlank { DrumKitMapping.gmDrumName(pitch) }
+                        val (dStep, dOct) = DrumKitMapping.lineToDisplayPosition(line, staffLines)
+                        DrumInstrumentSpec(
+                            midiPitch = pitch,
+                            line = line,
+                            head = head,
+                            stemDirection = stemDir,
+                            name = name,
+                            displayStep = dStep,
+                            displayOctave = dOct
+                        )
+                    }
+                } else emptyList()
+
                 val channel = if (isPerc) {
                     10
                 } else {
                     val assigned = autoChannel.coerceIn(1, 16)
                     autoChannel++
                     if (autoChannel == 10) autoChannel = 11
+                    if (autoChannel > 16) autoChannel = 1
                     assigned
                 }
                 val displayName = when {
@@ -212,7 +254,14 @@ object MuseScoreParser {
                     midiChannel = channel,
                     clefSign = clefSign,
                     clefLine = clefLine,
-                    isPercussion = isPerc
+                    clefOctaveChange = clefOctChange,
+                    isPercussion = isPerc,
+                    staffLines = staffLines,
+                    // Dans MuseScore, <Note><pitch> et <tpc> sont déjà en son réel (concert pitch) :
+                    // ne jamais émettre <transpose> par-dessus, sous peine de double transposition dans Verovio.
+                    transposeChromatic = 0,
+                    transposeDiatonic = 0,
+                    drumInstruments = drumInstruments
                 )
             }
         }
@@ -223,23 +272,31 @@ object MuseScoreParser {
         code: String,
         isPerc: Boolean = false,
         secondaryPianoStaff: Boolean = false
-    ): Pair<String, Int> {
-        if (isPerc) return "percussion" to 2
+    ): Triple<String, Int, Int> {
+        if (isPerc) return Triple("percussion", 2, 0)
         return when (code.uppercase()) {
-            "F" -> "F" to 4
-            "C3" -> "C" to 3
-            "C4" -> "C" to 4
-            "PERC" -> "percussion" to 2
-            "" -> if (secondaryPianoStaff) "F" to 4 else "G" to 2
-            else -> "G" to 2
+            "F" -> Triple("F", 4, 0)
+            "F8VB", "F8V" -> Triple("F", 4, -1)
+            "F8VA" -> Triple("F", 4, 1)
+            "C3" -> Triple("C", 3, 0)
+            "C4" -> Triple("C", 4, 0)
+            "G8VB", "G8V" -> Triple("G", 2, -1)
+            "G8VA" -> Triple("G", 2, 1)
+            "PERC" -> Triple("percussion", 2, 0)
+            "" -> if (secondaryPianoStaff) Triple("F", 4, 0) else Triple("G", 2, 0)
+            else -> Triple("G", 2, 0)
         }
     }
 
     private fun parseMeasure(
         mElem: Element,
         measureNumber: Int,
+        trackMeta: ScoreTrackInfo,
         currentBeats: Int,
         currentBeatType: Int,
+        refTimeBeats: Int?,
+        refTimeBeatType: Int?,
+        refActualDurationTicks: Int?,
         pendingVoltaStops: MutableMap<Int, Pair<String, String>>,
         totalMeasures: Int,
         openSlurNumbers: MutableSet<Int>,
@@ -249,6 +306,12 @@ object MuseScoreParser {
         var timeBeats: Int? = null
         var timeBeatType: Int? = null
         var tempoBpm: Int? = null
+        var clefSign: String? = null
+        var clefLine: Int? = null
+        var clefOctaveChange: Int? = null
+        val actualDurationTicks = parseSignedFractionToTicks(mElem.getAttribute("len"))?.takeIf { it > 0 }
+            ?: refActualDurationTicks
+        val drumByPitch = trackMeta.drumInstruments.associateBy { it.midiPitch }
         var startRepeat = mElem.firstChildElement("startRepeat") != null
         var endRepeat = mElem.firstChildElement("endRepeat") != null
         var endingStartNumber: String? = null
@@ -266,6 +329,8 @@ object MuseScoreParser {
                 val events = mutableListOf<ScoreEvent>()
                 val tupletStack = mutableListOf<Pair<TupletInfo, Boolean>>() // (info, startedEmitted)
                 var pendingFermata = false
+                var voiceTickCursor = 0
+                var emittedTickCursor = 0
                 var vNode: Node? = node.firstChild
                 while (vNode != null) {
                     if (vNode is Element) {
@@ -378,28 +443,80 @@ object MuseScoreParser {
                                     }
                                 }
                             }
+                            "Clef" -> {
+                                val clefCode = vNode.firstChildText("concertClefType")?.trim().orEmpty()
+                                    .ifBlank { vNode.firstChildText("transposingClefType")?.trim().orEmpty() }
+                                if (clefCode.isNotEmpty()) {
+                                    val (s, l, oct) = clefFromMuseScore(clefCode, isPerc = trackMeta.isPercussion)
+                                    clefSign = s
+                                    clefLine = l
+                                    clefOctaveChange = oct
+                                }
+                            }
+                            "location" -> {
+                                val fracTicks = parseSignedFractionToTicks(vNode.firstChildText("fractions"))
+                                val absTicks = vNode.firstChildText("ticks")?.toIntOrNull()
+                                val deltaTicks = fracTicks ?: absTicks
+                                if (deltaTicks != null && deltaTicks != 0) {
+                                    voiceTickCursor = (voiceTickCursor + deltaTicks).coerceAtLeast(0)
+                                }
+                            }
                             "Rest" -> {
+                                if (voiceTickCursor > emittedTickCursor) {
+                                    events += ScoreEvent.Rest(
+                                        durationTicks = voiceTickCursor - emittedTickCursor,
+                                        noteType = "quarter",
+                                        isSpacer = true
+                                    )
+                                    emittedTickCursor = voiceTickCursor
+                                }
                                 val durType = vNode.firstChildText("durationType")?.trim().orEmpty().ifBlank { "quarter" }
                                 val dots = vNode.firstChildText("dots")?.toIntOrNull() ?: 0
                                 val isMeasure = durType == "measure"
                                 val activeTuplet = tupletStack.lastOrNull()?.first
-                                val ticks = if (isMeasure) {
-                                    val b = timeBeats ?: currentBeats
-                                    val bt = timeBeatType ?: currentBeatType
-                                    ((DIVISIONS * 4 * b) / bt.coerceAtLeast(1)).coerceAtLeast(1)
-                                } else {
-                                    scaleForTupletStack(durationTicks(durType, dots), tupletStack)
-                                }
+                                val b = timeBeats ?: refTimeBeats ?: currentBeats
+                                val bt = timeBeatType ?: refTimeBeatType ?: currentBeatType
+                                val expectedMeasureTicks = ((DIVISIONS * 4 * b) / bt.coerceAtLeast(1)).coerceAtLeast(1)
+                                val fracDurationTicks = parseSignedFractionToTicks(vNode.firstChildText("duration"))
+                                    ?.takeIf { it > 0 }
                                 val tMarks = consumeTupletStarts(tupletStack)
-                                events += ScoreEvent.Rest(
-                                    durationTicks = ticks,
-                                    noteType = if (isMeasure) "whole" else toMusicXmlNoteType(durType),
-                                    dots = dots,
-                                    isFullMeasure = isMeasure,
-                                    tuplet = activeTuplet,
-                                    tupletMarks = tMarks,
-                                    hasFermata = pendingFermata
-                                )
+                                if (isMeasure) {
+                                    val ticks = fracDurationTicks ?: actualDurationTicks ?: expectedMeasureTicks
+                                    if (ticks == expectedMeasureTicks) {
+                                        events += ScoreEvent.Rest(
+                                            durationTicks = ticks,
+                                            noteType = "whole",
+                                            dots = 0,
+                                            isFullMeasure = true,
+                                            tuplet = null,
+                                            tupletMarks = tMarks,
+                                            hasFermata = pendingFermata
+                                        )
+                                    } else {
+                                        val decomposed = decomposeTicksToRests(ticks)
+                                        decomposed.forEachIndexed { rIdx, restEv ->
+                                            events += restEv.copy(
+                                                tupletMarks = if (rIdx == 0) tMarks else emptyList(),
+                                                hasFermata = if (rIdx == decomposed.lastIndex) pendingFermata else false
+                                            )
+                                        }
+                                    }
+                                    voiceTickCursor += ticks
+                                    emittedTickCursor += ticks
+                                } else {
+                                    val ticks = scaleForTupletStack(durationTicks(durType, dots), tupletStack)
+                                    events += ScoreEvent.Rest(
+                                        durationTicks = ticks,
+                                        noteType = toMusicXmlNoteType(durType),
+                                        dots = dots,
+                                        isFullMeasure = false,
+                                        tuplet = activeTuplet,
+                                        tupletMarks = tMarks,
+                                        hasFermata = pendingFermata
+                                    )
+                                    voiceTickCursor += ticks
+                                    emittedTickCursor += ticks
+                                }
                                 pendingFermata = false
                             }
                             "Chord" -> {
@@ -500,13 +617,40 @@ object MuseScoreParser {
                                             if (sp.firstChildElement("prev") != null) glissandoType = "stop"
                                         }
                                     }
-                                    ScoreNote(
-                                        pitch = PitchMathTpc.toPitchValue(midi, tpc),
-                                        tieStart = noteTieStart,
-                                        tieStop = noteTieStop
-                                    )
+                                    if (trackMeta.isPercussion) {
+                                        val drumSpec = drumByPitch[midi]
+                                            ?: DrumKitMapping.defaultGmDrum(midi, trackMeta.staffLines)
+                                        val unp = UnpitchedSpec(
+                                            displayStep = drumSpec.displayStep,
+                                            displayOctave = drumSpec.displayOctave,
+                                            notehead = DrumKitMapping.mapNotehead(drumSpec.head),
+                                            midiUnpitched = (midi + 1).coerceIn(1, 128),
+                                            instrumentId = "${trackMeta.partId}-D$midi",
+                                            stemDirection = drumSpec.stemDirection.takeIf { it != "auto" }
+                                        )
+                                        ScoreNote(
+                                            pitch = PitchValue(drumSpec.displayStep, 0, drumSpec.displayOctave),
+                                            tieStart = noteTieStart,
+                                            tieStop = noteTieStop,
+                                            unpitched = unp
+                                        )
+                                    } else {
+                                        ScoreNote(
+                                            pitch = PitchMathTpc.toPitchValue(midi, tpc),
+                                            tieStart = noteTieStart,
+                                            tieStop = noteTieStop
+                                        )
+                                    }
                                 }
                                 if (parsedNotes.isNotEmpty()) {
+                                    if (!isGrace && voiceTickCursor > emittedTickCursor) {
+                                        events += ScoreEvent.Rest(
+                                            durationTicks = voiceTickCursor - emittedTickCursor,
+                                            noteType = "quarter",
+                                            isSpacer = true
+                                        )
+                                        emittedTickCursor = voiceTickCursor
+                                    }
                                     val ticks = if (isGrace) {
                                         0
                                     } else {
@@ -528,6 +672,10 @@ object MuseScoreParser {
                                         tremolo = tremoloStrokes,
                                         glissandoType = glissandoType
                                     )
+                                    if (!isGrace) {
+                                        voiceTickCursor += ticks
+                                        emittedTickCursor += ticks
+                                    }
                                 }
                             }
                             "startRepeat" -> startRepeat = true
@@ -625,9 +773,65 @@ object MuseScoreParser {
             barStyleRight = barStyleRight,
             rehearsalMark = rehearsalMark,
             directions = directions,
-            voices = voices
+            voices = voices,
+            clefSign = clefSign,
+            clefLine = clefLine,
+            clefOctaveChange = clefOctaveChange,
+            actualDurationTicks = actualDurationTicks
         )
     }
+
+    private fun parseSignedFractionToTicks(raw: String?): Int? {
+        if (raw.isNullOrBlank()) return null
+        val parts = raw.trim().split('/')
+        if (parts.size != 2) return null
+        val num = parts[0].trim().toLongOrNull() ?: return null
+        val den = parts[1].trim().toLongOrNull() ?: return null
+        if (den <= 0L) return null
+        if (num == 0L) return 0
+        return ((num * DIVISIONS * 4L) / den).toInt()
+    }
+
+    /** Décompose une durée partielle (ex. anacrouse ou silence de mesure incomplète) en silences MusicXML valides. */
+    private fun decomposeTicksToRests(totalTicks: Int): List<ScoreEvent.Rest> {
+        val result = mutableListOf<ScoreEvent.Rest>()
+        var remaining = totalTicks.coerceAtLeast(1)
+        for ((stepTicks, noteType, dots) in REST_DECOMPOSITION_TABLE) {
+            while (remaining >= stepTicks) {
+                result += ScoreEvent.Rest(
+                    durationTicks = stepTicks,
+                    noteType = noteType,
+                    dots = dots,
+                    isFullMeasure = false
+                )
+                remaining -= stepTicks
+            }
+        }
+        if (remaining > 0) {
+            result += ScoreEvent.Rest(
+                durationTicks = remaining,
+                noteType = "128th",
+                dots = 0,
+                isFullMeasure = false
+            )
+        }
+        return result
+    }
+
+    private val REST_DECOMPOSITION_TABLE = listOf(
+        Triple(1920, "whole", 0),
+        Triple(1440, "half", 1),
+        Triple(960, "half", 0),
+        Triple(720, "quarter", 1),
+        Triple(480, "quarter", 0),
+        Triple(360, "eighth", 1),
+        Triple(240, "eighth", 0),
+        Triple(180, "16th", 1),
+        Triple(120, "16th", 0),
+        Triple(60, "32nd", 0),
+        Triple(30, "64th", 0),
+        Triple(15, "128th", 0)
+    )
 
     private fun detectGraceType(chordElem: Element): GraceType? {
         var child: Node? = chordElem.firstChild

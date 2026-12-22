@@ -85,7 +85,7 @@
     <string name="nav_nearby">Nearby</string>
     <string name="library_title">Bibliothèque</string>
     <string name="library_count_scores">%1$d partitions</string>
-    <string name="library_search_hint">Rechercher titre, compositeur, instrument…</string>
+    <string name="library_search_hint">Rechercher…</string>
     <string name="library_filter_all">Tous</string>
     <string name="library_resume_title">Reprendre la répétition</string>
     <string name="library_resume_measure">Mes. %1$d / %2$d</string>
@@ -324,4 +324,24 @@
     <string name="loading_stage_audio">Préparation audio &amp; synchro…</string>
     <string name="loading_stage_ready">Prêt</string>
     <string name="loading_score_slow_hint">Les grands conducteurs multi-voix peuvent prendre quelques secondes hors-ligne.</string>
+    <!-- Lot 8 (v1.2.0) -->
+    <string name="loop_reset_range">Réinitialiser</string>
+    <string name="playlists_tracks_count">%1$d morceaux</string>
+    <string name="metronome_title">Métronome</string>
+    <string name="metronome_tap_tempo">Tap</string>
+    <string name="metronome_start">Démarrer</string>
+    <string name="metronome_stop">Arrêter</string>
+    <string name="metronome_time_sig">Chiffrage</string>
+    <string name="metronome_subdivision">Subdivision</string>
+    <string name="metronome_sounds">Sons du clic</string>
+    <string name="metronome_accent_sound">Temps 1 (accentué)</string>
+    <string name="metronome_beat_sound">Autres temps</string>
+    <string name="metronome_sounds_all_gm">Tout le catalogue GM (35–81)</string>
+    <string name="metronome_sounds_curated">Sons essentiels uniquement</string>
+    <string name="settings_bt_sync_offset">Offset synchro Bluetooth</string>
+    <string name="settings_bt_media_controls">Contrôles écouteurs Bluetooth</string>
+    <string name="settings_bt_media_controls_sub">Lecture/Pause/Suivant/Précédent via AVRCP</string>
+    <string name="reader_rewind_start">Retour au début</string>
+    <string name="reader_fullscreen_enter">Plein écran</string>
+    <string name="reader_fullscreen_exit">Quitter le plein écran</string>
 </resources>

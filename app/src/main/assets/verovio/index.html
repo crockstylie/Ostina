@@ -302,10 +302,25 @@
     loopOverlayEl.appendChild(frag);
   }
 
+  var preRenderTimer = null;
+
+  function buildReferencedNoteIdSet() {
+    var set = Object.create(null);
+    for (var i = 0; i < cursorEvents.length; i++) {
+      var ids = cursorEvents[i].noteIds;
+      if (!ids) continue;
+      for (var k = 0; k < ids.length; k++) {
+        set[ids[k]] = true;
+      }
+    }
+    return set;
+  }
+
   function cachePageGeometry(pageNum, pageEl) {
     var pageRect = pageEl.getBoundingClientRect();
     var measures = {};
     var elements = {};
+    var refIds = cursorEvents.length > 0 ? buildReferencedNoteIdSet() : null;
 
     var measureNodes = pageEl.querySelectorAll("g.measure[id]");
     for (var i = 0; i < measureNodes.length; i++) {
@@ -326,8 +341,11 @@
     for (var j = 0; j < noteNodes.length; j++) {
       var nNode = noteNodes[j];
       var nId = stripRendSuffix(nNode.getAttribute("id"));
+      if (!nId) continue;
+      // Limite les reflows getBoundingClientRect() aux seuls éléments référencés par cursorEvents (Lot 8.3)
+      if (refIds && !refIds[nId]) continue;
       var nr = nNode.getBoundingClientRect();
-      if (nId && nr.width > 0 && nr.height > 0) {
+      if (nr.width > 0 && nr.height > 0) {
         elements[nId] = {
           x: (nr.left - pageRect.left) + Math.min(nr.width * 0.35, 8),
           top: nr.top - pageRect.top,
@@ -791,6 +809,28 @@
           measurePageMap.push(mp);
         }
 
+        // En vue filtrée, tente de ré-associer les notes du SVG filtré par (measureIndex, rang relatif)
+        var filteredNotesByMeasure = null;
+        if (isFiltered && typeof toolkit.renderToTimemap === "function") {
+          try {
+            var ftm = toolkit.renderToTimemap({ includeMeasures: false, includeRests: true }) || [];
+            filteredNotesByMeasure = Object.create(null);
+            for (var fi = 0; fi < ftm.length; fi++) {
+              var fEntry = ftm[fi];
+              if (!fEntry || !fEntry.on || fEntry.on.length === 0) continue;
+              var fOn = [];
+              for (var fk = 0; fk < fEntry.on.length; fk++) {
+                fOn.push(stripRendSuffix(fEntry.on[fk]));
+              }
+              var fq = Math.round((fEntry.qstamp || 0) * 1000);
+              var fKey = String(fq);
+              filteredNotesByMeasure[fKey] = fOn;
+            }
+          } catch (_e) {
+            filteredNotesByMeasure = null;
+          }
+        }
+
         // Remap existing full-score cursorEvents onto the new SVG layout & pages
         for (var ci = 0; ci < cursorEvents.length; ci++) {
           var ev = cursorEvents[ci];
@@ -798,9 +838,12 @@
           var newMid = svgMeasureIds[targetIdx];
           ev.measureId = newMid;
           if (isFiltered) {
-            ev.noteIds = [];
+            var qKey = (typeof ev.qstamp === "number") ? String(Math.round(ev.qstamp * 1000)) : "";
+            ev.noteIds = (filteredNotesByMeasure && qKey && filteredNotesByMeasure[qKey])
+              ? filteredNotesByMeasure[qKey]
+              : [];
           }
-          var lookup = (!isFiltered && ev.noteIds && ev.noteIds.length > 0) ? ev.noteIds[0] : newMid;
+          var lookup = (ev.noteIds && ev.noteIds.length > 0) ? ev.noteIds[0] : newMid;
           var newPage = lookup ? toolkit.getPageWithElement(lookup) : 1;
           if (!newPage || newPage < 1 || newPage > pageCount) {
             newPage = measurePageMap[targetIdx] || 1;
@@ -1180,7 +1223,14 @@
       activePageNum = ev.pageNum;
       ensurePageRendered(ev.pageNum);
       if (ev.pageNum + 1 <= pageCount) {
-        ensurePageRendered(ev.pageNum + 1);
+        var nextPageEl = pageElements[ev.pageNum];
+        if (nextPageEl && nextPageEl.dataset.rendered !== "1" && !preRenderTimer) {
+          var targetNext = ev.pageNum + 1;
+          preRenderTimer = setTimeout(function () {
+            preRenderTimer = null;
+            ensurePageRendered(targetNext);
+          }, 0);
+        }
       }
       evictDistantPages(ev.pageNum);
 

@@ -85,7 +85,7 @@
     <string name="nav_nearby">Nearby</string>
     <string name="library_title">Library</string>
     <string name="library_count_scores">%1$d scores</string>
-    <string name="library_search_hint">Search title, composer, instrument…</string>
+    <string name="library_search_hint">Search…</string>
     <string name="library_filter_all">All</string>
     <string name="library_resume_title">Resume practice</string>
     <string name="library_resume_measure">M. %1$d / %2$d</string>
@@ -324,4 +324,24 @@
     <string name="loading_stage_audio">Preparing audio &amp; sync…</string>
     <string name="loading_stage_ready">Ready</string>
     <string name="loading_score_slow_hint">Large multi-voice scores may take a few seconds to engrave offline.</string>
+    <!-- Lot 8 (v1.2.0) -->
+    <string name="loop_reset_range">Reset</string>
+    <string name="playlists_tracks_count">%1$d scores</string>
+    <string name="metronome_title">Metronome</string>
+    <string name="metronome_tap_tempo">Tap</string>
+    <string name="metronome_start">Start</string>
+    <string name="metronome_stop">Stop</string>
+    <string name="metronome_time_sig">Time signature</string>
+    <string name="metronome_subdivision">Subdivision</string>
+    <string name="metronome_sounds">Click sounds</string>
+    <string name="metronome_accent_sound">Beat 1 (accent)</string>
+    <string name="metronome_beat_sound">Other beats</string>
+    <string name="metronome_sounds_all_gm">Show all GM drums (35–81)</string>
+    <string name="metronome_sounds_curated">Show essential sounds</string>
+    <string name="settings_bt_sync_offset">Bluetooth sync offset</string>
+    <string name="settings_bt_media_controls">Bluetooth headset controls</string>
+    <string name="settings_bt_media_controls_sub">Play/Pause/Next/Previous from AVRCP buttons</string>
+    <string name="reader_rewind_start">Back to start</string>
+    <string name="reader_fullscreen_enter">Fullscreen</string>
+    <string name="reader_fullscreen_exit">Exit fullscreen</string>
 </resources>

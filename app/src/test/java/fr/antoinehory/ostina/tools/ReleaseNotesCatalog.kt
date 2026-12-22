@@ -6,22 +6,57 @@ object ReleaseNotesCatalog {
 
     const val MAX_CHARS = 500
 
+    private const val EN_NOTE = "Ostina 1.2.0 — Percussions, big ensembles, Bluetooth & Metronome!\n" +
+        "• Official Verovio percussion notation (<unpitched>, 1-based MIDI, noteheads, 1/3/5 lines).\n" +
+        "• 23+ track concert bands: anacrusis, mid-score transpose fix, 160 voices & adaptive headroom.\n" +
+        "• Bluetooth A2DP sync offset (-250..+250 ms) & headset AVRCP controls (MediaSession).\n" +
+        "• Standalone sample-accurate metronome with GM SoundFont drum sounds.\n" +
+        "• Limetine RangeSlider A/B loop, scrollable Setlist sheet & collapsible search."
+
+    private const val FR_NOTE = "Ostina 1.2.0 — Percussions, harmonies 23+ voix, Bluetooth & Métronome !\n" +
+        "• Percussions officielles Verovio (<unpitched>, midi-unpitched 1-based, portées 1/3/5 lignes).\n" +
+        "• Grands conducteurs 23+ pistes : anacrouses, transpose normalisé, 160 voix & headroom adaptatif.\n" +
+        "• Offset synchro Bluetooth (-250..+250 ms) & contrôles écouteurs AVRCP (MediaSession).\n" +
+        "• Métronome autonome sample-accurate avec sons batterie SoundFont GM.\n" +
+        "• Boucle A/B RangeSlider Limetine, modale Setlist & loupe dépliable."
+
+    private const val DE_NOTE = "Ostina 1.2.0 — Schlagzeug, große Ensembles, Bluetooth & Metronom!\n" +
+        "• Offizielle Verovio-Schlagzeugnotation (<unpitched>, 1/3/5 Linien, Noteheads).\n" +
+        "• 23+ Stimmen: Auftakte, Transpose-Korrektur, 160 Stimmen & adaptiver Headroom.\n" +
+        "• Bluetooth-Sync-Offset (-250..+250 ms) & AVRCP-Headset-Steuerung (MediaSession).\n" +
+        "• Eigenständiges Metronom mit GM-SoundFont-Drumsounds.\n" +
+        "• Limetine RangeSlider A/B-Loop, scrollbares Setlist-Sheet & einklappbare Suche."
+
+    private const val ES_NOTE = "Ostina 1.2.0 — ¡Percusión, grandes bandas, Bluetooth y Metrónomo!\n" +
+        "• Notación oficial de percusión Verovio (<unpitched>, 1/3/5 líneas, cabezas de nota).\n" +
+        "• Bandas 23+ pistas: anacrusas, transposición normalizada, 160 voces y headroom adaptativo.\n" +
+        "• Desfase sincro Bluetooth (-250..+250 ms) y controles AVRCP (MediaSession).\n" +
+        "• Metrónomo autónomo con sonidos de batería SoundFont GM.\n" +
+        "• Bucle A/B RangeSlider Limetine, modal Setlist y búsqueda plegable."
+
+    private const val PT_NOTE = "Ostina 1.2.0 — Percussão, grandes bandas, Bluetooth e Metrónomo!\n" +
+        "• Notação oficial de percussão Verovio (<unpitched>, 1/3/5 linhas, cabeças de nota).\n" +
+        "• Bandas 23+ faixas: anacruses, transposição normalizada, 160 vozes e headroom adaptativo.\n" +
+        "• Desvio sincro Bluetooth (-250..+250 ms) e controlos AVRCP (MediaSession).\n" +
+        "• Metrónomo autónomo com sons de bateria SoundFont GM.\n" +
+        "• Loop A/B RangeSlider Limetine, modal Setlist e pesquisa retrátil."
+
     val entries: Map<String, String> = linkedMapOf(
-        "en-US" to "Ostina 1.1.0 — Expressive engraving & stand comfort!\n• Mixer: Show all / Hide all, long-press isolate & compact accordion cards.\n• Smooth Verovio loading overlay (zero white flash, skeleton staves).\n• 26 individual vector instrument icons (incl. bagpipe & percussion).\n• Richer MusicXML/MuseScore fidelity: ties/slurs, grace notes, tuplets, ornaments, dynamics & preserved repeats.",
-        "en-GB" to "Ostina 1.1.0 — Expressive engraving & stand comfort!\n• Mixer: Show all / Hide all, long-press isolate & compact accordion cards.\n• Smooth Verovio loading overlay (zero white flash, skeleton staves).\n• 26 individual vector instrument icons (incl. bagpipe & percussion).\n• Richer MusicXML/MuseScore fidelity: ties/slurs, grace notes, tuplets, ornaments, dynamics & preserved repeats.",
-        "en-AU" to "Ostina 1.1.0 — Expressive engraving & stand comfort!\n• Mixer: Show all / Hide all, long-press isolate & compact accordion cards.\n• Smooth Verovio loading overlay (zero white flash, skeleton staves).\n• 26 individual vector instrument icons (incl. bagpipe & percussion).\n• Richer MusicXML/MuseScore fidelity: ties/slurs, grace notes, tuplets, ornaments, dynamics & preserved repeats.",
-        "en-CA" to "Ostina 1.1.0 — Expressive engraving & stand comfort!\n• Mixer: Show all / Hide all, long-press isolate & compact accordion cards.\n• Smooth Verovio loading overlay (zero white flash, skeleton staves).\n• 26 individual vector instrument icons (incl. bagpipe & percussion).\n• Richer MusicXML/MuseScore fidelity: ties/slurs, grace notes, tuplets, ornaments, dynamics & preserved repeats.",
-        "fr-FR" to "Ostina 1.1.0 — Gravure expressive & confort pupitre !\n• Mixer : Tout afficher / Tout masquer, appui long isoler & accordéon fluide.\n• Chargement progressif Verovio (zéro flash blanc, portées squelettes).\n• 26 icônes vectorielles d'instruments (dont cornemuse & percussions).\n• Fidélité MusicXML/MuseScore : liaisons, petites notes, n-olets, ornements, nuances & reprises préservées.",
-        "fr-CA" to "Ostina 1.1.0 — Gravure expressive & confort pupitre !\n• Mixer : Tout afficher / Tout masquer, appui long isoler & accordéon fluide.\n• Chargement progressif Verovio (zéro flash blanc, portées squelettes).\n• 26 icônes vectorielles d'instruments (dont cornemuse & percussions).\n• Fidélité MusicXML/MuseScore : liaisons, petites notes, n-olets, ornements, nuances & reprises préservées.",
-        "de-DE" to "Ostina 1.1.0 — Ausdrucksstarker Notensatz & Pultkomfort!\n• Mixer: Alle zeigen/ausblenden, Langdruck zum Isolieren & Akkordeon-Karten.\n• Progressives Verovio-Laden (kein weißes Aufblitzen, Skelett-Systeme).\n• 26 eigene Vektor-Instrumentensymbole (inkl. Dudelsack & Schlagzeug).\n• Bessere MusicXML/MuseScore-Treue: Bindebögen, Vorschläge, N-olen, Verzierungen, Dynamik & Wiederholungen.",
-        "es-ES" to "Ostina 1.1.0 — ¡Grabado expresivo y comodidad en el atril!\n• Mezclador: Mostrar/ocultar todo, aislar con pulsación larga y acordeón.\n• Carga progresiva Verovio (sin destello blanco, pentagramas esqueleto).\n• 26 iconos vectoriales por instrumento (incl. gaita y percusión).\n• Mayor fidelidad MusicXML/MuseScore: ligaduras, adornos, tresillos, dinámicas y repeticiones.",
-        "es-419" to "Ostina 1.1.0 — ¡Grabado expresivo y comodidad en el atril!\n• Mezclador: Mostrar/ocultar todo, aislar con pulsación larga y acordeón.\n• Carga progresiva Verovio (sin destello blanco, pentagramas esqueleto).\n• 26 iconos vectoriales por instrumento (incl. gaita y percusión).\n• Mayor fidelidad MusicXML/MuseScore: ligaduras, adornos, tresillos, dinámicas y repeticiones.",
-        "es-US" to "Ostina 1.1.0 — ¡Grabado expresivo y comodidad en el atril!\n• Mezclador: Mostrar/ocultar todo, aislar con pulsación larga y acordeón.\n• Carga progresiva Verovio (sin destello blanco, pentagramas esqueleto).\n• 26 iconos vectoriales por instrumento (incl. gaita y percusión).\n• Mayor fidelidad MusicXML/MuseScore: ligaduras, adornos, tresillos, dinámicas y repeticiones.",
-        "pt-PT" to "Ostina 1.1.0 — Gravação expressiva e conforto na estante!\n• Misturador: Mostrar/ocultar tudo, isolar com toque longo e acordeão.\n• Carregamento progressivo Verovio (sem flash branco, pautas esqueleto).\n• 26 ícones vetoriais por instrumento (incl. gaita-de-foles e percussão).\n• Maior fidelidade MusicXML/MuseScore: ligaduras, ornamentos, quiálteras, dinâmicas e repetições.",
-        "pt-BR" to "Ostina 1.1.0 — Gravação expressiva e conforto na estante!\n• Misturador: Mostrar/ocultar tudo, isolar com toque longo e acordeão.\n• Carregamento progressivo Verovio (sem flash branco, pautas esqueleto).\n• 26 ícones vetoriais por instrumento (incl. gaita-de-foles e percussão).\n• Maior fidelidade MusicXML/MuseScore: ligaduras, ornamentos, quiálteras, dinâmicas e repetições.",
-        "it-IT" to "Ostina 1.1.0 — Expressive engraving & stand comfort!\n• Mixer: Show all / Hide all, long-press isolate & compact accordion cards.\n• Smooth Verovio loading overlay (zero white flash, skeleton staves).\n• 26 individual vector instrument icons (incl. bagpipe & percussion).\n• Richer MusicXML/MuseScore fidelity: ties/slurs, grace notes, tuplets, ornaments, dynamics & preserved repeats.",
-        "nl-NL" to "Ostina 1.1.0 — Expressive engraving & stand comfort!\n• Mixer: Show all / Hide all, long-press isolate & compact accordion cards.\n• Smooth Verovio loading overlay (zero white flash, skeleton staves).\n• 26 individual vector instrument icons (incl. bagpipe & percussion).\n• Richer MusicXML/MuseScore fidelity: ties/slurs, grace notes, tuplets, ornaments, dynamics & preserved repeats.",
-        "pl-PL" to "Ostina 1.1.0 — Expressive engraving & stand comfort!\n• Mixer: Show all / Hide all, long-press isolate & compact accordion cards.\n• Smooth Verovio loading overlay (zero white flash, skeleton staves).\n• 26 individual vector instrument icons (incl. bagpipe & percussion).\n• Richer MusicXML/MuseScore fidelity: ties/slurs, grace notes, tuplets, ornaments, dynamics & preserved repeats."
+        "en-US" to EN_NOTE,
+        "en-GB" to EN_NOTE,
+        "en-AU" to EN_NOTE,
+        "en-CA" to EN_NOTE,
+        "fr-FR" to FR_NOTE,
+        "fr-CA" to FR_NOTE,
+        "de-DE" to DE_NOTE,
+        "es-ES" to ES_NOTE,
+        "es-419" to ES_NOTE,
+        "es-US" to ES_NOTE,
+        "pt-PT" to PT_NOTE,
+        "pt-BR" to PT_NOTE,
+        "it-IT" to EN_NOTE,
+        "nl-NL" to EN_NOTE,
+        "pl-PL" to EN_NOTE
     )
 
     fun validateAll() {

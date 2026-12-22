@@ -1,5 +1,8 @@
 package fr.antoinehory.ostina.ui.library
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -41,11 +44,15 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -112,7 +119,8 @@ fun LibraryScreen(
     onImportClick: () -> Unit,
     onSettingsPlaceholderClick: () -> Unit,
     onInfoPlaceholderClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onMetronomeClick: () -> Unit = {}
 ) {
     var editingGroupScore by remember { mutableStateOf<LibraryScore?>(null) }
     var renamingGroupTag by remember { mutableStateOf<String?>(null) }
@@ -120,6 +128,14 @@ fun LibraryScreen(
     var showBatchGroupDialog by remember { mutableStateOf(false) }
     var showBatchSetlistDialog by remember { mutableStateOf(false) }
     var showBatchDeleteConfirm by remember { mutableStateOf(false) }
+    var searchExpanded by remember { mutableStateOf(uiState.searchQuery.isNotEmpty()) }
+    val searchFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(searchExpanded) {
+        if (searchExpanded) {
+            runCatching { searchFocusRequester.requestFocus() }
+        }
+    }
 
     Column(
         modifier = modifier
@@ -194,6 +210,32 @@ fun LibraryScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                IconButton(
+                    onClick = {
+                        if (searchExpanded && uiState.searchQuery.isEmpty()) {
+                            searchExpanded = false
+                        } else {
+                            searchExpanded = true
+                        }
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = stringResource(R.string.library_search_hint),
+                        tint = if (searchExpanded || uiState.searchQuery.isNotEmpty()) {
+                            OstinaColors.Limetine
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                }
+                IconButton(onClick = onMetronomeClick) {
+                    Icon(
+                        imageVector = Icons.Rounded.Speed,
+                        contentDescription = stringResource(R.string.metronome_title),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 IconButton(onClick = onSettingsPlaceholderClick) {
                     Icon(
                         imageVector = Icons.Rounded.Settings,
@@ -211,25 +253,41 @@ fun LibraryScreen(
             }
         }
 
-        // Recherche instantanée
-        OutlinedTextField(
-            value = uiState.searchQuery,
-            onValueChange = onSearchQueryChanged,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            placeholder = { Text(stringResource(R.string.library_search_hint)) },
-            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-            trailingIcon = {
-                if (uiState.searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { onSearchQueryChanged("") }) {
+        // Recherche dépliable sur bouton Loupe (Lot 8.8)
+        AnimatedVisibility(
+            visible = searchExpanded || uiState.searchQuery.isNotEmpty(),
+            enter = expandVertically(),
+            exit = shrinkVertically()
+        ) {
+            OutlinedTextField(
+                value = uiState.searchQuery,
+                onValueChange = onSearchQueryChanged,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .focusRequester(searchFocusRequester),
+                placeholder = {
+                    Text(
+                        text = stringResource(R.string.library_search_hint),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                trailingIcon = {
+                    IconButton(
+                        onClick = {
+                            onSearchQueryChanged("")
+                            searchExpanded = false
+                        }
+                    ) {
                         Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.close))
                     }
-                }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp)
-        )
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp)
+            )
+        }
 
         Spacer(modifier = Modifier.height(10.dp))
 

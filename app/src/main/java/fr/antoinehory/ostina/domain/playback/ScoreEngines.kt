@@ -61,6 +61,7 @@ enum class PlaybackStatus {
     READY,
     PLAYING,
     PAUSED,
+    ENDED,
     ERROR
 }
 
@@ -122,6 +123,22 @@ interface ScoreAudioEngine {
     fun setLoopTicks(startTick: Long?, endTick: Long?)
     /** Définit une boucle A/B en millisecondes (synchronisée directement sur la `timemap` Verovio). */
     fun setLoopTimeMs(startMs: Long?, endMs: Long?) = setLoopTicks(startMs, endMs)
+
+    // Lot 8.3 : Offset fin audio/curseur (latence Bluetooth A2DP, -250..+250 ms)
+    fun setAudioSyncOffsetMs(offsetMs: Int) {}
+    val estimatedOutputLatencyMs: Int get() = 0
+
+    // Lot 8.7 : Sons batterie GM de la SF2 active (-1 = clic PCM synthétique) & métronome autonome
+    fun setMetronomeSounds(accentKey: Int, beatKey: Int) {}
+    fun previewMetronomeSound(soundKey: Int) {}
+    fun startStandaloneMetronome(bpm: Int, beatsPerBar: Int, beatUnit: Int, subdivision: Int, volume01: Float) {}
+    fun updateStandaloneMetronome(bpm: Int, beatsPerBar: Int, beatUnit: Int, subdivision: Int, volume01: Float) {}
+    fun setStandaloneBeatMode(beatIndex: Int, mode: Int) {}
+    fun stopStandaloneMetronome() {}
+    val currentStandaloneBeat: Int get() = 0
+    val currentStandaloneSubBeat: Int get() = 0
+    val isStandaloneMetronomeRunning: Boolean get() = false
+
     /**
      * Applique le mixage par piste musicale en **indexation strictement 0-based**
      * (`trackIndex ∈ [0, trackCount - 1]`, hors pistes méta/tempo sans notes).

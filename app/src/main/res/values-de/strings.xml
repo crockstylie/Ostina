@@ -85,7 +85,7 @@
     <string name="nav_nearby">Nearby</string>
     <string name="library_title">Bibliothek</string>
     <string name="library_count_scores">%1$d Partituren</string>
-    <string name="library_search_hint">Titel, Komponist, Instrument suchen…</string>
+    <string name="library_search_hint">Suchen…</string>
     <string name="library_filter_all">Alle</string>
     <string name="library_resume_title">Probe fortsetzen</string>
     <string name="library_resume_measure">T. %1$d / %2$d</string>
@@ -322,4 +322,24 @@
     <string name="loading_stage_audio">Audio &amp; Sync vorbereiten…</string>
     <string name="loading_stage_ready">Bereit</string>
     <string name="loading_score_slow_hint">Große mehrstimmige Partituren können offline einige Sekunden dauern.</string>
+    <!-- Lot 8 (v1.2.0) -->
+    <string name="loop_reset_range">Zurücksetzen</string>
+    <string name="playlists_tracks_count">%1$d Stücke</string>
+    <string name="metronome_title">Metronom</string>
+    <string name="metronome_tap_tempo">Tap</string>
+    <string name="metronome_start">Start</string>
+    <string name="metronome_stop">Stopp</string>
+    <string name="metronome_time_sig">Taktart</string>
+    <string name="metronome_subdivision">Unterteilung</string>
+    <string name="metronome_sounds">Klick-Sounds</string>
+    <string name="metronome_accent_sound">Schlag 1 (betont)</string>
+    <string name="metronome_beat_sound">Weitere Schläge</string>
+    <string name="metronome_sounds_all_gm">Alle GM-Drums (35–81)</string>
+    <string name="metronome_sounds_curated">Wichtigste Sounds</string>
+    <string name="settings_bt_sync_offset">Bluetooth-Sync-Offset</string>
+    <string name="settings_bt_media_controls">Bluetooth-Headset-Steuerung</string>
+    <string name="settings_bt_media_controls_sub">Play/Pause/Weiter/Zurück über AVRCP</string>
+    <string name="reader_rewind_start">Zum Anfang</string>
+    <string name="reader_fullscreen_enter">Vollbild</string>
+    <string name="reader_fullscreen_exit">Vollbild beenden</string>
 </resources>

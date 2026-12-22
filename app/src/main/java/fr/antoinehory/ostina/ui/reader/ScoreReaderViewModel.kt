@@ -121,6 +121,7 @@ data class ScoreReaderUiState(
     // Lot 4 : Confort pupitre, Room preset & Setlist N+1
     val activeScoreId: String? = null,
     val isTouchLocked: Boolean = false,
+    val isFullscreen: Boolean = false,
     val isEcoDimmed: Boolean = false,
     val setlistQueue: List<LibraryScore> = emptyList(),
     val currentSetlistIndex: Int = -1,
@@ -479,10 +480,20 @@ class ScoreReaderViewModel(
             it.copy(
                 playbackStatus = if (it.scoreDocument != null) PlaybackStatus.PAUSED else PlaybackStatus.IDLE,
                 isTouchLocked = false,
+                isFullscreen = false,
                 isEcoDimmed = false,
                 showSetlistPanel = false
             )
         }
+    }
+
+    fun toggleFullscreen() {
+        _uiState.update { it.copy(isFullscreen = !it.isFullscreen) }
+    }
+
+    fun setFullscreen(enabled: Boolean) {
+        if (_uiState.value.isFullscreen == enabled) return
+        _uiState.update { it.copy(isFullscreen = enabled) }
     }
 
     fun toggleTouchLock() {
@@ -708,13 +719,23 @@ class ScoreReaderViewModel(
     }
 
     fun togglePlayPause() {
-        if (_uiState.value.playbackStatus == PlaybackStatus.PLAYING) {
-            audioEngine.pause()
-            _uiState.update { it.copy(playbackStatus = PlaybackStatus.PAUSED) }
-        } else {
-            audioEngine.play()
-            _uiState.update { it.copy(playbackStatus = PlaybackStatus.PLAYING) }
+        when (_uiState.value.playbackStatus) {
+            PlaybackStatus.PLAYING -> {
+                audioEngine.pause()
+                _uiState.update { it.copy(playbackStatus = PlaybackStatus.PAUSED) }
+            }
+            PlaybackStatus.ENDED -> rewindToStart()
+            else -> {
+                audioEngine.play()
+                _uiState.update { it.copy(playbackStatus = PlaybackStatus.PLAYING) }
+            }
         }
+    }
+
+    fun rewindToStart() {
+        stopPlayback()
+        _uiState.update { it.copy(currentMeasureIndex = 0) }
+        viewportEngine.scrollToMeasure(0, smooth = true)
     }
 
     fun stopPlayback() {

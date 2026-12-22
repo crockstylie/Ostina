@@ -25,10 +25,52 @@ object MusicXmlSerializer {
             if (info.shortName != info.name) {
                 appendLine("""      <part-abbreviation>${escapeXml(info.shortName)}</part-abbreviation>""")
             }
-            appendLine("""      <midi-instrument id="${escapeXml(info.partId)}-I1">""")
-            appendLine("""        <midi-channel>${info.midiChannel}</midi-channel>""")
-            appendLine("""        <midi-program>${info.midiProgram + 1}</midi-program>""")
-            appendLine("""      </midi-instrument>""")
+            if (info.isPercussion) {
+                val mergedDrums = linkedMapOf<Int, fr.antoinehory.ostina.domain.model.DrumInstrumentSpec>()
+                info.drumInstruments.forEach { mergedDrums[it.midiPitch] = it }
+                for (m in part.measures) {
+                    for (evs in m.voices.values) {
+                        for (ev in evs) {
+                            if (ev is ScoreEvent.NoteGroup) {
+                                for (note in ev.notes) {
+                                    val unp = note.unpitched ?: continue
+                                    val midi0 = (unp.midiUnpitched - 1).coerceIn(0, 127)
+                                    if (midi0 !in mergedDrums) {
+                                        mergedDrums[midi0] = DrumKitMapping.defaultGmDrum(midi0, info.staffLines)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (mergedDrums.isNotEmpty()) {
+                    for (drum in mergedDrums.values) {
+                        val instId = "${escapeXml(info.partId)}-D${drum.midiPitch}"
+                        appendLine("""      <score-instrument id="$instId">""")
+                        appendLine("""        <instrument-name>${escapeXml(drum.name)}</instrument-name>""")
+                        appendLine("""      </score-instrument>""")
+                    }
+                    for (drum in mergedDrums.values) {
+                        val instId = "${escapeXml(info.partId)}-D${drum.midiPitch}"
+                        val midiUnpitched1Based = (drum.midiPitch + 1).coerceIn(1, 128)
+                        appendLine("""      <midi-instrument id="$instId">""")
+                        appendLine("""        <midi-channel>10</midi-channel>""")
+                        appendLine("""        <midi-program>1</midi-program>""")
+                        appendLine("""        <midi-unpitched>$midiUnpitched1Based</midi-unpitched>""")
+                        appendLine("""      </midi-instrument>""")
+                    }
+                } else {
+                    appendLine("""      <midi-instrument id="${escapeXml(info.partId)}-I1">""")
+                    appendLine("""        <midi-channel>10</midi-channel>""")
+                    appendLine("""        <midi-program>1</midi-program>""")
+                    appendLine("""      </midi-instrument>""")
+                }
+            } else {
+                appendLine("""      <midi-instrument id="${escapeXml(info.partId)}-I1">""")
+                appendLine("""        <midi-channel>${info.midiChannel}</midi-channel>""")
+                appendLine("""        <midi-program>${info.midiProgram + 1}</midi-program>""")
+                appendLine("""      </midi-instrument>""")
+            }
             appendLine("""    </score-part>""")
         }
         appendLine("""  </part-list>""")
@@ -37,7 +79,8 @@ object MusicXmlSerializer {
             appendLine("""  <part id="${escapeXml(part.info.partId)}">""")
             var activeEndingNumber: String? = null
             for ((mIdx, measure) in part.measures.withIndex()) {
-                appendLine("""    <measure number="${measure.number}">""")
+                val implicitAttr = if (mIdx == 0 && measure.actualDurationTicks != null) """ implicit="yes"""" else ""
+                appendLine("""    <measure number="${measure.number}"$implicitAttr>""")
                 if (measure.endingStartNumber != null) {
                     activeEndingNumber = measure.endingStartNumber
                 }
@@ -52,11 +95,12 @@ object MusicXmlSerializer {
                     }
                     appendLine("""      </barline>""")
                 }
-                val needsAttrs = mIdx == 0 || measure.keyFifths != null || measure.timeBeats != null
+                val needsAttrs = mIdx == 0 || measure.keyFifths != null || measure.timeBeats != null ||
+                    measure.clefSign != null || measure.transposeChromatic != null
                 if (needsAttrs) {
                     appendLine("""      <attributes>""")
                     appendLine("""        <divisions>${measure.divisions}</divisions>""")
-                    if (measure.keyFifths != null || mIdx == 0) {
+                    if (!part.info.isPercussion && (measure.keyFifths != null || mIdx == 0)) {
                         appendLine("""        <key><fifths>${measure.keyFifths ?: 0}</fifths></key>""")
                     }
                     if (measure.timeBeats != null && measure.timeBeatType != null) {
@@ -64,8 +108,28 @@ object MusicXmlSerializer {
                     } else if (mIdx == 0) {
                         appendLine("""        <time><beats>4</beats><beat-type>4</beat-type></time>""")
                     }
-                    if (mIdx == 0) {
-                        appendLine("""        <clef><sign>${escapeXml(part.info.clefSign)}</sign><line>${part.info.clefLine}</line></clef>""")
+                    if (mIdx == 0 || measure.clefSign != null) {
+                        val sign = measure.clefSign ?: part.info.clefSign
+                        val line = measure.clefLine ?: part.info.clefLine
+                        val octChange = measure.clefOctaveChange ?: part.info.clefOctaveChange
+                        appendLine("""        <clef>""")
+                        appendLine("""          <sign>${escapeXml(sign)}</sign>""")
+                        appendLine("""          <line>$line</line>""")
+                        if (octChange != 0) {
+                            appendLine("""          <clef-octave-change>$octChange</clef-octave-change>""")
+                        }
+                        appendLine("""        </clef>""")
+                    }
+                    if (mIdx == 0 && part.info.staffLines != 5) {
+                        appendLine("""        <staff-details><staff-lines>${part.info.staffLines}</staff-lines></staff-details>""")
+                    }
+                    val trChromatic = measure.transposeChromatic ?: if (mIdx == 0) part.info.transposeChromatic else 0
+                    val trDiatonic = measure.transposeDiatonic ?: if (mIdx == 0) part.info.transposeDiatonic else 0
+                    if (!part.info.isPercussion && (trChromatic != 0 || trDiatonic != 0)) {
+                        appendLine("""        <transpose>""")
+                        appendLine("""          <diatonic>$trDiatonic</diatonic>""")
+                        appendLine("""          <chromatic>$trChromatic</chromatic>""")
+                        appendLine("""        </transpose>""")
                     }
                     appendLine("""      </attributes>""")
                 }
@@ -89,15 +153,20 @@ object MusicXmlSerializer {
                         }
                         when (event) {
                             is ScoreEvent.Rest -> {
-                                appendLine("""      <note>""")
-                                if (event.isFullMeasure) {
-                                    appendLine("""        <rest measure="yes"/>""")
+                                if (event.isSpacer) {
+                                    appendLine("""      <forward><duration>${event.durationTicks}</duration></forward>""")
                                 } else {
-                                    appendLine("""        <rest/>""")
-                                }
-                                appendLine("""        <duration>${event.durationTicks}</duration>""")
-                                appendLine("""        <voice>$voiceNum</voice>""")
-                                appendLine("""        <type>${event.noteType}</type>""")
+                                    appendLine("""      <note>""")
+                                    if (event.isFullMeasure) {
+                                        appendLine("""        <rest measure="yes"/>""")
+                                        appendLine("""        <duration>${event.durationTicks}</duration>""")
+                                        appendLine("""        <voice>$voiceNum</voice>""")
+                                    } else {
+                                        appendLine("""        <rest/>""")
+                                        appendLine("""        <duration>${event.durationTicks}</duration>""")
+                                        appendLine("""        <voice>$voiceNum</voice>""")
+                                        appendLine("""        <type>${event.noteType}</type>""")
+                                    }
                                 repeat(event.dots) { appendLine("""        <dot/>""") }
                                 event.tuplet?.let { t ->
                                     appendLine("""        <time-modification>""")
@@ -117,6 +186,7 @@ object MusicXmlSerializer {
                                     appendLine("""        </notations>""")
                                 }
                                 appendLine("""      </note>""")
+                                }
                             }
                             is ScoreEvent.NoteGroup -> {
                                 val isGrace = event.graceType != null
@@ -131,20 +201,37 @@ object MusicXmlSerializer {
                                         }
                                     }
                                     if (nIdx > 0) appendLine("""        <chord/>""")
-                                    appendLine("""        <pitch>""")
-                                    appendLine("""          <step>${pitch.step}</step>""")
-                                    if (pitch.alter != 0) appendLine("""          <alter>${pitch.alter}</alter>""")
-                                    appendLine("""          <octave>${pitch.octave}</octave>""")
-                                    appendLine("""        </pitch>""")
+                                    val unp = scoreNote.unpitched
+                                    if (unp != null) {
+                                        appendLine("""        <unpitched>""")
+                                        appendLine("""          <display-step>${unp.displayStep}</display-step>""")
+                                        appendLine("""          <display-octave>${unp.displayOctave}</display-octave>""")
+                                        appendLine("""        </unpitched>""")
+                                    } else {
+                                        appendLine("""        <pitch>""")
+                                        appendLine("""          <step>${pitch.step}</step>""")
+                                        if (pitch.alter != 0) appendLine("""          <alter>${pitch.alter}</alter>""")
+                                        appendLine("""          <octave>${pitch.octave}</octave>""")
+                                        appendLine("""        </pitch>""")
+                                    }
                                     // Les petites notes (grace notes) ne doivent JAMAIS porter de <duration>
                                     if (!isGrace) {
                                         appendLine("""        <duration>${event.durationTicks}</duration>""")
+                                    }
+                                    if (unp?.instrumentId != null) {
+                                        appendLine("""        <instrument id="${escapeXml(unp.instrumentId)}"/>""")
                                     }
                                     if (scoreNote.tieStop) appendLine("""        <tie type="stop"/>""")
                                     if (scoreNote.tieStart) appendLine("""        <tie type="start"/>""")
                                     appendLine("""        <voice>$voiceNum</voice>""")
                                     appendLine("""        <type>${event.noteType}</type>""")
                                     repeat(event.dots) { appendLine("""        <dot/>""") }
+                                    if (unp?.stemDirection != null && unp.stemDirection != "auto") {
+                                        appendLine("""        <stem>${escapeXml(unp.stemDirection)}</stem>""")
+                                    }
+                                    if (unp?.notehead != null) {
+                                        appendLine("""        <notehead>${escapeXml(unp.notehead)}</notehead>""")
+                                    }
                                     if (!isGrace) {
                                         event.tuplet?.let { t ->
                                             appendLine("""        <time-modification>""")

@@ -17,6 +17,9 @@ namespace ostina {
 
 static constexpr int kDefaultSampleRate = 48000;
 static constexpr int kChannelCount = 2;
+/** Canal virtuel batterie dédié au métronome (banque 128 de la SF2 active, hors pistes musicales). */
+static constexpr int kMetronomeDrumChannel = kMaxVirtualTracks;
+static constexpr int kMaxStandaloneBeats = 12;
 
 /**
  * Paramètres de mixage par piste musicale 0-based (`0 .. kMaxVirtualTracks - 1`).
@@ -53,6 +56,23 @@ public:
     void setCountInBars(int bars);
     void setLoopTimeMs(int64_t startMs, int64_t endMs);
     void clearLoop();
+
+    // Lot 8.7 : Sons batterie GM de la SF2 active (-1 = clic PCM synthétique) & métronome autonome
+    void setMetronomeSounds(int accentKey, int beatKey);
+    void previewMetronomeSound(int soundKey);
+    void startStandaloneMetronome(int bpm, int beatsPerBar, int beatUnit, int subdivision, float volume01);
+    void updateStandaloneMetronome(int bpm, int beatsPerBar, int beatUnit, int subdivision, float volume01);
+    void setStandaloneBeatMode(int beatIndex, int mode); // 0=muet, 1=normal, 2=accentué
+    void stopStandaloneMetronome();
+    bool isStandaloneMetronomeRunning() const noexcept {
+        return standaloneActive_.load(std::memory_order_relaxed);
+    }
+    int32_t getCurrentStandaloneBeat() const noexcept {
+        return currentStandaloneBeat_.load(std::memory_order_relaxed);
+    }
+    int32_t getCurrentStandaloneSubBeat() const noexcept {
+        return currentStandaloneSubBeat_.load(std::memory_order_relaxed);
+    }
 
     /** Convention strictement 0-based : `trackIndex ∈ [0, kMaxVirtualTracks - 1]`. */
     void setTrackMix(int trackIndex, float linearGain, bool muted, float pan, int programOverride);
@@ -102,9 +122,11 @@ private:
     void syncMetaAtPlayhead() noexcept;
     double currentBeatIntervalMs() const noexcept;
     void processSeek(int64_t targetMs);
-    void triggerMetronomeClick(bool accent, bool forceAudible = false);
+    void triggerMetronomeClick(bool accent, bool forceAudible = false, float overrideVolume = -1.0f);
+    void triggerMetronomeSoundKey(int soundKey, bool accent, float vol);
     void renderMetronome(float* outInterleaved, int32_t numFrames);
     void recordPeak(float absSample) noexcept;
+    void logHarmonieDiagLocked() const;
 
     // Non-RT lifecycle mutex (never locked inside dataCallback!)
     std::mutex lifecycleMutex_;
@@ -163,10 +185,27 @@ private:
     std::array<float, kMaxVirtualTracks> midiTrackExpression_{};
     std::array<int, kMaxVirtualTracks> midiTrackProgram_{};
 
-    // Metronome PCM synth (zero allocations) & active time signature count-in
+    // Metronome PCM synth (zero allocations) & SF2 drum key sounds (Lot 8.7)
     std::atomic<float> metronomeVolume_{0.0f};
+    std::atomic<int> metronomeAccentKey_{-1};   // -1 = clic PCM synthétique, 35..81 = GM drum key
+    std::atomic<int> metronomeBeatKey_{-1};
+    std::atomic<int> pendingPreviewKey_{-999};  // -999 = none, -1 = PCM click, 35..81 = GM drum
     std::atomic<int> countInBars_{0};
     std::atomic<bool> pendingCountInArm_{false};
+
+    // Standalone sample-accurate metronome state (Lot 8.7)
+    std::atomic<bool> standaloneActive_{false};
+    std::atomic<int> standaloneBpm_{120};
+    std::atomic<int> standaloneBeatsPerBar_{4};
+    std::atomic<int> standaloneBeatUnit_{4};
+    std::atomic<int> standaloneSubdivision_{1}; // 1=noire, 2=croche, 3=triolet, 4=double-croche
+    std::atomic<float> standaloneVolume_{0.80f};
+    std::array<std::atomic<int>, kMaxStandaloneBeats> standaloneBeatModes_{};
+    std::atomic<int32_t> currentStandaloneBeat_{0};
+    std::atomic<int32_t> currentStandaloneSubBeat_{0};
+    double standaloneAccumMs_ = 0.0;
+    int standaloneSubStep_ = 0;
+
     double currentBpm_ = 120.0;
     int currentTimeSigNum_ = 4;
     int currentTimeSigDenom_ = 4;

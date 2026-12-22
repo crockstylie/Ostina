@@ -17,12 +17,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.webkit.WebViewAssetLoader
 import fr.antoinehory.ostina.data.engine.tsf.TsfNativeAudioEngine
 import fr.antoinehory.ostina.domain.model.SheetThemeMode
+import fr.antoinehory.ostina.domain.music.MusicXmlTransposeNormalizer
 import fr.antoinehory.ostina.domain.playback.MeasureHitBox
 import fr.antoinehory.ostina.domain.playback.PlaybackStatus
 import fr.antoinehory.ostina.domain.playback.ScoreAudioEngine
@@ -85,14 +87,17 @@ fun VerovioScoreHostView(
             lastRenderedDisplayXmlHash = renderRequest.displayMusicXml?.hashCode() ?: 0
             lastRenderedZoom = zoom
             lastAppliedTheme = renderRequest.displayOptions.sheetTheme
-            val b64 = Base64.encodeToString(xml.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+            // Normalise les changements de <transpose> après mesure 1 et <sound transpose> ignorés par Verovio 6.5.0
+            val normalizedXml = MusicXmlTransposeNormalizer.normalize(xml)
+            val b64 = Base64.encodeToString(normalizedXml.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
             wv.evaluateJavascript(
                 "window.OstinaVerovio && window.OstinaVerovio.renderMusicXml('$b64','$themeStr',$zoom);",
                 null
             )
             // Apply selective part/staff SVG filter immediately after full render if active
             renderRequest.displayMusicXml?.let { displayXml ->
-                val db64 = Base64.encodeToString(displayXml.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+                val normalizedDisplay = MusicXmlTransposeNormalizer.normalize(displayXml)
+                val db64 = Base64.encodeToString(normalizedDisplay.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
                 wv.evaluateJavascript(
                     "window.OstinaVerovio && window.OstinaVerovio.setDisplayXml('$db64');",
                     null
@@ -110,7 +115,8 @@ fun VerovioScoreHostView(
         if (hash != lastRenderedDisplayXmlHash) {
             lastRenderedDisplayXmlHash = hash
             val db64 = displayXml?.let {
-                Base64.encodeToString(it.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+                val normalizedDisplay = MusicXmlTransposeNormalizer.normalize(it)
+                Base64.encodeToString(normalizedDisplay.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
             }.orEmpty()
             wv.evaluateJavascript(
                 "window.OstinaVerovio && window.OstinaVerovio.setDisplayXml('$db64');",
@@ -163,7 +169,7 @@ fun VerovioScoreHostView(
         )
     }
 
-    // 3. Note-by-note cursor sync throttled to ~40 Hz max (delta >= 16ms), ZERO calls when paused/stopped
+    // 3. Note-by-note cursor sync cadenced by withFrameNanos (~33 Hz max, delta >= 16ms), ZERO calls when paused
     LaunchedEffect(pageReady, playbackState) {
         val wv = webViewRef ?: return@LaunchedEffect
         val audio = audioEngine ?: return@LaunchedEffect
@@ -171,19 +177,46 @@ fun VerovioScoreHostView(
 
         if (playbackState == PlaybackStatus.PLAYING) {
             var lastSentTimeMs = Long.MIN_VALUE
+            var lastFrameNs = 0L
             while (true) {
-                val timeMs = audio.currentTimeMsAtomic.get()
-                if (lastSentTimeMs == Long.MIN_VALUE || kotlin.math.abs(timeMs - lastSentTimeMs) >= 16L) {
-                    lastSentTimeMs = timeMs
-                    wv.evaluateJavascript(
-                        "window.OstinaVerovio && window.OstinaVerovio.syncTime($timeMs,true);",
-                        null
-                    )
+                withFrameNanos { frameNs ->
+                    // Throttle ~33 Hz (30 ms) to avoid JS bridge spam and frame drops
+                    if (lastFrameNs == 0L || (frameNs - lastFrameNs) >= 30_000_000L) {
+                        val timeMs = audio.currentTimeMsAtomic.get()
+                        if (lastSentTimeMs == Long.MIN_VALUE || kotlin.math.abs(timeMs - lastSentTimeMs) >= 16L) {
+                            lastSentTimeMs = timeMs
+                            lastFrameNs = frameNs
+                            wv.evaluateJavascript(
+                                "window.OstinaVerovio && window.OstinaVerovio.syncTime($timeMs,true);",
+                                null
+                            )
+                        }
+                    }
                 }
-                delay(25.milliseconds)
             }
         } else if (playbackState == PlaybackStatus.READY && audio.currentTimeMsAtomic.get() == 0L) {
             wv.evaluateJavascript("window.OstinaVerovio && window.OstinaVerovio.hideCursor();", null)
+        }
+    }
+
+    // 3b. Explicit scroll commands (e.g. rewind to start at end of score)
+    val scrollCommand = viewportEngine?.scrollCommand?.collectAsStateWithLifecycle()?.value
+    LaunchedEffect(pageReady, scrollCommand) {
+        val wv = webViewRef ?: return@LaunchedEffect
+        val cmd = scrollCommand ?: return@LaunchedEffect
+        if (!pageReady) return@LaunchedEffect
+        if (cmd.measureIndex == 0) {
+            val behavior = if (cmd.smooth) "smooth" else "auto"
+            wv.evaluateJavascript(
+                "window.scrollTo({ top: 0, behavior: '$behavior' });" +
+                    "window.OstinaVerovio && window.OstinaVerovio.hideCursor();",
+                null
+            )
+        } else {
+            wv.evaluateJavascript(
+                "window.OstinaVerovio && window.OstinaVerovio.scrollToMeasure(${cmd.measureIndex}, ${cmd.smooth});",
+                null
+            )
         }
     }
 

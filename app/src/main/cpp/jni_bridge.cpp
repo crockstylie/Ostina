@@ -220,4 +220,82 @@ Java_fr_antoinehory_ostina_data_engine_tsf_TsfNativeBridge_nativeIsPlaying(JNIEn
     return (engine != nullptr && engine->isPlaying()) ? JNI_TRUE : JNI_FALSE;
 }
 
+JNIEXPORT void JNICALL
+Java_fr_antoinehory_ostina_data_engine_tsf_TsfNativeBridge_nativeSetMetronomeSounds(
+    JNIEnv*, jobject, jlong handle, jint accentKey, jint beatKey
+) {
+    if (auto* engine = fromHandle(handle)) {
+        engine->setMetronomeSounds(static_cast<int>(accentKey), static_cast<int>(beatKey));
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_fr_antoinehory_ostina_data_engine_tsf_TsfNativeBridge_nativePreviewMetronomeSound(
+    JNIEnv*, jobject, jlong handle, jint soundKey
+) {
+    if (auto* engine = fromHandle(handle)) {
+        engine->previewMetronomeSound(static_cast<int>(soundKey));
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_fr_antoinehory_ostina_data_engine_tsf_TsfNativeBridge_nativeStartStandaloneMetronome(
+    JNIEnv*, jobject, jlong handle, jint bpm, jint beatsPerBar, jint beatUnit, jint subdivision, jfloat volume01
+) {
+    if (auto* engine = fromHandle(handle)) {
+        engine->startStandaloneMetronome(bpm, beatsPerBar, beatUnit, subdivision, volume01);
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_fr_antoinehory_ostina_data_engine_tsf_TsfNativeBridge_nativeUpdateStandaloneMetronome(
+    JNIEnv*, jobject, jlong handle, jint bpm, jint beatsPerBar, jint beatUnit, jint subdivision, jfloat volume01
+) {
+    if (auto* engine = fromHandle(handle)) {
+        engine->updateStandaloneMetronome(bpm, beatsPerBar, beatUnit, subdivision, volume01);
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_fr_antoinehory_ostina_data_engine_tsf_TsfNativeBridge_nativeSetStandaloneBeatMode(
+    JNIEnv*, jobject, jlong handle, jint beatIndex, jint mode
+) {
+    if (auto* engine = fromHandle(handle)) {
+        engine->setStandaloneBeatMode(beatIndex, mode);
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_fr_antoinehory_ostina_data_engine_tsf_TsfNativeBridge_nativeStopStandaloneMetronome(
+    JNIEnv*, jobject, jlong handle
+) {
+    if (auto* engine = fromHandle(handle)) {
+        engine->stopStandaloneMetronome();
+    }
+}
+
+JNIEXPORT jboolean JNICALL
+Java_fr_antoinehory_ostina_data_engine_tsf_TsfNativeBridge_nativeIsStandaloneMetronomeRunning(
+    JNIEnv*, jobject, jlong handle
+) {
+    auto* engine = fromHandle(handle);
+    return (engine != nullptr && engine->isStandaloneMetronomeRunning()) ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jint JNICALL
+Java_fr_antoinehory_ostina_data_engine_tsf_TsfNativeBridge_nativeGetCurrentStandaloneBeat(
+    JNIEnv*, jobject, jlong handle
+) {
+    auto* engine = fromHandle(handle);
+    return engine != nullptr ? static_cast<jint>(engine->getCurrentStandaloneBeat()) : 0;
+}
+
+JNIEXPORT jint JNICALL
+Java_fr_antoinehory_ostina_data_engine_tsf_TsfNativeBridge_nativeGetCurrentStandaloneSubBeat(
+    JNIEnv*, jobject, jlong handle
+) {
+    auto* engine = fromHandle(handle);
+    return engine != nullptr ? static_cast<jint>(engine->getCurrentStandaloneSubBeat()) : 0;
+}
+
 }  // extern "C"

@@ -28,6 +28,27 @@ data class ImportWarning(
     val measureIndex: Int? = null
 )
 
+/** Spécification d'un élément de batterie/percussion (table `<Instrument><Drum>` MuseScore ou GM). */
+data class DrumInstrumentSpec(
+    val midiPitch: Int,
+    val line: Int = 0,
+    val head: String = "normal",
+    val stemDirection: String = "auto",
+    val name: String = "Drum",
+    val displayStep: Char = 'B',
+    val displayOctave: Int = 4
+)
+
+/** Données visuelles et MIDI d'une note de percussion non-hauteur (`<unpitched>`). */
+data class UnpitchedSpec(
+    val displayStep: Char,
+    val displayOctave: Int,
+    val notehead: String? = null,
+    val midiUnpitched: Int,
+    val instrumentId: String? = null,
+    val stemDirection: String? = null
+)
+
 /** Métadonnées d'une piste / voix de la partition. */
 data class ScoreTrackInfo(
     val partId: String,
@@ -37,8 +58,13 @@ data class ScoreTrackInfo(
     val midiChannel: Int = 1,
     val clefSign: String = "G",
     val clefLine: Int = 2,
+    val clefOctaveChange: Int = 0,
     val isPercussion: Boolean = false,
-    val staffCount: Int = 1
+    val staffCount: Int = 1,
+    val staffLines: Int = 5,
+    val transposeChromatic: Int = 0,
+    val transposeDiatonic: Int = 0,
+    val drumInstruments: List<DrumInstrumentSpec> = emptyList()
 )
 
 /** Repère de section (ex. A, B, Refrain) permettant une boucle en 1 tap. */
@@ -59,7 +85,8 @@ data class PitchValue(
 data class ScoreNote(
     val pitch: PitchValue,
     val tieStart: Boolean = false,
-    val tieStop: Boolean = false
+    val tieStop: Boolean = false,
+    val unpitched: UnpitchedSpec? = null
 )
 
 /** Marque de liaison d'expression / phrasé (Slur, niveaux 1..6). */
@@ -149,6 +176,7 @@ sealed interface ScoreEvent {
         override val noteType: String = "quarter",
         override val dots: Int = 0,
         val isFullMeasure: Boolean = false,
+        val isSpacer: Boolean = false,
         override val tuplet: TupletInfo? = null,
         override val tupletMarks: List<TupletMark> = emptyList(),
         override val hasFermata: Boolean = false
@@ -171,7 +199,13 @@ data class ScoreMeasure(
     val barStyleRight: String? = null,     // ex. "light-heavy", "light-light"
     val rehearsalMark: String? = null,
     val directions: List<MeasureDirection> = emptyList(),
-    val voices: Map<Int, List<ScoreEvent>> = emptyMap()
+    val voices: Map<Int, List<ScoreEvent>> = emptyMap(),
+    val clefSign: String? = null,
+    val clefLine: Int? = null,
+    val clefOctaveChange: Int? = null,
+    val transposeChromatic: Int? = null,
+    val transposeDiatonic: Int? = null,
+    val actualDurationTicks: Int? = null
 )
 
 /** Partie instrumentale complète. */

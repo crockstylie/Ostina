@@ -99,6 +99,8 @@ interface ScoreAudioEngine {
     fun setMetronomeVolume(volume01: Float)
     fun setCountInBars(bars: Int)
     fun setLoopTicks(startTick: Long?, endTick: Long?)
+    /** Définit une boucle A/B en millisecondes (synchronisée directement sur la `timemap` Verovio). */
+    fun setLoopTimeMs(startMs: Long?, endMs: Long?) = setLoopTicks(startMs, endMs)
     /**
      * Applique le mixage par piste musicale en **indexation strictement 0-based**
      * (`trackIndex ∈ [0, trackCount - 1]`, hors pistes méta/tempo sans notes).

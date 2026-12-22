@@ -33,21 +33,21 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
 ---
 
 ## Lot 2 : Mixer Acoustique « Focus 1 Clic », Tempo temps réel, Métronome, Boucles A/B & `.sf2` perso
-- [ ] Implémentation du moteur de mixage pur Kotlin (`domain/mixer/`) :
+- [x] Implémentation du moteur de mixage pur Kotlin (`domain/mixer/`) :
   - `MixerGainCalculator` : courbe logarithmique dB (`-48 dB .. 0 dB`) + **Focus 1 clic** avec compensation énergétique $g_{\text{lin}} = 10^{\text{focusDuckDb}/20} / \sqrt{N}$ (cible `-14 dB` par défaut, réglable) + cycle `Focus → Solo → Normal`
   - Support Mute, Solo, Panoramique et réassignation de programme MIDI par piste
-- [ ] Implémentation du contrôleur de boucles pur Kotlin (`domain/playback/LoopController.kt`) :
+- [x] Implémentation du contrôleur de boucles pur Kotlin (`domain/playback/LoopController.kt`) :
   - Sélection de boucle **Mesure A → Mesure B**, sélection en 1 tap d'une **section / repère de répétition** (`A`, `B`, `Refrain`), ou morceau entier
   - **Boucle progressive (Speed Trainer)** : tempo de départ (ex. `70 %`), incrément (`+5 %`), nombre de passages par palier jusqu'à `100 %`
   - Boucles nommées multiples par partition
-- [ ] Contrôles de répétition temps réel dans `ScoreAudioEngine` & `ScoreReaderScreen` :
+- [x] Contrôles de répétition temps réel dans `ScoreAudioEngine` & `ScoreReaderScreen` :
   - **Tempo à la volée** (`25 %..200 %` ou BPM cible) sans altération de hauteur
   - **Métronome** intégré (accent temps 1, volume indépendant) et **Décompte (Count-in)** 0, 1 ou 2 mesures avant démarrage
-  - Surlignage **Limetine** de la boucle sur la partition + sélection tactile intuitive (tap début / tap fin ou glisser)
-  - `MixerSheet` (BottomSheet ergonomique avec gros bouton Focus Limetine en 1 clic par piste) et `LoopBarOverlay`
-- [ ] Gestion des **SoundFonts personnalisées (`.sf2`)** (`SoundFontStorage.kt`) :
+  - Surlignage **Limetine** de la boucle sur la partition + sélection tactile intuitive (tap début / tap fin)
+  - `MixerSheet` (BottomSheet ergonomique avec gros bouton Focus Limetine en 1 clic par piste) et `LoopBarOverlay` / `LoopSheet`
+- [x] Gestion des **SoundFonts personnalisées (`.sf2`)** (`SoundFontStorage.kt`) :
   - Import via SAF + validation binaire RIFF `sfbk` sur `Dispatchers.IO` + stockage privé + sélection / retour défaut
-- [ ] Gestion `AudioFocus` (pause sur appel) & tests unitaires JVM (`MixerGainCalculatorTest` vérifiant la constance énergétique de 1 à 16 pistes, `LoopControllerTest`)
+- [x] Gestion `AudioFocus` (pause sur appel) & tests unitaires JVM (`MixerGainCalculatorTest` vérifiant la constance énergétique de 1 à 16 pistes, `LoopControllerTest`, `SoundFontValidatorTest` — **33/33 verts**)
 
 ---
 

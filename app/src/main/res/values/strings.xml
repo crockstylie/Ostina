@@ -12,4 +12,39 @@
     <string name="close">Close</string>
     <string name="loading_score">Loading score…</string>
     <string name="measure_label">M. %1$d</string>
+
+    <!-- Lot 2: Mixer, Focus, Tempo, Metronome, Loops & SoundFonts -->
+    <string name="mixer_title">Acoustic Mixer</string>
+    <string name="mixer_button">Mixer</string>
+    <string name="mixer_reset">Reset</string>
+    <string name="focus_label">Focus</string>
+    <string name="solo_label">Solo</string>
+    <string name="mute_label">Mute</string>
+    <string name="pan_label">Pan</string>
+    <string name="focus_duck_label">Background attenuation (1/√N)</string>
+    <string name="soundfonts_title">SoundFonts (.sf2)</string>
+    <string name="import_sf2">Import .sf2</string>
+    <string name="built_in_badge">Built-in</string>
+    <string name="delete_sf2">Delete SoundFont</string>
+
+    <string name="loop_title">Loops &amp; Tempo</string>
+    <string name="loop_button">Loop</string>
+    <string name="loop_tap_select">Tap A → B</string>
+    <string name="loop_tap_pick_a">Tap start measure A on the score</string>
+    <string name="loop_tap_pick_b">Measure A set (M.%1$d) — tap end measure B</string>
+    <string name="loop_active_range">Loop M.%1$d–%2$d</string>
+    <string name="loop_whole_score">Whole score</string>
+    <string name="loop_clear">Clear loop</string>
+    <string name="loop_sections">Sections</string>
+    <string name="loop_saved">Saved loops</string>
+    <string name="loop_save_current">Save loop</string>
+    <string name="loop_save_hint">Loop name</string>
+    <string name="loop_measures_range">Measures A / B</string>
+
+    <string name="tempo_label">Tempo</string>
+    <string name="metronome_label">Metronome</string>
+    <string name="count_in_label">Count-in</string>
+    <string name="count_in_bars">%1$d bar(s)</string>
+    <string name="speed_trainer_title">Speed Trainer</string>
+    <string name="speed_trainer_progress">%1$d%% → %2$d%% (+%3$d%% / %4$d passes)</string>
 </resources>

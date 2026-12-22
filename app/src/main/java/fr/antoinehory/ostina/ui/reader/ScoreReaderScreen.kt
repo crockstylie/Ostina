@@ -19,7 +19,9 @@ import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -29,6 +31,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,8 +42,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.delay
-import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -51,17 +52,24 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.antoinehory.ostina.R
 import fr.antoinehory.ostina.data.engine.verovio.VerovioScoreHostView
 import fr.antoinehory.ostina.data.engine.verovio.VerovioViewportEngine
+import fr.antoinehory.ostina.domain.mixer.FocusModeState
+import fr.antoinehory.ostina.domain.model.RehearsalSection
 import fr.antoinehory.ostina.domain.model.SheetThemeMode
 import fr.antoinehory.ostina.domain.playback.PlaybackStatus
 import fr.antoinehory.ostina.domain.playback.ScoreAudioEngine
 import fr.antoinehory.ostina.domain.playback.ScoreRenderRequest
+import fr.antoinehory.ostina.domain.playback.SpeedTrainerConfig
 import fr.antoinehory.ostina.ui.theme.OstinaColors
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun ScoreReaderRoute(
     viewModel: ScoreReaderViewModel,
     onImportClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onImportSoundFontClick: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val renderRequest by viewModel.renderRequest.collectAsStateWithLifecycle()
@@ -71,12 +79,41 @@ fun ScoreReaderRoute(
         renderRequest = renderRequest,
         readCurrentTick = { viewModel.audioEngine.currentTickAtomic.get() },
         onImportClick = onImportClick,
+        onImportSoundFontClick = onImportSoundFontClick,
         onToggleSheetTheme = viewModel::toggleSheetTheme,
         onTogglePlayPause = viewModel::togglePlayPause,
         onStop = viewModel::stopPlayback,
         onShowWarnings = { viewModel.setShowWarningsDialog(true) },
         onDismissWarnings = { viewModel.setShowWarningsDialog(false) },
         onLayoutReady = viewModel::onViewportLayoutReady,
+        onMeasureTapped = viewModel::onMeasureTapped,
+        // Mixer & SoundFonts
+        onOpenMixer = { viewModel.setShowMixerSheet(true) },
+        onDismissMixer = { viewModel.setShowMixerSheet(false) },
+        onResetMixer = viewModel::resetMixer,
+        onTrackSliderChanged = viewModel::onTrackSliderChanged,
+        onTrackMuteToggled = viewModel::onTrackMuteToggled,
+        onTrackPanChanged = viewModel::onTrackPanChanged,
+        onTrackFocusTapped = viewModel::onTrackFocusTapped,
+        onTrackSoloToggled = viewModel::onTrackSoloToggled,
+        onFocusDuckDbChanged = viewModel::setFocusDuckDb,
+        onSelectSoundFont = viewModel::selectSoundFont,
+        onDeleteSoundFont = viewModel::deleteCustomSoundFont,
+        // Loop, tempo, metronome & Speed Trainer
+        onOpenLoopSheet = { viewModel.setShowLoopSheet(true) },
+        onDismissLoopSheet = { viewModel.setShowLoopSheet(false) },
+        onToggleTapSelectMode = viewModel::toggleLoopSelectMode,
+        onTempoRatioChanged = viewModel::setTempoRatio,
+        onMetronomeVolumeChanged = viewModel::setMetronomeVolume,
+        onCountInBarsChanged = viewModel::setCountInBars,
+        onSetLoopMeasures = viewModel::setLoopMeasures,
+        onSelectSection = viewModel::selectLoopSection,
+        onSelectWholeScore = viewModel::selectWholeScoreLoop,
+        onClearLoop = viewModel::clearLoop,
+        onSaveActiveLoop = viewModel::saveActiveLoop,
+        onActivateNamedLoop = viewModel::activateNamedLoop,
+        onRemoveNamedLoop = viewModel::removeNamedLoop,
+        onConfigureSpeedTrainer = viewModel::configureSpeedTrainer,
         audioEngine = viewModel.audioEngine,
         viewportEngine = viewModel.viewportEngine as? VerovioViewportEngine,
         modifier = modifier
@@ -89,12 +126,39 @@ fun ScoreReaderScreen(
     renderRequest: ScoreRenderRequest,
     readCurrentTick: () -> Long,
     onImportClick: () -> Unit,
+    onImportSoundFontClick: () -> Unit,
     onToggleSheetTheme: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onStop: () -> Unit,
     onShowWarnings: () -> Unit,
     onDismissWarnings: () -> Unit,
     onLayoutReady: () -> Unit,
+    onMeasureTapped: (Int) -> Unit,
+    onOpenMixer: () -> Unit,
+    onDismissMixer: () -> Unit,
+    onResetMixer: () -> Unit,
+    onTrackSliderChanged: (Int, Float) -> Unit,
+    onTrackMuteToggled: (Int) -> Unit,
+    onTrackPanChanged: (Int, Float) -> Unit,
+    onTrackFocusTapped: (Int) -> Unit,
+    onTrackSoloToggled: (Int) -> Unit,
+    onFocusDuckDbChanged: (Float) -> Unit,
+    onSelectSoundFont: (String) -> Unit,
+    onDeleteSoundFont: (String) -> Unit,
+    onOpenLoopSheet: () -> Unit,
+    onDismissLoopSheet: () -> Unit,
+    onToggleTapSelectMode: () -> Unit,
+    onTempoRatioChanged: (Float) -> Unit,
+    onMetronomeVolumeChanged: (Float) -> Unit,
+    onCountInBarsChanged: (Int) -> Unit,
+    onSetLoopMeasures: (Int, Int) -> Unit,
+    onSelectSection: (RehearsalSection) -> Unit,
+    onSelectWholeScore: () -> Unit,
+    onClearLoop: () -> Unit,
+    onSaveActiveLoop: (String) -> Unit,
+    onActivateNamedLoop: (String) -> Unit,
+    onRemoveNamedLoop: (String) -> Unit,
+    onConfigureSpeedTrainer: (SpeedTrainerConfig) -> Unit,
     modifier: Modifier = Modifier,
     audioEngine: ScoreAudioEngine? = null,
     viewportEngine: VerovioViewportEngine? = null
@@ -119,8 +183,9 @@ fun ScoreReaderScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -129,21 +194,31 @@ fun ScoreReaderScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    uiState.scoreDocument?.let { doc ->
+                    val subtitle = uiState.scoreDocument?.let { doc ->
+                        val parts = buildList {
+                            if (doc.composer.isNotBlank()) add(doc.composer)
+                            add("${uiState.effectiveTempoBpm} BPM (${(uiState.tempoRatio * 100).roundToInt()}%)")
+                        }
+                        parts.joinToString(" • ")
+                    }
+                    if (!subtitle.isNullOrBlank()) {
                         Text(
-                            text = "${doc.defaultTempoBpm} BPM · ${doc.measureCount} m.",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
+
                 if (uiState.warnings.isNotEmpty()) {
                     IconButton(onClick = onShowWarnings) {
                         Box {
                             Icon(
                                 imageVector = Icons.Rounded.WarningAmber,
                                 contentDescription = stringResource(R.string.import_warnings_title),
-                                tint = OstinaColors.WarningAmber
+                                tint = OstinaColors.Limetine
                             )
                             Badge(modifier = Modifier.align(Alignment.TopEnd)) {
                                 Text(text = uiState.warnings.size.toString())
@@ -151,17 +226,19 @@ fun ScoreReaderScreen(
                         }
                     }
                 }
+
                 IconButton(onClick = onToggleSheetTheme) {
                     Icon(
                         imageVector = Icons.Rounded.Contrast,
-                        contentDescription = if (uiState.sheetTheme == SheetThemeMode.NIGHT) {
-                            stringResource(R.string.theme_paper)
-                        } else {
+                        contentDescription = if (uiState.sheetTheme == SheetThemeMode.PAPER) {
                             stringResource(R.string.theme_night)
+                        } else {
+                            stringResource(R.string.theme_paper)
                         }
                     )
                 }
-                IconButton(onClick = onImportClick) {
+
+                FilledTonalIconButton(onClick = onImportClick) {
                     Icon(
                         imageVector = Icons.Rounded.FolderOpen,
                         contentDescription = stringResource(R.string.import_score)
@@ -170,43 +247,62 @@ fun ScoreReaderScreen(
             }
         }
 
-        // Zone de gravure / état vide
+        // Zone principale de la partition
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .background(sheetBg),
-            contentAlignment = Alignment.Center
+                .background(sheetBg)
         ) {
             when {
                 uiState.isLoading -> {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                        Spacer(modifier = Modifier.height(12.dp))
+                    Column(
+                        modifier = Modifier.align(Alignment.Center),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CircularProgressIndicator(color = OstinaColors.Limetine)
                         Text(
                             text = stringResource(R.string.loading_score),
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (uiState.sheetTheme == SheetThemeMode.NIGHT) {
+                                OstinaColors.SheetPaper
+                            } else {
+                                OstinaColors.InkLight
+                            }
                         )
                     }
                 }
+
                 uiState.scoreDocument == null -> {
                     Column(
-                        modifier = Modifier.padding(32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
                             text = stringResource(R.string.empty_reader_title),
                             style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onBackground
+                            color = if (uiState.sheetTheme == SheetThemeMode.NIGHT) {
+                                OstinaColors.SheetPaper
+                            } else {
+                                OstinaColors.InkLight
+                            },
+                            textAlign = TextAlign.Center
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = stringResource(R.string.empty_reader_subtitle),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (uiState.sheetTheme == SheetThemeMode.NIGHT) {
+                                OstinaColors.SheetPaper.copy(alpha = 0.72f)
+                            } else {
+                                OstinaColors.InkLight.copy(alpha = 0.72f)
+                            },
                             textAlign = TextAlign.Center
                         )
-                        Spacer(modifier = Modifier.height(20.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         Button(
                             onClick = onImportClick,
                             colors = ButtonDefaults.buttonColors(
@@ -223,13 +319,15 @@ fun ScoreReaderScreen(
                         }
                     }
                 }
+
                 else -> {
                     VerovioScoreHostView(
                         renderRequest = renderRequest,
                         onLayoutReady = onLayoutReady,
                         modifier = Modifier.fillMaxSize(),
                         audioEngine = audioEngine,
-                        viewportEngine = viewportEngine
+                        viewportEngine = viewportEngine,
+                        onMeasureTapped = onMeasureTapped
                     )
                 }
             }
@@ -253,6 +351,14 @@ fun ScoreReaderScreen(
             }
         }
 
+        // Bandeau discret de boucle A/B & sélection tactile
+        LoopBarOverlay(
+            loopState = uiState.loopState,
+            isLoopSelectMode = uiState.isLoopSelectMode,
+            onOpenLoopSheet = onOpenLoopSheet,
+            onCancelSelectOrClear = onClearLoop
+        )
+
         // Dock de transport accessible au pouce en bas
         Surface(
             color = MaterialTheme.colorScheme.surface,
@@ -261,22 +367,44 @@ fun ScoreReaderScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
             ) {
+                val hasScore = uiState.scoreDocument != null
+                val focusActive = uiState.focusMode !is FocusModeState.None
+
+                FilledTonalIconButton(
+                    onClick = onOpenMixer,
+                    enabled = hasScore,
+                    colors = if (focusActive) {
+                        IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = OstinaColors.Limetine,
+                            contentColor = OstinaColors.Obsidian
+                        )
+                    } else {
+                        IconButtonDefaults.filledTonalIconButtonColors()
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Tune,
+                        contentDescription = stringResource(R.string.mixer_button)
+                    )
+                }
+
                 FilledTonalIconButton(
                     onClick = onStop,
-                    enabled = uiState.scoreDocument != null
+                    enabled = hasScore
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Stop,
                         contentDescription = stringResource(R.string.stop)
                     )
                 }
+
                 Button(
                     onClick = onTogglePlayPause,
-                    enabled = uiState.scoreDocument != null,
+                    enabled = hasScore,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = OstinaColors.Limetine,
                         contentColor = OstinaColors.Obsidian
@@ -300,7 +428,26 @@ fun ScoreReaderScreen(
                         }
                     )
                 }
-                if (uiState.scoreDocument != null) {
+
+                FilledTonalIconButton(
+                    onClick = onOpenLoopSheet,
+                    enabled = hasScore,
+                    colors = if (uiState.loopState.isLoopEnabled || uiState.isLoopSelectMode) {
+                        IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = OstinaColors.Limetine,
+                            contentColor = OstinaColors.Obsidian
+                        )
+                    } else {
+                        IconButtonDefaults.filledTonalIconButtonColors()
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Repeat,
+                        contentDescription = stringResource(R.string.loop_button)
+                    )
+                }
+
+                if (hasScore) {
                     CursorTickBadge(
                         isPlaying = uiState.playbackStatus == PlaybackStatus.PLAYING,
                         readCurrentTick = readCurrentTick
@@ -308,6 +455,54 @@ fun ScoreReaderScreen(
                 }
             }
         }
+    }
+
+    if (uiState.showMixerSheet) {
+        MixerSheet(
+            tracks = uiState.tracks,
+            mixerStates = uiState.trackMixerStates,
+            focusMode = uiState.focusMode,
+            focusDuckDb = uiState.focusDuckDb,
+            soundFonts = uiState.soundFonts,
+            activeSoundFontId = uiState.activeSoundFontId,
+            onDismiss = onDismissMixer,
+            onResetMixer = onResetMixer,
+            onTrackSliderChanged = onTrackSliderChanged,
+            onTrackMuteToggled = onTrackMuteToggled,
+            onTrackPanChanged = onTrackPanChanged,
+            onTrackFocusTapped = onTrackFocusTapped,
+            onTrackSoloToggled = onTrackSoloToggled,
+            onFocusDuckDbChanged = onFocusDuckDbChanged,
+            onImportSoundFontClick = onImportSoundFontClick,
+            onSelectSoundFont = onSelectSoundFont,
+            onDeleteSoundFont = onDeleteSoundFont
+        )
+    }
+
+    if (uiState.showLoopSheet) {
+        LoopSheet(
+            totalMeasures = uiState.scoreDocument?.measureCount ?: 0,
+            sections = uiState.scoreDocument?.sections.orEmpty(),
+            loopState = uiState.loopState,
+            baseTempoBpm = uiState.baseTempoBpm,
+            effectiveTempoBpm = uiState.effectiveTempoBpm,
+            tempoRatio = uiState.tempoRatio,
+            metronomeVolume = uiState.metronomeVolume,
+            countInBars = uiState.countInBars,
+            onDismiss = onDismissLoopSheet,
+            onTempoRatioChanged = onTempoRatioChanged,
+            onMetronomeVolumeChanged = onMetronomeVolumeChanged,
+            onCountInBarsChanged = onCountInBarsChanged,
+            onToggleTapSelectMode = onToggleTapSelectMode,
+            onSetLoopMeasures = onSetLoopMeasures,
+            onSelectSection = onSelectSection,
+            onSelectWholeScore = onSelectWholeScore,
+            onClearLoop = onClearLoop,
+            onSaveActiveLoop = onSaveActiveLoop,
+            onActivateNamedLoop = onActivateNamedLoop,
+            onRemoveNamedLoop = onRemoveNamedLoop,
+            onConfigureSpeedTrainer = onConfigureSpeedTrainer
+        )
     }
 
     if (uiState.showWarningsDialog) {

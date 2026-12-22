@@ -107,6 +107,7 @@
     pointer-events: none;
   }
 </style>
+<style id="ostina-loop-style"></style>
 </head>
 <body class="theme-paper">
   <div id="status">Loading Verovio...</div>
@@ -692,6 +693,40 @@
       hlEl.style.opacity = "0";
       lastHighlightMeasureId = "";
       lastScrolledSystemY = -1;
+    },
+    setLoopRange: function (startMeasureIndex, endMeasureIndex) {
+      var styleEl = document.getElementById("ostina-loop-style");
+      if (!styleEl) return;
+      if (startMeasureIndex < 0 || endMeasureIndex < startMeasureIndex || measureIndexToId.length === 0) {
+        styleEl.textContent = "";
+        return;
+      }
+      var safeStart = Math.max(0, startMeasureIndex);
+      var safeEnd = Math.min(measureIndexToId.length - 1, endMeasureIndex);
+      var selectors = [];
+      for (var i = safeStart; i <= safeEnd; i++) {
+        var mId = measureIndexToId[i];
+        if (mId) {
+          selectors.push('.verovio-page svg g.measure[id="' + mId + '"] rect.ostina-loop-bg');
+          selectors.push('.verovio-page svg g.measure[id="' + mId + '"] > g.staff > path');
+        }
+      }
+      if (selectors.length === 0) {
+        styleEl.textContent = "";
+        return;
+      }
+      var rule = [];
+      for (var j = safeStart; j <= safeEnd; j++) {
+        var id = measureIndexToId[j];
+        if (id) {
+          rule.push('.verovio-page svg g.measure[id="' + id + '"]');
+        }
+      }
+      styleEl.textContent = rule.join(", ") + " { outline: 2px solid rgba(180, 230, 25, 0.55); filter: drop-shadow(0 0 0 rgba(180,230,25,0.22)); }\n" +
+        rule.map(function (s) { return s + " path, " + s + " use, " + s + " line"; }).join(", ") +
+        " { fill: #7DA300; stroke: #7DA300; }\n" +
+        "body.theme-night " + rule.map(function (s) { return s + " path, body.theme-night " + s + " use, body.theme-night " + s + " line"; }).join(", ") +
+        " { fill: #B4E619; stroke: #B4E619; }";
     }
   };
 

@@ -195,8 +195,13 @@ app/src/test/java/fr/antoinehory/ostina/
 | `app/src/main/java/fr/antoinehory/ostina/domain/parser/MuseScoreParser.kt` | Parseur MuseScore 3 & 4 (`.mscx`) vers `ScoreDocument` | Actif (Lot 1) |
 | `app/src/main/java/fr/antoinehory/ostina/domain/parser/MusicXmlSerializer.kt` | Sérialiseur MusicXML 3.1 canonique | Actif (Lot 1) |
 | `app/src/main/java/fr/antoinehory/ostina/domain/playback/ScoreEngines.kt` | Interfaces découplées `ScoreViewportEngine`, `ScoreAudioEngine`, `ScoreRenderRequest` & `ScoreTimemapEntry` | Actif (Lot 1) |
-| `app/src/main/java/fr/antoinehory/ostina/ui/reader/ScoreReaderViewModel.kt` | ViewModel lecteur 100 % découplé des moteurs | Actif (Lot 1) |
-| `app/src/main/java/fr/antoinehory/ostina/ui/reader/ScoreReaderScreen.kt` | Écran lecteur V1 (SAF, Play/Pause/Stop, Papier/Nuit, `CursorTickBadge` isolé, `ImportWarning`) | Actif (Lot 1) |
+| `app/src/main/java/fr/antoinehory/ostina/ui/reader/ScoreReaderViewModel.kt` | ViewModel lecteur 100 % découplé des moteurs (Lot 1 & Lot 2) | Actif (Lot 2) |
+| `app/src/main/java/fr/antoinehory/ostina/ui/reader/ScoreReaderScreen.kt` | Écran lecteur (SAF, Play/Pause/Stop, Papier/Nuit, Mixer, Boucles, `CursorTickBadge` isolé) | Actif (Lot 2) |
+| `app/src/main/java/fr/antoinehory/ostina/domain/mixer/MixerGainCalculator.kt` | Courbe logarithmique dB, Focus 1 clic ($1/\sqrt{N}$), Solo/Mute/Pan | Actif (Lot 2) |
+| `app/src/main/java/fr/antoinehory/ostina/domain/playback/LoopController.kt` | Machine à états boucles A/B, sections, boucles nommées & Speed Trainer | Actif (Lot 2) |
+| `app/src/main/java/fr/antoinehory/ostina/data/storage/SoundFontStorage.kt` | Stockage privé `.sf2` + validation RIFF `sfbk` sur `Dispatchers.IO` | Actif (Lot 2) |
+| `app/src/main/java/fr/antoinehory/ostina/ui/reader/MixerSheet.kt` | Feuille modale Mixer Focus 1 clic, faders dB, pan, ducking & `.sf2` | Actif (Lot 2) |
+| `app/src/main/java/fr/antoinehory/ostina/ui/reader/LoopBarOverlay.kt` | Bandeau boucle A/B + feuille modale Tempo, Métronome, Décompte & Speed Trainer | Actif (Lot 2) |
 
 ---
 

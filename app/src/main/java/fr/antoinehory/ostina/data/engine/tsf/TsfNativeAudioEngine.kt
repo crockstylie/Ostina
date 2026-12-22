@@ -280,9 +280,16 @@ class TsfNativeAudioEngine : ScoreAudioEngine {
     }
 
     override fun setLoopTicks(startTick: Long?, endTick: Long?) {
+        // La boucle native AAudio/SMF fonctionne directement en millisecondes (`setLoopTimeMs`).
+        if (startTick == null || endTick == null || endTick <= startTick) {
+            setLoopTimeMs(null, null)
+        }
+    }
+
+    override fun setLoopTimeMs(startMs: Long?, endMs: Long?) {
         if (nativeHandle == 0L) return
-        if (startTick != null && endTick != null && endTick > startTick) {
-            TsfNativeBridge.nativeSetLoopTimeMs(nativeHandle, startTick, endTick)
+        if (startMs != null && endMs != null && endMs > startMs) {
+            TsfNativeBridge.nativeSetLoopTimeMs(nativeHandle, startMs, endMs)
         } else {
             TsfNativeBridge.nativeClearLoop(nativeHandle)
         }

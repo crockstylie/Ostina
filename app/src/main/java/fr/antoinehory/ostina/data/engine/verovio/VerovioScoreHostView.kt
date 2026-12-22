@@ -54,7 +54,8 @@ fun VerovioScoreHostView(
     onLayoutReady: () -> Unit,
     modifier: Modifier = Modifier,
     audioEngine: ScoreAudioEngine? = null,
-    viewportEngine: VerovioViewportEngine? = null
+    viewportEngine: VerovioViewportEngine? = null,
+    onMeasureTapped: ((Int) -> Unit)? = null
 ) {
     val scope = rememberCoroutineScope()
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
@@ -104,6 +105,19 @@ fun VerovioScoreHostView(
                 null
             )
         }
+    }
+
+    // 2b. Highlight active A/B loop range in Limetine without re-engraving
+    LaunchedEffect(pageReady, renderRequest.highlightedLoop, renderRequest.revision) {
+        val wv = webViewRef ?: return@LaunchedEffect
+        if (!pageReady) return@LaunchedEffect
+        val loop = renderRequest.highlightedLoop
+        val start = loop?.startMeasureIndex ?: -1
+        val end = loop?.endMeasureIndex ?: -1
+        wv.evaluateJavascript(
+            "window.OstinaVerovio && window.OstinaVerovio.setLoopRange($start,$end);",
+            null
+        )
     }
 
     // 3. Note-by-note cursor sync throttled to ~40 Hz max (delta >= 16ms), ZERO calls when paused/stopped
@@ -248,6 +262,10 @@ fun VerovioScoreHostView(
 
                         @JavascriptInterface
                         fun onMeasureTapped(measureIndex: Int) {
+                            if (onMeasureTapped != null) {
+                                post { onMeasureTapped(measureIndex) }
+                                return
+                            }
                             val viewport = viewportEngine ?: return
                             val audio = audioEngine ?: return
                             val targetMs = viewport.measureStartTimeMs(measureIndex)

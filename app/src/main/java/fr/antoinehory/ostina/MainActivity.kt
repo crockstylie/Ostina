@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import fr.antoinehory.ostina.data.engine.tsf.TsfNativeAudioEngine
+import fr.antoinehory.ostina.data.storage.SoundFontStorage
 import fr.antoinehory.ostina.ui.reader.ScoreReaderRoute
 import fr.antoinehory.ostina.ui.reader.ScoreReaderViewModel
 import fr.antoinehory.ostina.ui.theme.OstinaTheme
@@ -26,6 +27,7 @@ class MainActivity : ComponentActivity() {
 
         (readerViewModel.audioEngine as? TsfNativeAudioEngine)
             ?.attachContext(applicationContext)
+        readerViewModel.attachSoundFontStorage(SoundFontStorage(applicationContext))
 
         intent?.data?.let(::handleIncomingUri)
 
@@ -35,11 +37,17 @@ class MainActivity : ComponentActivity() {
             ) { uri: Uri? ->
                 if (uri != null) handleIncomingUri(uri)
             }
+            val sf2ImportLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.OpenDocument()
+            ) { uri: Uri? ->
+                if (uri != null) handleSoundFontImportUri(uri)
+            }
 
             OstinaTheme(darkTheme = true) {
                 ScoreReaderRoute(
                     viewModel = readerViewModel,
-                    onImportClick = { importLauncher.launch(arrayOf("*/*")) }
+                    onImportClick = { importLauncher.launch(arrayOf("*/*")) },
+                    onImportSoundFontClick = { sf2ImportLauncher.launch(arrayOf("*/*")) }
                 )
             }
         }
@@ -56,6 +64,14 @@ class MainActivity : ComponentActivity() {
             contentResolver.openInputStream(uri)?.use { it.readBytes() }
         }.getOrNull() ?: return
         readerViewModel.importFileBytes(fileName, bytes)
+    }
+
+    private fun handleSoundFontImportUri(uri: Uri) {
+        val fileName = queryDisplayName(uri) ?: uri.lastPathSegment ?: "custom.sf2"
+        val bytes = runCatching {
+            contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        }.getOrNull() ?: return
+        readerViewModel.importSoundFont(fileName, bytes)
     }
 
     private fun queryDisplayName(uri: Uri): String? {

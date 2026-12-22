@@ -132,18 +132,23 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
 
 ---
 
-## Lot 5 : Social Maîtrisé 100 % Hors-Ligne (Google Nearby Connections `P2P_STAR`)
+## Lot 5 : Social Maîtrisé 100 % Hors-Ligne (Google Nearby Connections `P2P_STAR`) & Sauvegarde Complète
 - [ ] Intégration `com.google.android.gms:play-services-nearby:19.3.0` + `kotlinx-coroutines-play-services:1.11.0`
 - [ ] Couche `data/nearby/` :
   - `NearbyPermissions` : permissions Android 10–16 pédagogiques (`neverForLocation` API 31+, zéro GPS requis sur Android 12+)
   - `NearbyProtocol` (`@Serializable`), `NearbyTransport` (`Strategy.P2P_STAR`, `fr.antoinehory.ostina.nearby.v1`), `InMemoryNearbyTransport` (loopback JVM)
-  - `NearbySessionController` autoritaire : salons **Ouvert** ou **Privé (PIN Limetine 4 chiffres)**, droits **Lecture seule (Chef)** ou **Collaboratif (Écriture)**, transfert de partitions/setlists `.ostina` avec barre de progression (`Payload.fromFile`), **Synchro Pupitre** (morceau actif, mesure, boucle A/B, tempo) et résilience aux micro-déconnexions
-  - Carnet local d'**Amis de confiance** (`TrustedPeerEntity`) pour approuver en 1 tap les musiciens habituels
+  - `NearbySessionController` autoritaire : salons **Ouvert** ou **Privé (PIN Limetine 4 chiffres)**, droits **Lecture seule (Chef)** ou **Collaboratif (Écriture)**, transfert de partitions/setlists/groupes/bibliothèque `.ostina` avec barre de progression (`Payload.fromFile`), **Synchro Pupitre** (morceau actif, mesure, boucle A/B, tempo) et **reconnexion douce aux micro-coupures** (Bluetooth / Wi-Fi Direct sans ressaisie du PIN ni renvoi des fichiers déjà reçus)
+  - **Transfert différentiel (Delta Sync via SHA-256)** : échange des `content_hash` à la connexion pour ne transférer que les partitions manquantes chez chaque musicien
+  - **Profil musicien local** (« Nom • Instrument », ex. *Antoine • Euphonium Sib*) exploité dans le salon et dans le carnet local d'**Amis de confiance** (`TrustedPeerEntity`) pour approuver en 1 tap les musiciens habituels
+- [ ] **Sauvegarde complète, Export granulaire & Restauration 1 clic (`.ostina` / `.zip` — Local, Google Drive & Nearby)** :
+  - Export granulaire vers fichier (SAF `CreateDocument` / feuille de partage → téléphone ou Google Drive) **ou** transfert Nearby : **Partition seule**, **Setlist**, **Groupe complet** (partitions + setlists du groupe), ou **Bibliothèque complète** (toutes les partitions originales intactes, groupes, setlists & ordre, **favoris `is_favorite`**, presets de travail `PracticePreset`, et optionnellement carnet `TrustedPeerEntity`)
+  - Restauration complète sans perte en 1 import (détection automatique du type d'archive, déduplication SHA-256, recréation des groupes/setlists/favoris/presets et régénération du cache MusicXML canonique)
+  - **Affectation au groupe parent à la réception** : conserver/confirmer automatiquement le groupe de l'expéditeur (*Fanfare*, *Médiéval*…) dans les onglets Bibliothèque et Setlists
 - [ ] `NearbyLobbyScreen` & intégration `ScoreReaderScreen` / `PlaylistsScreen` (aligné [`UI_UX_SPEC.md`](./UI_UX_SPEC.md) §2.7) :
   - En-tête *Pupitre Local* + badge Limetine `100 % Hors-ligne • Nearby P2P`, switch segmenté **`Créer un pupitre` | `Rejoindre`**
   - Carte Code PIN géant Limetine tabulaire (`4 8 2 1`) + bascule rapide `🔒 Privé (PIN)` / `🔓 Ouvert`
-  - Sélecteur **`Chef (Lecture seule)`** vs **`Collaboratif (Écriture)`**, switch **Synchro Pupitre** (bandeau discret « Synchronisé avec [Chef] » dans le lecteur), liste des musiciens connectés avec badge `Ami de confiance ✓` (Room) et CTA bas pleine largeur **« Partager la setlist (`.ostina`) »**
-- [ ] Tests unitaires JVM de protocole (`NearbyProtocolTest`) et loopback bout en bout hôte ↔ 2 clients (`NearbyLoopbackTest`) + vérification `:app:assembleRelease`
+  - Sélecteur **`Chef (Lecture seule)`** vs **`Collaboratif (Écriture)`**, switch **Synchro Pupitre** (pilule discrète **`Synchronisé avec [Chef]`** dans le lecteur avec **pause synchro locale en 1 tap** et bouton **`↻ Rejoindre`**), liste des musiciens connectés avec profil *Nom • Instrument* + badge `Ami de confiance ✓` (Room) et CTA bas **`Partager…`** (*Partition / Setlist / Groupe / Bibliothèque*)
+- [ ] Tests unitaires JVM de protocole (`NearbyProtocolTest`), sauvegarde/restauration complète (`OstinaBackupRestoreTest`) et loopback bout en bout hôte ↔ 2 clients (`NearbyLoopbackTest`) + vérification `:app:assembleRelease`
 
 ---
 

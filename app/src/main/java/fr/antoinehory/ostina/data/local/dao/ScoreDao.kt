@@ -1,0 +1,55 @@
+package fr.antoinehory.ostina.data.local.dao
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import fr.antoinehory.ostina.data.local.entity.ScoreEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface ScoreDao {
+
+    @Query("SELECT * FROM scores ORDER BY last_opened_at DESC, created_at DESC")
+    fun observeAll(): Flow<List<ScoreEntity>>
+
+    @Query("SELECT DISTINCT group_tag FROM scores WHERE group_tag != '' ORDER BY group_tag ASC")
+    fun observeGroupTags(): Flow<List<String>>
+
+    @Query("SELECT * FROM scores WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): ScoreEntity?
+
+    @Query("SELECT * FROM scores ORDER BY last_opened_at DESC, created_at DESC LIMIT 1")
+    suspend fun getMostRecent(): ScoreEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: ScoreEntity)
+
+    @Update
+    suspend fun update(entity: ScoreEntity)
+
+    @Query(
+        "UPDATE scores SET preset_json = :presetJson, last_measure_index = :lastMeasureIndex, " +
+            "last_opened_at = :lastOpenedAt WHERE id = :scoreId"
+    )
+    suspend fun updatePreset(
+        scoreId: String,
+        presetJson: String,
+        lastMeasureIndex: Int,
+        lastOpenedAt: Long
+    )
+
+    @Query("UPDATE scores SET group_tag = :groupTag WHERE id = :scoreId")
+    suspend fun updateGroupTag(scoreId: String, groupTag: String)
+
+    @Query("UPDATE scores SET last_opened_at = :lastOpenedAt WHERE id = :scoreId")
+    suspend fun touchLastOpened(scoreId: String, lastOpenedAt: Long)
+
+    @Delete
+    suspend fun delete(entity: ScoreEntity)
+
+    @Query("DELETE FROM scores WHERE id = :scoreId")
+    suspend fun deleteById(scoreId: String)
+}

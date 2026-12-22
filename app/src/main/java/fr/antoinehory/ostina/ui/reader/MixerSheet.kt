@@ -6,12 +6,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
@@ -78,9 +83,19 @@ fun MixerSheet(
     onSelectSoundFont: (String) -> Unit,
     onDeleteSoundFont: (String) -> Unit,
     hiddenTrackIndices: Set<Int> = emptySet(),
-    onTrackVisibilityToggled: (Int) -> Unit = {}
+    onTrackVisibilityToggled: (Int) -> Unit = {},
+    autoHideOtherTracksOnFocus: Boolean = false,
+    onAutoHideOtherTracksOnFocusChanged: (Boolean) -> Unit = {},
+    onToggleFocusVoiceVisibility: (Boolean) -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
+    val maxHeightModifier = if (!isLandscape) {
+        Modifier.heightIn(max = (configuration.screenHeightDp * 0.62f).dp)
+    } else {
+        Modifier
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -90,6 +105,7 @@ fun MixerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(maxHeightModifier)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .navigationBarsPadding()
@@ -101,13 +117,75 @@ fun MixerSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = stringResource(R.string.mixer_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.mixer_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.mixer_subtitle_duck,
+                            String.format(Locale.US, "%.0f", focusDuckDb)
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 TextButton(onClick = onResetMixer) {
                     Text(text = stringResource(R.string.mixer_reset))
+                }
+            }
+
+            // Affinement Pré-Lot 4 : synchronisation automatique FOCUS -> « Afficher ma voix seule »
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                shape = MaterialTheme.shapes.medium
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = stringResource(R.string.mixer_auto_hide_focus),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(
+                            checked = autoHideOtherTracksOnFocus,
+                            onCheckedChange = onAutoHideOtherTracksOnFocusChanged
+                        )
+                    }
+                    if (focusMode !is FocusModeState.None && tracks.size > 1) {
+                        val isVoiceOnly = hiddenTrackIndices.size >= tracks.size - 1
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = !isVoiceOnly,
+                                onClick = { onToggleFocusVoiceVisibility(false) },
+                                label = { Text(stringResource(R.string.mixer_auto_hide_all)) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = OstinaColors.Limetine,
+                                    selectedLabelColor = OstinaColors.Obsidian
+                                )
+                            )
+                            FilterChip(
+                                selected = isVoiceOnly,
+                                onClick = { onToggleFocusVoiceVisibility(true) },
+                                label = { Text(stringResource(R.string.mixer_auto_hide_voice)) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = OstinaColors.Limetine,
+                                    selectedLabelColor = OstinaColors.Obsidian
+                                )
+                            )
+                        }
+                    }
                 }
             }
 

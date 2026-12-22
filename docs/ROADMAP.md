@@ -94,27 +94,27 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
 ---
 
 ## Lot 4 : Bibliothèque Room, Groupes, Playlists (Setlists), Paquets `.ostina` & Confort Pupitre
-- [ ] Création de la base Room (`data/local/AppDatabase.kt` v1 + KSP + export schémas JSON) :
+- [x] Création de la base Room (`data/local/AppDatabase.kt` v1 + KSP + export schémas JSON) :
   - `ScoreEntity` & `ScoreDao` (métadonnées, chemins fichiers privés, Groupes/Tags, `PracticePreset` JSON sauvegardé automatiquement : mix, focus, tempo, boucles nommées, transposition)
   - `PlaylistEntity`, `PlaylistItemEntity` & `PlaylistDao` (Setlists ordonnées, réorganisation drag & drop / boutons, duplication)
   - `TrustedPeerEntity` & `TrustedPeerDao` (préparé pour Lot 5)
-- [ ] Navigation basse épurée à **3 onglets max** (`LIBRARY` / `PLAYLISTS` / `NEARBY`) + `LibraryScreen` (Accueil) & `PlaylistsScreen` (alignés [`UI_UX_SPEC.md`](./UI_UX_SPEC.md) §2.1–2.3) :
+- [x] Navigation basse épurée à **3 onglets max** (`LIBRARY` / `PLAYLISTS` / `NEARBY`) + `LibraryScreen` (Accueil) & `PlaylistsScreen` (alignés [`UI_UX_SPEC.md`](./UI_UX_SPEC.md) §2.1–2.3) :
   - `LibraryScreen` : en-tête avec logo vectoriel Double Croissant + compteur tabulaire (accès `SettingsScreen` / `InfoScreen`), recherche instantanée (titre, compositeur, instruments), puces de filtres par **Groupes/Tags** (*Tous*, *Fanfare*, *Médiéval*, *Perso*…), carte Hero « Reprendre la répétition » (`Mes. X / Y` + barre de progression Limetine), liste avec pastilles de presets mémorisés, FAB étendu `＋ Importer` (SAF multi-formats & « Ouvrir avec Ostina »)
   - `PlaylistsScreen` : bouton pilule `＋ Nouvelle`, cartes Setlist avec badge de groupe, compteur tabulaire (`X morceaux • ~Y min`), aperçu des 3 premiers titres, réorganisation drag & drop / boutons, et CTA pleine largeur **« Lancer sur pupitre → »** (enchaînement fluide depuis `ScoreReaderScreen`)
-- [ ] Alignement visuel `ScoreReaderScreen` & `MixerSheet` sur le référentiel UX/UI (§2.4–2.5) : barre haute `48.dp` (Papier/Nuit + verrou anti-touche), ~80 % partition SVG, bandeau boucle active + mini tiroir Tempo (`25..200 %`, Métronome, Décompte `0|1|2`), dock inférieur 1 main (5 emplacements dont Play/Pause rond Limetine `48.dp`), `MixerSheet` plafonné à **~62 % hauteur** (cycle Focus 3 états `FOCUS` / `SOLO` / `Normal`)
-- [ ] Export / Import de **paquets portables `.ostina`** (`ScoreFileStorage.kt`, `OstinaPackageManifest.kt`) :
+- [x] Alignement visuel `ScoreReaderScreen` & `MixerSheet` sur le référentiel UX/UI (§2.4–2.5) : barre haute `48.dp` (Papier/Nuit + verrou anti-touche), ~80 % partition SVG, bandeau boucle active + mini tiroir Tempo (`25..200 %`, Métronome, Décompte `0|1|2`), dock inférieur 1 main (5 emplacements dont Play/Pause rond Limetine `48.dp`), `MixerSheet` plafonné à **~62 % hauteur** (cycle Focus 3 états `FOCUS` / `SOLO` / `Normal`)
+- [x] Export / Import de **paquets portables `.ostina`** (`ScoreFileStorage.kt`, `OstinaPackageManifest.kt`) :
   - Export ZIP d'une partition (+ presets) ou d'une Setlist complète via la feuille de partage système, import sécurisé avec protection Zip Slip
-- [ ] Confort Pupitre & Scène :
+- [x] Confort Pupitre & Scène :
   - `keepScreenOn` intelligent + **Mode Éco Pupitre** (dimming `120 s` en pause + premier tap non destructif)
   - **Verrou anti-touche** pendant le jeu
   - Support natif **Pédales tourne-page Bluetooth HID** (`PedalKeyHandler.kt` : Flèches, PageUp/Down, Espace, mappable dans les réglages, cooldown anti-rebond `300 ms`)
   - Adaptation Paysage / Tablette (`adaptive` skill : panneau latéral rétractable Mixer / Setlist)
-- [ ] **Affinements Pré-Lot 4 validés** :
+- [x] **Affinements Pré-Lot 4 validés** :
   - Persistance de `hiddenTrackIndices` et `zoomScale` dans le `PracticePreset` JSON Room par partition
   - Option dans `MixerSheet` de synchronisation automatique **`FOCUS` → « Afficher ma voix seule »** (avec bascule 1 tap *Toutes / Voix en Focus*)
   - Pré-calcul à l'import (`ScoreEntity`) de `measureCount`, `estimatedDurationSec` et `instrumentsSummary` pour des cartes Bibliothèque et Setlists instantanées
   - Préchargement en arrière-plan du morceau `N+1` dans l'enchaînement Setlist « Prêt sur pupitre »
-- [ ] Tests unitaires JVM (`OstinaPackageTest`, `ZipSlipProtectionTest`) + tests instrumentés Room (`AppDatabaseTest`)
+- [x] Tests unitaires JVM (`OstinaPackageTest`, `ZipSlipProtectionTest`, `PracticePresetCodecTest` — **68/68 verts**) + tests instrumentés Room (`AppDatabaseTest` écrit, build Release R8 vert)
 
 ---
 

@@ -78,4 +78,61 @@
     <string name="zoom_in">Zoom in</string>
     <string name="zoom_out">Zoom out</string>
     <string name="track_visibility_toggle">Toggle track visibility</string>
+
+    <!-- Lot 4: Navigation, Library, Setlists, .ostina & Stand comfort -->
+    <string name="nav_library">Library</string>
+    <string name="nav_playlists">Setlists</string>
+    <string name="nav_nearby">Nearby</string>
+    <string name="library_title">Library</string>
+    <string name="library_count_scores">%1$d scores</string>
+    <string name="library_search_hint">Search title, composer, instrument…</string>
+    <string name="library_filter_all">All</string>
+    <string name="library_resume_title">Resume practice</string>
+    <string name="library_resume_measure">M. %1$d / %2$d</string>
+    <string name="library_import_fab">Import</string>
+    <string name="library_empty_title">Your library is empty</string>
+    <string name="library_empty_subtitle">Import a MusicXML, MuseScore (.mscz) or .ostina package to start practicing offline.</string>
+    <string name="library_score_meta">%1$d voices • %2$d m. • %3$s</string>
+    <string name="library_export_ostina">Export .ostina</string>
+    <string name="library_edit_group">Set group tag</string>
+    <string name="library_group_hint">Group (e.g. Fanfare, Medieval…)</string>
+    <string name="library_delete_score">Delete score</string>
+    <string name="library_add_to_setlist">Add to setlist</string>
+    <string name="library_settings_soon">Settings (Lot 6)</string>
+    <string name="library_info_soon">About (Lot 6)</string>
+
+    <string name="playlists_title">Setlists</string>
+    <string name="playlists_new">New</string>
+    <string name="playlists_empty_title">No setlists yet</string>
+    <string name="playlists_empty_subtitle">Group your scores into an ordered rehearsal or concert setlist.</string>
+    <string name="playlists_meta">%1$d score(s) • %2$s</string>
+    <string name="playlists_launch_stand">Launch on stand →</string>
+    <string name="playlists_name_hint">Setlist name</string>
+    <string name="playlists_manage">Manage</string>
+    <string name="playlists_duplicate">Duplicate</string>
+    <string name="playlists_delete">Delete</string>
+    <string name="playlists_move_up">Move up</string>
+    <string name="playlists_move_down">Move down</string>
+    <string name="playlists_remove_item">Remove</string>
+    <string name="playlists_add_scores">Add scores</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="create">Create</string>
+    <string name="back">Back</string>
+
+    <string name="nearby_title">Local Stand</string>
+    <string name="nearby_badge">100% Offline • Nearby P2P</string>
+    <string name="nearby_lot5_subtitle">Peer-to-peer score sharing and stand sync with PIN rooms will be enabled in Lot 5.</string>
+
+    <string name="reader_lock_touch">Touch lock</string>
+    <string name="reader_eco_dimmed">Eco stand mode — tap to wake</string>
+    <string name="reader_measure_progress">M. %1$d / %2$d</string>
+    <string name="reader_prev_score">Previous</string>
+    <string name="reader_next_score">Next</string>
+    <string name="reader_next_ready">Next ready: %1$s</string>
+    <string name="reader_setlist_queue">Setlist</string>
+    <string name="mixer_subtitle_duck">Compensated bg: %1$s dB (1/√N)</string>
+    <string name="mixer_auto_hide_focus">Show my voice only in Focus</string>
+    <string name="mixer_auto_hide_all">All</string>
+    <string name="mixer_auto_hide_voice">Focus voice</string>
 </resources>

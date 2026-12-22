@@ -78,4 +78,61 @@
     <string name="zoom_in">Agrandir</string>
     <string name="zoom_out">Réduire</string>
     <string name="track_visibility_toggle">Afficher ou masquer la piste</string>
+
+    <!-- Lot 4: Navigation, Library, Setlists, .ostina & Stand comfort -->
+    <string name="nav_library">Bibliothèque</string>
+    <string name="nav_playlists">Setlists</string>
+    <string name="nav_nearby">Nearby</string>
+    <string name="library_title">Bibliothèque</string>
+    <string name="library_count_scores">%1$d partitions</string>
+    <string name="library_search_hint">Rechercher titre, compositeur, instrument…</string>
+    <string name="library_filter_all">Tous</string>
+    <string name="library_resume_title">Reprendre la répétition</string>
+    <string name="library_resume_measure">Mes. %1$d / %2$d</string>
+    <string name="library_import_fab">Importer</string>
+    <string name="library_empty_title">Bibliothèque vide</string>
+    <string name="library_empty_subtitle">Importez un fichier MusicXML, MuseScore (.mscz) ou un paquet .ostina pour répéter hors-ligne.</string>
+    <string name="library_score_meta">%1$d voix • %2$d mes. • %3$s</string>
+    <string name="library_export_ostina">Exporter .ostina</string>
+    <string name="library_edit_group">Définir le groupe</string>
+    <string name="library_group_hint">Groupe (ex. Fanfare, Médiéval…)</string>
+    <string name="library_delete_score">Supprimer la partition</string>
+    <string name="library_add_to_setlist">Ajouter à une setlist</string>
+    <string name="library_settings_soon">Réglages (Lot 6)</string>
+    <string name="library_info_soon">À propos (Lot 6)</string>
+
+    <string name="playlists_title">Setlists</string>
+    <string name="playlists_new">Nouvelle</string>
+    <string name="playlists_empty_title">Aucune setlist</string>
+    <string name="playlists_empty_subtitle">Regroupez vos partitions dans l’ordre de répétition ou de concert.</string>
+    <string name="playlists_meta">%1$d morceau(x) • %2$s</string>
+    <string name="playlists_launch_stand">Lancer sur pupitre →</string>
+    <string name="playlists_name_hint">Nom de la setlist</string>
+    <string name="playlists_manage">Gérer</string>
+    <string name="playlists_duplicate">Dupliquer</string>
+    <string name="playlists_delete">Supprimer</string>
+    <string name="playlists_move_up">Monter</string>
+    <string name="playlists_move_down">Descendre</string>
+    <string name="playlists_remove_item">Retirer</string>
+    <string name="playlists_add_scores">Ajouter des partitions</string>
+    <string name="save">Enregistrer</string>
+    <string name="cancel">Annuler</string>
+    <string name="create">Créer</string>
+    <string name="back">Retour</string>
+
+    <string name="nearby_title">Pupitre Local</string>
+    <string name="nearby_badge">100 % Hors-ligne • Nearby P2P</string>
+    <string name="nearby_lot5_subtitle">Le partage P2P et la synchro pupitre avec salon PIN arrivent au Lot 5.</string>
+
+    <string name="reader_lock_touch">Verrou anti-touche</string>
+    <string name="reader_eco_dimmed">Mode éco pupitre — touchez pour réveiller</string>
+    <string name="reader_measure_progress">Mes. %1$d / %2$d</string>
+    <string name="reader_prev_score">Précédent</string>
+    <string name="reader_next_score">Suivant</string>
+    <string name="reader_next_ready">Prêt : %1$s</string>
+    <string name="reader_setlist_queue">Setlist</string>
+    <string name="mixer_subtitle_duck">Fond compensé : %1$s dB (1/√N)</string>
+    <string name="mixer_auto_hide_focus">Afficher ma voix seule en Focus</string>
+    <string name="mixer_auto_hide_all">Toutes</string>
+    <string name="mixer_auto_hide_voice">Voix en Focus</string>
 </resources>

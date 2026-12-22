@@ -1,0 +1,632 @@
+package fr.antoinehory.ostina.ui.library
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.automirrored.rounded.Label
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import fr.antoinehory.ostina.R
+import fr.antoinehory.ostina.domain.model.LibraryScore
+import fr.antoinehory.ostina.domain.model.ScoreSummaryCalculator
+import fr.antoinehory.ostina.domain.model.Setlist
+import fr.antoinehory.ostina.ui.theme.OstinaColors
+
+/**
+ * Écran d'accueil Bibliothèque aligné sur `UI_UX_SPEC.md` §2.2.
+ * - En-tête avec logo vectoriel + compteur tabulaire + accès Settings/Info
+ * - Recherche instantanée + puces de filtres par Groupes/Tags
+ * - Carte Hero « Reprendre la répétition » (`Mes. X / Y` + barre Limetine)
+ * - Liste des partitions avec pastilles de presets mémorisés et menu `.ostina`
+ */
+@Composable
+fun LibraryScreen(
+    uiState: LibraryUiState,
+    onSearchQueryChanged: (String) -> Unit,
+    onGroupSelected: (String?) -> Unit,
+    onOpenScore: (LibraryScore) -> Unit,
+    onExportScore: (LibraryScore) -> Unit,
+    onUpdateScoreGroup: (String, String) -> Unit,
+    onDeleteScore: (String) -> Unit,
+    onAddScoreToPlaylist: (String, String) -> Unit,
+    onImportClick: () -> Unit,
+    onSettingsPlaceholderClick: () -> Unit,
+    onInfoPlaceholderClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var editingGroupScore by remember { mutableStateOf<LibraryScore?>(null) }
+    var addingToSetlistScore by remember { mutableStateOf<LibraryScore?>(null) }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        // En-tête minimaliste
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(OstinaColors.SurfaceVariantDark),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_launcher_monochrome),
+                    contentDescription = null,
+                    tint = OstinaColors.Limetine,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.library_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = stringResource(R.string.library_count_scores, uiState.allScores.size),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            IconButton(onClick = onSettingsPlaceholderClick) {
+                Icon(
+                    imageVector = Icons.Rounded.Settings,
+                    contentDescription = stringResource(R.string.library_settings_soon),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            IconButton(onClick = onInfoPlaceholderClick) {
+                Icon(
+                    imageVector = Icons.Rounded.Info,
+                    contentDescription = stringResource(R.string.library_info_soon),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        // Recherche instantanée
+        OutlinedTextField(
+            value = uiState.searchQuery,
+            onValueChange = onSearchQueryChanged,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            placeholder = { Text(stringResource(R.string.library_search_hint)) },
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+            trailingIcon = {
+                if (uiState.searchQuery.isNotEmpty()) {
+                    IconButton(onClick = { onSearchQueryChanged("") }) {
+                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.close))
+                    }
+                }
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp)
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Puces de filtres Groupes / Tags
+        val chipTags = listOf<String?>(null) + uiState.groupTags
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            chipTags.forEach { tag ->
+                val selected = uiState.selectedGroupTag == tag
+                FilterChip(
+                    selected = selected,
+                    onClick = { onGroupSelected(tag) },
+                    label = {
+                        Text(
+                            text = tag ?: stringResource(R.string.library_filter_all),
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                        )
+                    },
+                    shape = CircleShape,
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = OstinaColors.Limetine,
+                        selectedLabelColor = OstinaColors.Obsidian
+                    )
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        if (uiState.allScores.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(32.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.FolderOpen,
+                        contentDescription = null,
+                        tint = OstinaColors.Limetine,
+                        modifier = Modifier.size(48.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.library_empty_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = stringResource(R.string.library_empty_subtitle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Surface(
+                        onClick = onImportClick,
+                        shape = CircleShape,
+                        color = OstinaColors.Limetine,
+                        contentColor = OstinaColors.Obsidian
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null)
+                            Text(
+                                text = stringResource(R.string.library_import_fab),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 4.dp,
+                    bottom = 96.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // Carte Hero « Reprendre la répétition »
+                if (uiState.searchQuery.isBlank() && uiState.selectedGroupTag == null) {
+                    uiState.resumeScore?.let { hero ->
+                        item(key = "hero_resume") {
+                            ResumeHeroCard(
+                                score = hero,
+                                onClick = { onOpenScore(hero) }
+                            )
+                        }
+                    }
+                }
+
+                items(items = uiState.filteredScores, key = { it.id }) { score ->
+                    ScoreLibraryCard(
+                        score = score,
+                        onOpen = { onOpenScore(score) },
+                        onExport = { onExportScore(score) },
+                        onEditGroup = { editingGroupScore = score },
+                        onAddToSetlist = { addingToSetlistScore = score },
+                        onDelete = { onDeleteScore(score.id) }
+                    )
+                }
+            }
+        }
+    }
+
+    editingGroupScore?.let { score ->
+        var text by remember(score.id) { mutableStateOf(score.groupTag) }
+        AlertDialog(
+            onDismissRequest = { editingGroupScore = null },
+            title = { Text(stringResource(R.string.library_edit_group)) },
+            text = {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    placeholder = { Text(stringResource(R.string.library_group_hint)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp)
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onUpdateScoreGroup(score.id, text)
+                        editingGroupScore = null
+                    }
+                ) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingGroupScore = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    addingToSetlistScore?.let { score ->
+        AddScoreToSetlistDialog(
+            setlists = uiState.setlists,
+            onDismiss = { addingToSetlistScore = null },
+            onSelectPlaylist = { pl ->
+                onAddScoreToPlaylist(pl.id, score.id)
+                addingToSetlistScore = null
+            }
+        )
+    }
+}
+
+@Composable
+private fun ResumeHeroCard(
+    score: LibraryScore,
+    onClick: () -> Unit
+) {
+    val totalM = score.measureCount.coerceAtLeast(1)
+    val currentM = (score.lastMeasureIndex + 1).coerceIn(1, totalM)
+    val progress = currentM.toFloat() / totalM.toFloat()
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, OstinaColors.Limetine.copy(alpha = 0.45f))
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.library_resume_title),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = OstinaColors.Limetine,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = stringResource(R.string.library_resume_measure, currentM, totalM),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = score.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (score.instrumentsSummary.isNotBlank()) {
+                        Text(
+                            text = score.instrumentsSummary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(OstinaColors.Limetine),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = stringResource(R.string.play),
+                        tint = OstinaColors.Obsidian
+                    )
+                }
+            }
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(CircleShape),
+                color = OstinaColors.Limetine,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ScoreLibraryCard(
+    score: LibraryScore,
+    onOpen: () -> Unit,
+    onExport: () -> Unit,
+    onEditGroup: () -> Unit,
+    onAddToSetlist: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpen),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = score.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val meta = buildString {
+                        if (score.composer.isNotBlank()) {
+                            append(score.composer)
+                            append(" • ")
+                        }
+                        append(
+                            stringResource(
+                                R.string.library_score_meta,
+                                score.trackCount.coerceAtLeast(1),
+                                score.measureCount,
+                                ScoreSummaryCalculator.formatEstimatedDuration(score.estimatedDurationSec)
+                            )
+                        )
+                    }
+                    Text(
+                        text = meta,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Box {
+                    IconButton(onClick = { menuExpanded = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.MoreVert,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.library_add_to_setlist)) },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null) },
+                            onClick = {
+                                menuExpanded = false
+                                onAddToSetlist()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.library_edit_group)) },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Label, null) },
+                            onClick = {
+                                menuExpanded = false
+                                onEditGroup()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.library_export_ostina)) },
+                            leadingIcon = { Icon(Icons.Rounded.Share, null) },
+                            onClick = {
+                                menuExpanded = false
+                                onExport()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.library_delete_score)) },
+                            leadingIcon = { Icon(Icons.Rounded.Delete, null) },
+                            onClick = {
+                                menuExpanded = false
+                                onDelete()
+                            }
+                        )
+                    }
+                }
+            }
+
+            // Badges format, groupe & presets actifs
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                SmallBadge(text = ".${score.format.extension}", accent = false)
+                if (score.groupTag.isNotBlank()) {
+                    SmallBadge(text = score.groupTag, accent = false)
+                }
+                if (score.preset.hasFocus) {
+                    SmallBadge(
+                        text = if (score.preset.focusModeType == "SOLO") "Solo" else "Focus",
+                        accent = true
+                    )
+                }
+                if (score.preset.hasTransposition) {
+                    SmallBadge(text = "Transpo", accent = true)
+                }
+                if (score.preset.hasLoop) {
+                    SmallBadge(
+                        text = "Loop ${(score.preset.activeLoopStart ?: 0) + 1}-${(score.preset.activeLoopEnd ?: 0) + 1}",
+                        accent = true
+                    )
+                }
+                if (score.preset.hiddenTrackIndices.isNotEmpty()) {
+                    SmallBadge(text = "${score.preset.hiddenTrackIndices.size} hidden", accent = false)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SmallBadge(text: String, accent: Boolean) {
+    val bg: Color
+    val fg: Color
+    if (accent) {
+        bg = OstinaColors.Limetine.copy(alpha = 0.16f)
+        fg = OstinaColors.Limetine
+    } else {
+        bg = MaterialTheme.colorScheme.surfaceVariant
+        fg = MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Surface(
+        shape = CircleShape,
+        color = bg,
+        contentColor = fg
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun AddScoreToSetlistDialog(
+    setlists: List<Setlist>,
+    onDismiss: () -> Unit,
+    onSelectPlaylist: (Setlist) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.library_add_to_setlist)) },
+        text = {
+            if (setlists.isEmpty()) {
+                Text(stringResource(R.string.playlists_empty_subtitle))
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    setlists.forEach { pl ->
+                        Surface(
+                            onClick = { onSelectPlaylist(pl) },
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(pl.name, fontWeight = FontWeight.Medium)
+                                Text(
+                                    text = "${pl.scoreCount}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.close))
+            }
+        }
+    )
+}

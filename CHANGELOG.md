@@ -5,6 +5,25 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [Unreleased] - Lot 4 Clôturé (Room v1, Bibliothèque, Setlists, Paquets `.ostina` & Confort Pupitre)
+- **Base de données locale Room v1 (`2.8.5` + KSP `2.3.16`)** :
+  - `AppDatabase` (`ostina.db`, export schémas JSON dans `app/schemas/`), `ScoreEntity`/`ScoreDao` (pré-calcul à l'import de `measureCount`, `estimatedDurationSec`, `instrumentsSummary` et `preset_json`), `PlaylistEntity`/`PlaylistItemEntity`/`PlaylistDao` (FK cascade + réordonnancement atomique) et `TrustedPeerEntity`/`TrustedPeerDao` (préparé Lot 5).
+  - Codec JSON pur Kotlin (`MiniJson.kt`, `PracticePreset.kt`, `PracticePresetCodec`) persistant automatiquement `hiddenTrackIndices`, `zoomScale`, `autoHideOtherTracksOnFocus`, mix, focus, tempo, métronome, count-in, boucles nommées, thème partition et transposition.
+- **Navigation basse 3 onglets & Écrans Bibliothèque / Setlists (`UI_UX_SPEC.md` §2.1–2.3)** :
+  - `OstinaTab` (`LIBRARY` / `PLAYLISTS` / `NEARBY` stub Lot 5) + FAB étendu Limetine `＋ Importer`.
+  - `LibraryScreen` : en-tête logo vectoriel + compteur tabulaire, recherche instantanée, puces Groupes/Tags, carte Hero « Reprendre la répétition », pastilles de presets actifs, menus groupe / ajout setlist / export `.ostina` / suppression.
+  - `PlaylistsScreen` : création, duplication, réorganisation ↑/↓, suppression, export `.ostina` et CTA **« Lancer sur pupitre → »**.
+- **Paquets portables `.ostina` & Protection Zip Slip / Zip Bomb** :
+  - `OstinaPackageManifest.kt` / `OstinaPackageZip` (validation stricte des chemins relatifs, blocage `../`, chemins absolus, backslashes, octets nuls, plafonds nombre/taille).
+  - `ScoreFileStorage` + `FileProvider` (`res/xml/file_paths.xml`) pour export/partage sécurisé de partitions ou Setlists complètes.
+- **Alignement `ScoreReaderScreen` / `MixerSheet` & Confort Pupitre** :
+  - Barre haute `48.dp` (Retour, titre + `Mes. X / Y` tabulaire, Papier/Nuit, verrou anti-touche Limetine), dock inférieur 1 main à 5 emplacements (`Tempo`, `Boucle`, `Play/Pause` rond Limetine `48.dp`, `Mixer` + pastille Focus, `Transpo`).
+  - `MixerSheet` plafonné à **~62 % hauteur** (Portrait) avec option de synchronisation automatique **`FOCUS` → « Afficher ma voix seule »** et bascule 1 tap *Toutes / Voix en Focus*.
+  - `keepScreenOn`, **Mode Éco Pupitre** (dimming `0.15f` après `120 s` en pause + 1er tap non destructif), panneau latéral Setlist en Paysage/Tablette, **préchargement N+1** en arrière-plan et **`PedalKeyHandler`** Bluetooth HID (cooldown anti-rebond `300 ms`).
+- **Tests & Build Release** : **68/68 tests unitaires JVM verts** (16 suites dont `OstinaPackageTest`, `ZipSlipProtectionTest`, `PracticePresetCodecTest`), `AppDatabaseTest` instrumenté Room ajouté, `:app:assembleRelease` R8 vert & `:app:assembleDebug` vert.
+
+---
+
 ## [Unreleased] - Itération UX Lecteur (Pré-Lot 4)
 - **Sélection tactile de boucle — Feedback immédiat & annulation** :
   - Highlight `#loop-overlay` affiché dès le **1er tap** sur la mesure A (fond Limetine pâle + bordures gauche/droite `3px`) sans attendre la mesure B.

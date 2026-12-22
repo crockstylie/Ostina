@@ -1,12 +1,18 @@
 package fr.antoinehory.ostina.ui.reader
 
+import android.app.Activity
+import android.view.WindowManager
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,16 +21,25 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -34,6 +49,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -42,6 +58,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -49,10 +66,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.keepScreenOn
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.antoinehory.ostina.R
 import fr.antoinehory.ostina.data.engine.verovio.VerovioScoreHostView
@@ -76,7 +99,8 @@ fun ScoreReaderRoute(
     viewModel: ScoreReaderViewModel,
     onImportClick: () -> Unit,
     modifier: Modifier = Modifier,
-    onImportSoundFontClick: () -> Unit = {}
+    onImportSoundFontClick: () -> Unit = {},
+    onBackClick: (() -> Unit)? = null
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val renderRequest by viewModel.renderRequest.collectAsStateWithLifecycle()
@@ -102,6 +126,15 @@ fun ScoreReaderRoute(
         onTrackMuteToggled = viewModel::onTrackMuteToggled,
         onTrackPanChanged = viewModel::onTrackPanChanged,
         onTrackFocusTapped = viewModel::onTrackFocusTapped,
+        onAutoHideOtherTracksOnFocusChanged = viewModel::setAutoHideOtherTracksOnFocus,
+        onToggleFocusVoiceVisibility = viewModel::toggleFocusVoiceVisibility,
+        onBackClick = onBackClick,
+        onToggleTouchLock = viewModel::toggleTouchLock,
+        onEcoDimmedChanged = viewModel::setEcoDimmed,
+        onOpenPrevInSetlist = viewModel::openPreviousInSetlist,
+        onOpenNextInSetlist = viewModel::openNextInSetlist,
+        onOpenSetlistIndex = viewModel::openSetlistAtIndex,
+        onToggleSetlistPanel = viewModel::toggleSetlistPanel,
         onTrackSoloToggled = viewModel::onTrackSoloToggled,
         onTrackVisibilityToggled = viewModel::onTrackVisibilityToggled,
         onFocusDuckDbChanged = viewModel::setFocusDuckDb,
@@ -202,6 +235,15 @@ fun ScoreReaderScreen(
     onZoomIn: () -> Unit = {},
     onZoomOut: () -> Unit = {},
     onResetZoom: () -> Unit = {},
+    onAutoHideOtherTracksOnFocusChanged: (Boolean) -> Unit = {},
+    onToggleFocusVoiceVisibility: (Boolean) -> Unit = {},
+    onBackClick: (() -> Unit)? = null,
+    onToggleTouchLock: () -> Unit = {},
+    onEcoDimmedChanged: (Boolean) -> Unit = {},
+    onOpenPrevInSetlist: () -> Unit = {},
+    onOpenNextInSetlist: () -> Unit = {},
+    onOpenSetlistIndex: (Int) -> Unit = {},
+    onToggleSetlistPanel: () -> Unit = {},
     audioEngine: ScoreAudioEngine? = null,
     viewportEngine: VerovioViewportEngine? = null
 ) {
@@ -211,91 +253,206 @@ fun ScoreReaderScreen(
         OstinaColors.SheetPaper
     }
 
-    Column(
+    // Mode Éco Pupitre : abaisse la luminosité à 15 % après 120 s en pause
+    val isPlaying = uiState.playbackStatus == PlaybackStatus.PLAYING
+    LaunchedEffect(isPlaying, uiState.isEcoDimmed, uiState.scoreDocument) {
+        if (!isPlaying && !uiState.isEcoDimmed && uiState.scoreDocument != null) {
+            delay(120_000L.milliseconds)
+            onEcoDimmedChanged(true)
+        }
+    }
+    val context = LocalContext.current
+    DisposableEffect(uiState.isEcoDimmed) {
+        val window = (context as? Activity)?.window
+        if (window != null) {
+            val params = window.attributes
+            params.screenBrightness = if (uiState.isEcoDimmed) {
+                0.15f
+            } else {
+                WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            }
+            window.attributes = params
+        }
+        onDispose {
+            if (window != null && uiState.isEcoDimmed) {
+                val params = window.attributes
+                params.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                window.attributes = params
+            }
+        }
+    }
+
+    Box(
         modifier = modifier
             .fillMaxSize()
+            .keepScreenOn()
             .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
-        // Barre supérieure minimaliste
-        Surface(
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 1.dp
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Barre supérieure minimaliste 48.dp (UI_UX_SPEC.md §2.4)
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 1.dp
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = uiState.scoreDocument?.title ?: stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    val subtitle = uiState.scoreDocument?.let { doc ->
-                        val parts = buildList {
-                            if (doc.composer.isNotBlank()) add(doc.composer)
-                            add("${uiState.effectiveTempoBpm} BPM (${(uiState.tempoRatio * 100).roundToInt()}%)")
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .padding(horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (onBackClick != null) {
+                        IconButton(onClick = onBackClick, modifier = Modifier.size(40.dp)) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = stringResource(R.string.back)
+                            )
                         }
-                        parts.joinToString(" • ")
                     }
-                    if (!subtitle.isNullOrBlank()) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = uiState.scoreDocument?.title ?: stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                    }
-                }
-
-                if (uiState.warnings.isNotEmpty()) {
-                    IconButton(onClick = onShowWarnings) {
-                        Box {
-                            Icon(
-                                imageVector = Icons.Rounded.WarningAmber,
-                                contentDescription = stringResource(R.string.import_warnings_title),
-                                tint = OstinaColors.Limetine
+                        val subtitle = uiState.scoreDocument?.let { doc ->
+                            val totalM = doc.measureCount.coerceAtLeast(1)
+                            val curM = (uiState.currentMeasureIndex + 1).coerceIn(1, totalM)
+                            stringResource(R.string.reader_measure_progress, curM, totalM)
+                        }
+                        if (!subtitle.isNullOrBlank()) {
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
-                            Badge(modifier = Modifier.align(Alignment.TopEnd)) {
-                                Text(text = uiState.warnings.size.toString())
+                        }
+                    }
+
+                    if (uiState.warnings.isNotEmpty()) {
+                        IconButton(onClick = onShowWarnings, modifier = Modifier.size(38.dp)) {
+                            Box {
+                                Icon(
+                                    imageVector = Icons.Rounded.WarningAmber,
+                                    contentDescription = stringResource(R.string.import_warnings_title),
+                                    tint = OstinaColors.Limetine
+                                )
+                                Badge(modifier = Modifier.align(Alignment.TopEnd)) {
+                                    Text(text = uiState.warnings.size.toString())
+                                }
                             }
                         }
                     }
-                }
 
-                IconButton(onClick = onToggleSheetTheme) {
-                    Icon(
-                        imageVector = Icons.Rounded.Contrast,
-                        contentDescription = if (uiState.sheetTheme == SheetThemeMode.PAPER) {
-                            stringResource(R.string.theme_night)
-                        } else {
-                            stringResource(R.string.theme_paper)
+                    if (uiState.setlistQueue.isNotEmpty()) {
+                        IconButton(
+                            onClick = onToggleSetlistPanel,
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
+                                contentDescription = stringResource(R.string.reader_setlist_queue),
+                                tint = if (uiState.showSetlistPanel) OstinaColors.Limetine else MaterialTheme.colorScheme.onSurface
+                            )
                         }
-                    )
-                }
+                    }
 
-                FilledTonalIconButton(onClick = onImportClick) {
-                    Icon(
-                        imageVector = Icons.Rounded.FolderOpen,
-                        contentDescription = stringResource(R.string.import_score)
-                    )
+                    // Bascule 1 tap Papier / Nuit
+                    IconButton(onClick = onToggleSheetTheme, modifier = Modifier.size(38.dp)) {
+                        Icon(
+                            imageVector = Icons.Rounded.Contrast,
+                            contentDescription = if (uiState.sheetTheme == SheetThemeMode.PAPER) {
+                                stringResource(R.string.theme_night)
+                            } else {
+                                stringResource(R.string.theme_paper)
+                            }
+                        )
+                    }
+
+                    // Verrou anti-touche (Limetine quand actif)
+                    IconButton(
+                        onClick = onToggleTouchLock,
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (uiState.isTouchLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                            contentDescription = stringResource(R.string.reader_lock_touch),
+                            tint = if (uiState.isTouchLocked) OstinaColors.Limetine else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
-        }
 
-        // Zone principale de la partition
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .background(sheetBg)
-        ) {
+            // Bandeau discret Setlist (précédent / suivant + morceau N+1 préchargé)
+            if (uiState.setlistQueue.isNotEmpty()) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        IconButton(
+                            onClick = onOpenPrevInSetlist,
+                            enabled = uiState.hasPrevInSetlist,
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                                contentDescription = stringResource(R.string.reader_prev_score),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Text(
+                            text = uiState.preloadedNextTitle?.let {
+                                "${uiState.currentSetlistIndex + 1}/${uiState.setlistQueue.size} • " +
+                                    stringResource(R.string.reader_next_ready, it)
+                            } ?: "${uiState.currentSetlistIndex + 1}/${uiState.setlistQueue.size}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Center
+                        )
+                        IconButton(
+                            onClick = onOpenNextInSetlist,
+                            enabled = uiState.hasNextInSetlist,
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = stringResource(R.string.reader_next_score),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Zone principale de la partition (~80 % hauteur) + panneau latéral Setlist en Paysage/Tablette
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+                val showSideQueue = uiState.showSetlistPanel && maxWidth >= 600.dp && uiState.setlistQueue.isNotEmpty()
+                Row(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .background(sheetBg)
+                    ) {
             when {
                 uiState.isLoading -> {
                     Column(
@@ -372,15 +529,30 @@ fun ScoreReaderScreen(
                         onMeasureTapped = onMeasureTapped
                     )
                     // Contrôle de zoom manuel compact (60 %..180 %) sans interruption audio
-                    CompactZoomPill(
-                        zoomScale = uiState.zoomScale,
-                        onZoomOut = onZoomOut,
-                        onResetZoom = onResetZoom,
-                        onZoomIn = onZoomIn,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(8.dp)
-                    )
+                    if (!uiState.isTouchLocked) {
+                        CompactZoomPill(
+                            zoomScale = uiState.zoomScale,
+                            onZoomOut = onZoomOut,
+                            onResetZoom = onResetZoom,
+                            onZoomIn = onZoomIn,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(8.dp)
+                        )
+                    }
+
+                    // Couche de verrou anti-touche : absorbe les taps/zooms accidentels
+                    if (uiState.isTouchLocked) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {}
+                                )
+                        )
+                    }
                 }
             }
 
@@ -401,126 +573,170 @@ fun ScoreReaderScreen(
                     )
                 }
             }
+                    }
+
+                    // Panneau latéral rétractable Setlist en Paysage / Tablette
+                    if (showSideQueue) {
+                        Surface(
+                            modifier = Modifier
+                                .width(220.dp)
+                                .fillMaxHeight(),
+                            color = MaterialTheme.colorScheme.surface,
+                            tonalElevation = 2.dp
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.reader_setlist_queue),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                HorizontalDivider()
+                                uiState.setlistQueue.forEachIndexed { idx, s ->
+                                    val isCurrent = idx == uiState.currentSetlistIndex
+                                    Surface(
+                                        onClick = { onOpenSetlistIndex(idx) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (isCurrent) {
+                                            OstinaColors.Limetine.copy(alpha = 0.16f)
+                                        } else {
+                                            Color.Transparent
+                                        }
+                                    ) {
+                                        Text(
+                                            text = "${idx + 1}. ${s.title}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (isCurrent) OstinaColors.Limetine else MaterialTheme.colorScheme.onSurface,
+                                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 8.dp, vertical = 8.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Bandeau discret de boucle A/B & sélection tactile
+            LoopBarOverlay(
+                loopState = uiState.loopState,
+                isLoopSelectMode = uiState.isLoopSelectMode,
+                onOpenLoopSheet = onOpenLoopSheet,
+                onCancelSelectOrClear = onClearLoop
+            )
+
+            // Dock inférieur à 1 main : 5 emplacements équilibrés (UI_UX_SPEC.md §2.4)
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 2.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    val hasScore = uiState.scoreDocument != null
+                    val focusActive = uiState.focusMode !is FocusModeState.None
+
+                    // 1. Tempo
+                    DockSlotButton(
+                        icon = Icons.Rounded.Speed,
+                        label = "${(uiState.tempoRatio * 100).roundToInt()}%",
+                        active = kotlin.math.abs(uiState.tempoRatio - 1.0f) >= 0.01f,
+                        enabled = hasScore,
+                        onClick = onOpenLoopSheet
+                    )
+
+                    // 2. Boucle
+                    DockSlotButton(
+                        icon = Icons.Rounded.Repeat,
+                        label = stringResource(R.string.loop_button),
+                        active = uiState.loopState.isLoopEnabled || uiState.isLoopSelectMode,
+                        enabled = hasScore && !uiState.isTouchLocked,
+                        onClick = onOpenLoopSheet
+                    )
+
+                    // 3. Play / Pause central proéminent Limetine 48.dp
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (hasScore) OstinaColors.Limetine
+                                else MaterialTheme.colorScheme.surfaceVariant
+                            )
+                            .clickable(enabled = hasScore, onClick = onTogglePlayPause),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = if (isPlaying) {
+                                stringResource(R.string.pause)
+                            } else {
+                                stringResource(R.string.play)
+                            },
+                            tint = if (hasScore) OstinaColors.Obsidian else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+
+                    // 4. Mixer (pastille Limetine si Focus/Solo actif)
+                    DockSlotButton(
+                        icon = Icons.Rounded.Tune,
+                        label = stringResource(R.string.mixer_button),
+                        active = focusActive,
+                        showDot = focusActive,
+                        enabled = hasScore,
+                        onClick = onOpenMixer
+                    )
+
+                    // 5. Transposition
+                    DockSlotButton(
+                        icon = Icons.Rounded.SwapVert,
+                        label = if (uiState.transposeState.isActive) {
+                            val st = uiState.transposeState.previewDeltaSemitones
+                            if (st >= 0) "+$st" else "$st"
+                        } else {
+                            stringResource(R.string.transpose_button)
+                        },
+                        active = uiState.transposeState.isActive,
+                        enabled = hasScore,
+                        onClick = onOpenTransposeSheet
+                    )
+                }
+            }
         }
 
-        // Bandeau discret de boucle A/B & sélection tactile
-        LoopBarOverlay(
-            loopState = uiState.loopState,
-            isLoopSelectMode = uiState.isLoopSelectMode,
-            onOpenLoopSheet = onOpenLoopSheet,
-            onCancelSelectOrClear = onClearLoop
-        )
-
-        // Dock de transport accessible au pouce en bas
-        Surface(
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 2.dp
-        ) {
-            Row(
+        // Voile Mode Éco Pupitre : 1er tap non destructif restaure la luminosité
+        if (uiState.isEcoDimmed) {
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .clickable(onClick = { onEcoDimmedChanged(false) }),
+                contentAlignment = Alignment.Center
             ) {
-                val hasScore = uiState.scoreDocument != null
-                val focusActive = uiState.focusMode !is FocusModeState.None
-
-                FilledTonalIconButton(
-                    onClick = onOpenMixer,
-                    enabled = hasScore,
-                    colors = if (focusActive) {
-                        IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = OstinaColors.Limetine,
-                            contentColor = OstinaColors.Obsidian
-                        )
-                    } else {
-                        IconButtonDefaults.filledTonalIconButtonColors()
-                    }
+                Surface(
+                    shape = CircleShape,
+                    color = OstinaColors.SurfaceDark.copy(alpha = 0.9f)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Tune,
-                        contentDescription = stringResource(R.string.mixer_button)
-                    )
-                }
-
-                FilledTonalIconButton(
-                    onClick = onStop,
-                    enabled = hasScore
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Stop,
-                        contentDescription = stringResource(R.string.stop)
-                    )
-                }
-
-                Button(
-                    onClick = onTogglePlayPause,
-                    enabled = hasScore,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = OstinaColors.Limetine,
-                        contentColor = OstinaColors.Obsidian
-                    )
-                ) {
-                    val isPlaying = uiState.playbackStatus == PlaybackStatus.PLAYING
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (isPlaying) {
-                            stringResource(R.string.pause)
-                        } else {
-                            stringResource(R.string.play)
-                        }
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (isPlaying) {
-                            stringResource(R.string.pause)
-                        } else {
-                            stringResource(R.string.play)
-                        }
-                    )
-                }
-
-                FilledTonalIconButton(
-                    onClick = onOpenLoopSheet,
-                    enabled = hasScore,
-                    colors = if (uiState.loopState.isLoopEnabled || uiState.isLoopSelectMode) {
-                        IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = OstinaColors.Limetine,
-                            contentColor = OstinaColors.Obsidian
-                        )
-                    } else {
-                        IconButtonDefaults.filledTonalIconButtonColors()
-                    }
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Repeat,
-                        contentDescription = stringResource(R.string.loop_button)
-                    )
-                }
-
-                FilledTonalIconButton(
-                    onClick = onOpenTransposeSheet,
-                    enabled = hasScore,
-                    colors = if (uiState.transposeState.isActive) {
-                        IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = OstinaColors.Limetine,
-                            contentColor = OstinaColors.Obsidian
-                        )
-                    } else {
-                        IconButtonDefaults.filledTonalIconButtonColors()
-                    }
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SwapVert,
-                        contentDescription = stringResource(R.string.transpose_button)
-                    )
-                }
-
-                if (hasScore) {
-                    CursorTickBadge(
-                        isPlaying = uiState.playbackStatus == PlaybackStatus.PLAYING,
-                        readCurrentTick = readCurrentTick
+                        text = stringResource(R.string.reader_eco_dimmed),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = OstinaColors.Limetine,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
                     )
                 }
             }
@@ -547,7 +763,10 @@ fun ScoreReaderScreen(
             onSelectSoundFont = onSelectSoundFont,
             onDeleteSoundFont = onDeleteSoundFont,
             hiddenTrackIndices = uiState.hiddenTrackIndices,
-            onTrackVisibilityToggled = onTrackVisibilityToggled
+            onTrackVisibilityToggled = onTrackVisibilityToggled,
+            autoHideOtherTracksOnFocus = uiState.autoHideOtherTracksOnFocus,
+            onAutoHideOtherTracksOnFocusChanged = onAutoHideOtherTracksOnFocusChanged,
+            onToggleFocusVoiceVisibility = onToggleFocusVoiceVisibility
         )
     }
 
@@ -618,34 +837,55 @@ fun ScoreReaderScreen(
     }
 }
 
-/**
- * Badge isolé lisant [readCurrentTick] à 10 Hz max uniquement pendant la lecture (ADR-003).
- * Évite toute recomposition 120 Hz de [ScoreReaderScreen] ou de [VerovioScoreHostView].
- */
 @Composable
-private fun CursorTickBadge(
-    isPlaying: Boolean,
-    readCurrentTick: () -> Long
+private fun DockSlotButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    active: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    showDot: Boolean = false
 ) {
-    var cursorTick by remember { mutableLongStateOf(readCurrentTick()) }
-    LaunchedEffect(isPlaying) {
-        if (isPlaying) {
-            while (true) {
-                val next = readCurrentTick()
-                if (next != cursorTick) {
-                    cursorTick = next
-                }
-                delay(100.milliseconds)
-            }
-        } else {
-            cursorTick = readCurrentTick()
-        }
+    val tint = when {
+        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+        active -> OstinaColors.Limetine
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Text(
-        text = "t=$cursorTick",
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Box {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = tint,
+                modifier = Modifier.size(22.dp)
+            )
+            if (showDot) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(OstinaColors.Limetine)
+                        .align(Alignment.TopEnd)
+                )
+            }
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 10.sp,
+                fontFeatureSettings = "tnum"
+            ),
+            color = tint,
+            maxLines = 1
+        )
+    }
 }
 
 @Composable

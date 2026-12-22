@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import fr.antoinehory.ostina.data.engine.tsf.TsfNativeAudioEngine
 import fr.antoinehory.ostina.data.engine.verovio.VerovioViewportEngine
+import fr.antoinehory.ostina.data.repository.LibraryRepository
 import fr.antoinehory.ostina.data.storage.SoundFontEntry
 import fr.antoinehory.ostina.data.storage.SoundFontImportResult
 import fr.antoinehory.ostina.data.storage.SoundFontStorage
@@ -13,12 +14,15 @@ import fr.antoinehory.ostina.domain.mixer.FocusModeState
 import fr.antoinehory.ostina.domain.mixer.MixerGainCalculator
 import fr.antoinehory.ostina.domain.mixer.TrackMixerState
 import fr.antoinehory.ostina.domain.model.ImportWarning
+import fr.antoinehory.ostina.domain.model.LibraryScore
 import fr.antoinehory.ostina.domain.model.LoopRange
+import fr.antoinehory.ostina.domain.model.PracticePreset
 import fr.antoinehory.ostina.domain.model.RehearsalSection
 import fr.antoinehory.ostina.domain.model.ScoreDisplayOptions
 import fr.antoinehory.ostina.domain.model.ScoreDocument
 import fr.antoinehory.ostina.domain.model.ScoreFormat
 import fr.antoinehory.ostina.domain.model.ScoreTrackInfo
+import fr.antoinehory.ostina.domain.model.Setlist
 import fr.antoinehory.ostina.domain.model.SheetThemeMode
 import fr.antoinehory.ostina.domain.music.EnharmonicPreference
 import fr.antoinehory.ostina.domain.music.InstrumentCatalog
@@ -108,15 +112,27 @@ data class ScoreReaderUiState(
     val transposeState: TransposeUiState = TransposeUiState(),
     // Pré-Lot 4 : Zoom manuel compact (60 %..180 %) & visibilité sélective des pistes
     val zoomScale: Float = 1.0f,
-    val hiddenTrackIndices: Set<Int> = emptySet()
+    val hiddenTrackIndices: Set<Int> = emptySet(),
+    val autoHideOtherTracksOnFocus: Boolean = false,
+    // Lot 4 : Confort pupitre, Room preset & Setlist N+1
+    val activeScoreId: String? = null,
+    val isTouchLocked: Boolean = false,
+    val isEcoDimmed: Boolean = false,
+    val setlistQueue: List<LibraryScore> = emptyList(),
+    val currentSetlistIndex: Int = -1,
+    val preloadedNextTitle: String? = null,
+    val showSetlistPanel: Boolean = false,
+    val currentMeasureIndex: Int = 0
 ) {
     val baseTempoBpm: Int get() = scoreDocument?.defaultTempoBpm ?: 120
     val effectiveTempoBpm: Int get() = (baseTempoBpm * tempoRatio).roundToInt().coerceAtLeast(20)
     val activeLoop: LoopRange? get() = loopState.activeLoop
+    val hasPrevInSetlist: Boolean get() = setlistQueue.isNotEmpty() && currentSetlistIndex > 0
+    val hasNextInSetlist: Boolean get() = setlistQueue.isNotEmpty() && currentSetlistIndex in 0 until setlistQueue.lastIndex
 }
 
 /**
- * ViewModel du lecteur de partition (Lots 1 & 2).
+ * ViewModel du lecteur de partition (Lots 1, 2, 3 & 4).
  * 100 % découplé des implémentations moteurs : interagit exclusivement avec
  * [ScoreViewportEngine], [ScoreAudioEngine], [MixerGainCalculator] et [LoopController] (ADR-002).
  */
@@ -133,7 +149,11 @@ class ScoreReaderViewModel(
 
     private val loopController = LoopController()
     private var soundFontStorage: SoundFontStorage? = null
+    private var libraryRepository: LibraryRepository? = null
     private var speedTrainerWatchJob: Job? = null
+    private var presetSaveJob: Job? = null
+    private var preloadNextJob: Job? = null
+    private var preloadedNext: Pair<String, Pair<ScoreDocument, String>>? = null
     private var baseCanonicalMusicXml: String? = null
     private var activeFullMusicXml: String? = null
     private var cachedConcertNotesByPartId: Map<String, List<Pair<Int, Int>>> = emptyMap()
@@ -186,6 +206,308 @@ class ScoreReaderViewModel(
         viewModelScope.launch {
             val list = storage.listSoundFonts()
             _uiState.update { it.copy(soundFonts = list) }
+        }
+    }
+
+    fun attachLibraryRepository(repository: LibraryRepository) {
+        libraryRepository = repository
+    }
+
+    /** Ouvre une partition depuis la bibliothèque Room en restaurant son [PracticePreset]. */
+    fun openLibraryScore(score: LibraryScore, clearSetlist: Boolean = true) {
+        val repo = libraryRepository ?: return
+        if (clearSetlist) {
+            preloadNextJob?.cancel()
+            preloadedNext = null
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null, isEcoDimmed = false) }
+            val preloaded = preloadedNext?.takeIf { it.first == score.id }?.second
+            val parsedResult = if (preloaded != null) {
+                Result.success(preloaded)
+            } else {
+                repo.parseStoredScore(score)
+            }
+            parsedResult.onSuccess { (doc, canonicalXml) ->
+                applyLoadedScore(
+                    scoreId = score.id,
+                    doc = doc,
+                    canonicalXml = canonicalXml,
+                    preset = score.preset,
+                    setlistQueue = if (clearSetlist) emptyList() else _uiState.value.setlistQueue,
+                    setlistIndex = if (clearSetlist) -1 else _uiState.value.currentSetlistIndex
+                )
+                preloadNextInSetlistIfAny()
+            }.onFailure { err ->
+                _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: "Load failed") }
+            }
+        }
+    }
+
+    /** Lance une Setlist ordonnée sur le pupitre avec préchargement en arrière-plan de N+1. */
+    fun openSetlist(setlist: Setlist, startIndex: Int = 0) {
+        val queue = setlist.items.map { it.score }
+        if (queue.isEmpty()) return
+        val safeIdx = startIndex.coerceIn(0, queue.lastIndex)
+        _uiState.update {
+            it.copy(
+                setlistQueue = queue,
+                currentSetlistIndex = safeIdx,
+                preloadedNextTitle = null
+            )
+        }
+        openLibraryScore(queue[safeIdx], clearSetlist = false)
+    }
+
+    fun openSetlistAtIndex(index: Int) {
+        val queue = _uiState.value.setlistQueue
+        if (index !in queue.indices) return
+        savePresetNow()
+        audioEngine.stop()
+        _uiState.update { it.copy(currentSetlistIndex = index) }
+        openLibraryScore(queue[index], clearSetlist = false)
+    }
+
+    fun openNextInSetlist() {
+        if (_uiState.value.hasNextInSetlist) {
+            openSetlistAtIndex(_uiState.value.currentSetlistIndex + 1)
+        }
+    }
+
+    fun openPreviousInSetlist() {
+        if (_uiState.value.hasPrevInSetlist) {
+            openSetlistAtIndex(_uiState.value.currentSetlistIndex - 1)
+        }
+    }
+
+    fun toggleSetlistPanel() {
+        _uiState.update { it.copy(showSetlistPanel = !it.showSetlistPanel) }
+    }
+
+    private fun preloadNextInSetlistIfAny() {
+        val state = _uiState.value
+        val repo = libraryRepository ?: return
+        val nextIdx = state.currentSetlistIndex + 1
+        val nextScore = state.setlistQueue.getOrNull(nextIdx) ?: run {
+            preloadedNext = null
+            _uiState.update { it.copy(preloadedNextTitle = null) }
+            return
+        }
+        if (preloadedNext?.first == nextScore.id) {
+            _uiState.update { it.copy(preloadedNextTitle = nextScore.title) }
+            return
+        }
+        preloadNextJob?.cancel()
+        preloadNextJob = viewModelScope.launch(Dispatchers.IO) {
+            repo.parseStoredScore(nextScore).onSuccess { parsed ->
+                preloadedNext = nextScore.id to parsed
+                _uiState.update { it.copy(preloadedNextTitle = nextScore.title) }
+            }
+        }
+    }
+
+    private fun applyLoadedScore(
+        scoreId: String?,
+        doc: ScoreDocument,
+        canonicalXml: String,
+        preset: PracticePreset,
+        setlistQueue: List<LibraryScore>,
+        setlistIndex: Int
+    ) {
+        baseCanonicalMusicXml = canonicalXml
+        activeFullMusicXml = canonicalXml
+        cachedConcertNotesByPartId = emptyMap()
+
+        val resolvedTracks = MixerGainCalculator.resolveMixerTracks(doc.tracks, emptyList())
+        val savedByIdx = preset.trackMixerStates.associateBy { it.trackIndex }
+        val initialTracks = resolvedTracks.mapIndexed { idx, _ ->
+            savedByIdx[idx]?.copy(trackIndex = idx)
+                ?: TrackMixerState(trackIndex = idx, slider01 = 1.0f, muted = false, pan = 0.0f)
+        }
+        val focusMode = when (preset.focusModeType) {
+            "FOCUS" -> preset.focusTrackIndex?.takeIf { it in initialTracks.indices }
+                ?.let { FocusModeState.Focus(it, preset.focusDuckDb) } ?: FocusModeState.None
+            "SOLO" -> preset.focusTrackIndex?.takeIf { it in initialTracks.indices }
+                ?.let { FocusModeState.Solo(it) } ?: FocusModeState.None
+            else -> FocusModeState.None
+        }
+        val safeHidden = preset.hiddenTrackIndices.filter { it in initialTracks.indices }.toSet()
+            .let { if (it.size >= initialTracks.size) emptySet() else it }
+
+        val options = ScoreDisplayOptions(
+            sheetTheme = preset.sheetTheme,
+            zoomScale = preset.zoomScale.coerceIn(MIN_ZOOM_SCALE, MAX_ZOOM_SCALE)
+        )
+        viewportEngine.loadMusicXml(canonicalXml, options)
+        if (safeHidden.isNotEmpty() && resolvedTracks.size > 1) {
+            val filtered = computeFilteredDisplayXml(canonicalXml, resolvedTracks, safeHidden)
+            (viewportEngine as? VerovioViewportEngine)?.setDisplayMusicXml(if (filtered == canonicalXml) null else filtered)
+        }
+
+        val initialTranspose = buildInitialTransposeState(
+            doc, canonicalXml, resolvedTracks, _uiState.value.transposeState.favoriteInstrumentIds
+        )
+        loopController.clearLoop()
+        loopController.setManualTempoRatio(preset.tempoRatio)
+        preset.namedLoops.forEach { nl ->
+            loopController.setLoopMeasures(nl.range.startMeasureIndex, nl.range.endMeasureIndex, totalMeasures = doc.measureCount)
+            loopController.saveActiveLoop(nl.id, nl.name)
+        }
+        val loopSt = if (preset.activeLoopStart != null && preset.activeLoopEnd != null) {
+            loopController.setLoopMeasures(preset.activeLoopStart, preset.activeLoopEnd, totalMeasures = doc.measureCount)
+        } else {
+            loopController.clearLoop()
+        }
+
+        audioEngine.setTempoRatio(preset.tempoRatio)
+        audioEngine.setMetronomeVolume(preset.metronomeVolume)
+        audioEngine.setCountInBars(preset.countInBars)
+
+        _uiState.update {
+            it.copy(
+                isLoading = false,
+                activeScoreId = scoreId,
+                scoreDocument = doc,
+                sheetTheme = preset.sheetTheme,
+                warnings = doc.warnings,
+                tracks = resolvedTracks,
+                trackMixerStates = initialTracks,
+                focusMode = focusMode,
+                focusDuckDb = preset.focusDuckDb,
+                autoHideOtherTracksOnFocus = preset.autoHideOtherTracksOnFocus,
+                hiddenTrackIndices = safeHidden,
+                zoomScale = preset.zoomScale.coerceIn(MIN_ZOOM_SCALE, MAX_ZOOM_SCALE),
+                tempoRatio = preset.tempoRatio,
+                metronomeVolume = preset.metronomeVolume,
+                countInBars = preset.countInBars,
+                loopState = loopSt,
+                isLoopSelectMode = false,
+                transposeState = initialTranspose,
+                showTransposeSheet = false,
+                showMixerSheet = false,
+                showLoopSheet = false,
+                playbackStatus = PlaybackStatus.READY,
+                errorMessage = null,
+                setlistQueue = setlistQueue,
+                currentSetlistIndex = setlistIndex,
+                currentMeasureIndex = preset.lastMeasureIndex.coerceIn(0, (doc.measureCount - 1).coerceAtLeast(0))
+            )
+        }
+        pushMixerToAudio(initialTracks, focusMode)
+        applyLoopState(loopSt)
+    }
+
+    /** Ferme le lecteur en sauvegardant le preset courant et en mettant en pause l'audio. */
+    fun closeReader() {
+        savePresetNow()
+        audioEngine.pause()
+        _uiState.update {
+            it.copy(
+                playbackStatus = if (it.scoreDocument != null) PlaybackStatus.PAUSED else PlaybackStatus.IDLE,
+                isTouchLocked = false,
+                isEcoDimmed = false,
+                showSetlistPanel = false
+            )
+        }
+    }
+
+    fun toggleTouchLock() {
+        _uiState.update { it.copy(isTouchLocked = !it.isTouchLocked) }
+    }
+
+    fun setEcoDimmed(dimmed: Boolean) {
+        if (_uiState.value.isEcoDimmed == dimmed) return
+        _uiState.update { it.copy(isEcoDimmed = dimmed) }
+    }
+
+    fun setAutoHideOtherTracksOnFocus(enabled: Boolean) {
+        _uiState.update { it.copy(autoHideOtherTracksOnFocus = enabled) }
+        if (enabled) {
+            val focusedIdx = when (val fm = _uiState.value.focusMode) {
+                is FocusModeState.Focus -> fm.trackIndex
+                is FocusModeState.Solo -> fm.trackIndex
+                FocusModeState.None -> null
+            }
+            if (focusedIdx != null) {
+                applyFocusVoiceOnlyVisibility(focusedIdx)
+            }
+        }
+        schedulePresetSave()
+    }
+
+    /** Bascule 1 tap `Toutes / Voix en Focus` depuis `MixerSheet`. */
+    fun toggleFocusVoiceVisibility(voiceOnly: Boolean) {
+        if (!voiceOnly) {
+            _uiState.update { it.copy(hiddenTrackIndices = emptySet()) }
+            applySelectivePartFilter(emptySet())
+        } else {
+            val focusedIdx = when (val fm = _uiState.value.focusMode) {
+                is FocusModeState.Focus -> fm.trackIndex
+                is FocusModeState.Solo -> fm.trackIndex
+                FocusModeState.None -> null
+            } ?: return
+            applyFocusVoiceOnlyVisibility(focusedIdx)
+        }
+        schedulePresetSave()
+    }
+
+    private fun applyFocusVoiceOnlyVisibility(focusedTrackIndex: Int) {
+        val tracks = _uiState.value.tracks
+        if (tracks.size <= 1 || focusedTrackIndex !in tracks.indices) return
+        val hidden = tracks.indices.filter { it != focusedTrackIndex }.toSet()
+        _uiState.update { it.copy(hiddenTrackIndices = hidden) }
+        applySelectivePartFilter(hidden)
+    }
+
+    private fun buildCurrentPreset(): PracticePreset {
+        val s = _uiState.value
+        val (focusType, focusIdx) = when (val fm = s.focusMode) {
+            is FocusModeState.Focus -> "FOCUS" to fm.trackIndex
+            is FocusModeState.Solo -> "SOLO" to fm.trackIndex
+            FocusModeState.None -> "NONE" to null
+        }
+        return PracticePreset(
+            trackMixerStates = s.trackMixerStates,
+            focusModeType = focusType,
+            focusTrackIndex = focusIdx,
+            focusDuckDb = s.focusDuckDb,
+            autoHideOtherTracksOnFocus = s.autoHideOtherTracksOnFocus,
+            hiddenTrackIndices = s.hiddenTrackIndices,
+            zoomScale = s.zoomScale,
+            tempoRatio = s.tempoRatio,
+            metronomeVolume = s.metronomeVolume,
+            countInBars = s.countInBars,
+            activeLoopStart = s.loopState.activeLoop?.startMeasureIndex,
+            activeLoopEnd = s.loopState.activeLoop?.endMeasureIndex,
+            namedLoops = s.loopState.namedLoops,
+            sheetTheme = s.sheetTheme,
+            lastMeasureIndex = s.currentMeasureIndex,
+            transposePartId = s.transposeState.selectedPartId,
+            transposeTargetInstrumentId = s.transposeState.targetInstrument.id,
+            transposeOctaveShift = s.transposeState.octaveShift,
+            transposeGlobalSemitones = s.transposeState.globalSemitones,
+            transposeEnharmonic = s.transposeState.enharmonicPreference,
+            transposeActive = s.transposeState.isActive
+        )
+    }
+
+    private fun schedulePresetSave() {
+        val scoreId = _uiState.value.activeScoreId ?: return
+        val repo = libraryRepository ?: return
+        presetSaveJob?.cancel()
+        presetSaveJob = viewModelScope.launch(Dispatchers.IO) {
+            delay(350.milliseconds)
+            repo.savePreset(scoreId, buildCurrentPreset())
+        }
+    }
+
+    private fun savePresetNow() {
+        val scoreId = _uiState.value.activeScoreId ?: return
+        val repo = libraryRepository ?: return
+        presetSaveJob?.cancel()
+        val preset = buildCurrentPreset()
+        viewModelScope.launch(Dispatchers.IO) {
+            repo.savePreset(scoreId, preset)
         }
     }
 
@@ -301,6 +623,7 @@ class ScoreReaderViewModel(
         }
         _uiState.update { it.copy(sheetTheme = next) }
         viewportEngine.setTheme(next, 0xFFB4E619.toInt())
+        schedulePresetSave()
     }
 
     fun togglePlayPause() {
@@ -338,6 +661,7 @@ class ScoreReaderViewModel(
         if (kotlin.math.abs(clamped - _uiState.value.zoomScale) < 0.01f) return
         _uiState.update { it.copy(zoomScale = clamped) }
         viewportEngine.setZoom(clamped)
+        schedulePresetSave()
     }
 
     fun zoomIn() = setZoomScale(_uiState.value.zoomScale + ZOOM_STEP)
@@ -357,6 +681,7 @@ class ScoreReaderViewModel(
         val nextLoop = loopController.setManualTempoRatio(clamped)
         audioEngine.setTempoRatio(clamped)
         _uiState.update { it.copy(tempoRatio = clamped, loopState = nextLoop) }
+        schedulePresetSave()
     }
 
     fun setTargetBpm(targetBpm: Int) {
@@ -427,6 +752,17 @@ class ScoreReaderViewModel(
         )
         _uiState.update { it.copy(focusMode = nextFocus) }
         pushMixerToAudio(_uiState.value.trackMixerStates, nextFocus)
+        if (_uiState.value.autoHideOtherTracksOnFocus) {
+            when (nextFocus) {
+                is FocusModeState.Focus -> applyFocusVoiceOnlyVisibility(nextFocus.trackIndex)
+                is FocusModeState.Solo -> applyFocusVoiceOnlyVisibility(nextFocus.trackIndex)
+                FocusModeState.None -> {
+                    _uiState.update { it.copy(hiddenTrackIndices = emptySet()) }
+                    applySelectivePartFilter(emptySet())
+                }
+            }
+        }
+        schedulePresetSave()
     }
 
     fun onTrackSoloToggled(trackIndex: Int) {
@@ -463,6 +799,7 @@ class ScoreReaderViewModel(
         }
         _uiState.update { it.copy(hiddenTrackIndices = nextHidden) }
         applySelectivePartFilter(nextHidden)
+        schedulePresetSave()
     }
 
     private fun applySelectivePartFilter(hiddenIndices: Set<Int>) {
@@ -1010,6 +1347,7 @@ class ScoreReaderViewModel(
 
     /** Coupe proprement la lecture audio lorsque l'application passe en arrière-plan (ON_STOP). */
     fun onBackgrounded() {
+        savePresetNow()
         if (_uiState.value.playbackStatus == PlaybackStatus.PLAYING) {
             audioEngine.pause()
             _uiState.update { it.copy(playbackStatus = PlaybackStatus.PAUSED) }

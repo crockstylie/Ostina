@@ -34,10 +34,22 @@ object MusicXmlSerializer {
 
         for (part in document.parts) {
             appendLine("""  <part id="${escapeXml(part.info.partId)}">""")
+            var activeEndingNumber: String? = null
             for ((mIdx, measure) in part.measures.withIndex()) {
                 appendLine("""    <measure number="${measure.number}">""")
-                if (measure.startRepeat) {
-                    appendLine("""      <barline location="left"><repeat direction="forward"/></barline>""")
+                if (measure.endingStartNumber != null) {
+                    activeEndingNumber = measure.endingStartNumber
+                }
+                if (measure.startRepeat || measure.endingStartNumber != null) {
+                    appendLine("""      <barline location="left">""")
+                    if (measure.startRepeat) {
+                        appendLine("""        <repeat direction="forward"/>""")
+                    }
+                    if (measure.endingStartNumber != null) {
+                        val text = measure.endingText ?: "${measure.endingStartNumber}."
+                        appendLine("""        <ending number="${escapeXml(measure.endingStartNumber)}" type="start">${escapeXml(text)}</ending>""")
+                    }
+                    appendLine("""      </barline>""")
                 }
                 val needsAttrs = mIdx == 0 || measure.keyFifths != null || measure.timeBeats != null
                 if (needsAttrs) {
@@ -106,8 +118,17 @@ object MusicXmlSerializer {
                     }
                     prevVoiceDuration = events.sumOf { it.durationTicks }
                 }
-                if (measure.endRepeat) {
-                    appendLine("""      <barline location="right"><repeat direction="backward"/></barline>""")
+                if (measure.endRepeat || measure.endingStopType != null) {
+                    appendLine("""      <barline location="right">""")
+                    if (measure.endingStopType != null) {
+                        val endNum = activeEndingNumber ?: measure.endingStartNumber ?: "1"
+                        appendLine("""        <ending number="${escapeXml(endNum)}" type="${escapeXml(measure.endingStopType)}"/>""")
+                        activeEndingNumber = null
+                    }
+                    if (measure.endRepeat) {
+                        appendLine("""        <repeat direction="backward"/>""")
+                    }
+                    appendLine("""      </barline>""")
                 }
                 appendLine("""    </measure>""")
             }

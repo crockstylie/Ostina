@@ -390,6 +390,160 @@
     }
   }
 
+  function parseEndingPasses(raw) {
+    var result = {};
+    var parts = String(raw || "").split(/[,;\s\/]+/);
+    for (var i = 0; i < parts.length; i++) {
+      var tok = parts[i].replace(/\.+$/, "").trim();
+      if (!tok) continue;
+      if (tok.indexOf("-") >= 0) {
+        var bounds = tok.split("-");
+        var a = parseInt(bounds[0], 10);
+        var b = parseInt(bounds[1], 10);
+        if (!isNaN(a) && !isNaN(b) && a <= b) {
+          for (var p = a; p <= b; p++) result[p] = true;
+        }
+      } else {
+        var num = parseInt(tok, 10);
+        if (!isNaN(num)) result[num] = true;
+      }
+    }
+    return result;
+  }
+
+  function unfoldMusicXmlRepeats(xmlStr) {
+    try {
+      var parser = new DOMParser();
+      var doc = parser.parseFromString(xmlStr, "text/xml");
+      if (!doc || doc.querySelector("parsererror")) return null;
+      var root = doc.documentElement;
+      if (!root || root.tagName !== "score-partwise") return null;
+
+      var parts = Array.prototype.slice.call(root.getElementsByTagName("part"));
+      if (parts.length === 0) return null;
+
+      var firstMeasures = Array.prototype.slice.call(parts[0].getElementsByTagName("measure"));
+      var n = firstMeasures.length;
+      if (n === 0) return null;
+
+      var meta = [];
+      for (var i = 0; i < n; i++) {
+        var m = firstMeasures[i];
+        var startRep = false;
+        var endRep = false;
+        var endStart = null;
+        var endStop = false;
+        var barlines = m.getElementsByTagName("barline");
+        for (var b = 0; b < barlines.length; b++) {
+          var bl = barlines[b];
+          var rep = bl.getElementsByTagName("repeat")[0];
+          if (rep) {
+            var dir = (rep.getAttribute("direction") || "").toLowerCase();
+            if (dir === "forward") startRep = true;
+            if (dir === "backward") endRep = true;
+          }
+          var endEl = bl.getElementsByTagName("ending")[0];
+          if (endEl) {
+            var etype = (endEl.getAttribute("type") || "").toLowerCase();
+            if (etype === "start") endStart = endEl.getAttribute("number") || "1";
+            if (etype === "stop" || etype === "discontinue") endStop = true;
+          }
+        }
+        meta.push({ startRep: startRep, endRep: endRep, endStart: endStart, endStop: endStop });
+      }
+
+      var voltaPasses = new Array(n);
+      var k = 0;
+      while (k < n) {
+        if (meta[k].endStart !== null) {
+          var passes = parseEndingPasses(meta[k].endStart);
+          var end = k;
+          while (end < n) {
+            voltaPasses[end] = passes;
+            if (meta[end].endStop) break;
+            if (end > k && meta[end].endStart !== null) {
+              voltaPasses[end] = null;
+              break;
+            }
+            if (meta[end].endRep) break;
+            end++;
+          }
+          k = end + 1;
+        } else {
+          k++;
+        }
+      }
+
+      var order = [];
+      var idx = 0;
+      var repeatStart = 0;
+      var pass = 1;
+      var completed = {};
+      while (idx < n && order.length < 4096) {
+        if (meta[idx].startRep && idx !== repeatStart) {
+          repeatStart = idx;
+          pass = 1;
+        }
+        var allowed = voltaPasses[idx];
+        if (allowed && !allowed[pass]) {
+          idx++;
+          continue;
+        }
+        order.push(idx);
+        if (meta[idx].endRep && !completed[idx]) {
+          completed[idx] = true;
+          pass++;
+          idx = repeatStart;
+          continue;
+        }
+        idx++;
+      }
+
+      var didUnfold = order.length !== n;
+      if (!didUnfold) {
+        for (var c = 0; c < n; c++) {
+          if (order[c] !== c) { didUnfold = true; break; }
+        }
+      }
+      if (!didUnfold) return { didUnfold: false, xml: xmlStr, indexMap: order };
+
+      for (var pIdx = 0; pIdx < parts.length; pIdx++) {
+        var part = parts[pIdx];
+        var origMeasures = [];
+        for (var ch = 0; ch < part.childNodes.length; ch++) {
+          var child = part.childNodes[ch];
+          if (child.nodeType === 1 && child.tagName === "measure") {
+            origMeasures.push(child);
+          }
+        }
+        if (origMeasures.length !== n) continue;
+        while (part.firstChild) part.removeChild(part.firstChild);
+        for (var o = 0; o < order.length; o++) {
+          var cloned = origMeasures[order[o]].cloneNode(true);
+          cloned.setAttribute("number", String(o + 1));
+          // Strip repeat & ending tags from unfolded copy so Verovio doesn't double-unfold
+          var bls = Array.prototype.slice.call(cloned.getElementsByTagName("barline"));
+          for (var bi = 0; bi < bls.length; bi++) {
+            var blNode = bls[bi];
+            var rNodes = Array.prototype.slice.call(blNode.getElementsByTagName("repeat"));
+            for (var ri = 0; ri < rNodes.length; ri++) blNode.removeChild(rNodes[ri]);
+            var eNodes = Array.prototype.slice.call(blNode.getElementsByTagName("ending"));
+            for (var ei = 0; ei < eNodes.length; ei++) blNode.removeChild(eNodes[ei]);
+            if (blNode.children.length === 0 && blNode.parentNode) {
+              blNode.parentNode.removeChild(blNode);
+            }
+          }
+          part.appendChild(cloned);
+        }
+      }
+
+      var serializer = new XMLSerializer();
+      return { didUnfold: true, xml: serializer.serializeToString(doc), indexMap: order };
+    } catch (e) {
+      return null;
+    }
+  }
+
   function doRender(musicXml, sheetTheme, zoomScale) {
     if (!toolkit) return;
     lastXml = musicXml;
@@ -442,16 +596,78 @@
       lastHighlightMeasureId = "";
       lastScrolledSystemY = -1;
 
-      // Extract MIDI & Timemap ONCE from the same Verovio instance (guaranteed zero desync)
-      var midiBase64 = toolkit.renderToMIDI();
-      var timemap = toolkit.renderToTimemap({ includeMeasures: true, includeRests: true }) || [];
+      // Collect printed (compact) measure IDs from Pass 1 SVG timeline before any unfolding
+      var rawTimemap = toolkit.renderToTimemap({ includeMeasures: true, includeRests: true }) || [];
+      var printedMeasureIds = [];
+      var seenPrintedIds = {};
+      var hasRendSuffix = false;
+      var rawMeasureOnCount = 0;
+      for (var pt = 0; pt < rawTimemap.length; pt++) {
+        var pe = rawTimemap[pt];
+        if (!pe || !pe.measureOn) continue;
+        rawMeasureOnCount++;
+        if (/-rend\d+$/.test(String(pe.measureOn))) hasRendSuffix = true;
+        var pBase = stripRendSuffix(pe.measureOn);
+        if (!Object.prototype.hasOwnProperty.call(seenPrintedIds, pBase)) {
+          seenPrintedIds[pBase] = printedMeasureIds.length;
+          printedMeasureIds.push(pBase);
+        }
+      }
+
+      // Extract MIDI & Timemap (Pass 2: unfold repeats/voltas if Verovio did not expand them automatically)
+      var midiBase64 = "";
+      var timemap = rawTimemap;
+      var unfoldedResult = (!hasRendSuffix && rawMeasureOnCount <= printedMeasureIds.length && /<(repeat|ending)\b/i.test(musicXml))
+        ? unfoldMusicXmlRepeats(musicXml)
+        : null;
+
+      if (unfoldedResult && unfoldedResult.didUnfold) {
+        if (toolkit.loadData(unfoldedResult.xml)) {
+          midiBase64 = toolkit.renderToMIDI();
+          var uTimemap = toolkit.renderToTimemap({ includeMeasures: true, includeRests: true }) || [];
+          var uMeasureSeen = -1;
+          var remappedTimemap = [];
+          for (var ut = 0; ut < uTimemap.length; ut++) {
+            var ue = uTimemap[ut];
+            if (!ue) continue;
+            var clone = {
+              tstamp: ue.tstamp,
+              qstamp: ue.qstamp,
+              tempo: ue.tempo
+            };
+            if (ue.measureOn) {
+              uMeasureSeen++;
+              var mappedIdx = unfoldedResult.indexMap[uMeasureSeen];
+              if (typeof mappedIdx === "number" && mappedIdx >= 0 && mappedIdx < printedMeasureIds.length) {
+                var targetId = printedMeasureIds[mappedIdx];
+                // Preserve -rendN suffix on subsequent passes so consumers can detect repeats cleanly
+                clone.measureOn = (uMeasureSeen > mappedIdx) ? (targetId + "-rend" + (uMeasureSeen + 1)) : targetId;
+              } else {
+                clone.measureOn = ue.measureOn;
+              }
+            }
+            if (ue.on) clone.on = ue.on;
+            if (ue.restsOn) clone.restsOn = ue.restsOn;
+            remappedTimemap.push(clone);
+          }
+          timemap = remappedTimemap;
+          // Reload compact XML so lazy SVG rendering always shows |: :| and 1./2. brackets
+          toolkit.loadData(musicXml);
+          pageCount = toolkit.getPageCount();
+        } else {
+          toolkit.loadData(musicXml);
+          midiBase64 = toolkit.renderToMIDI();
+        }
+      } else {
+        midiBase64 = toolkit.renderToMIDI();
+      }
 
       timemapDurationMs = 0;
       if (timemap.length > 0) {
         timemapDurationMs = Math.round(Number(timemap[timemap.length - 1].tstamp) || 0);
       }
 
-      // Build note-by-note cursorEvents + measure index mapping
+      // Build note-by-note cursorEvents + deduplicated printed measure index mapping (ADR-017)
       cursorEvents = [];
       measureIndexToId = [];
       measureIdToIndex = {};
@@ -459,6 +675,7 @@
       measureStartTimeById = {};
       var currentMeasureId = "";
       var currentMeasureIdx = -1;
+      var usingUnfoldedRemap = !!(unfoldedResult && unfoldedResult.didUnfold);
 
       for (var t = 0; t < timemap.length; t++) {
         var entry = timemap[t];
@@ -469,15 +686,17 @@
         if (entry.measureOn) {
           var baseMeasureId = stripRendSuffix(entry.measureOn);
           currentMeasureId = baseMeasureId;
-          currentMeasureIdx = measureIndexToId.length;
-          measureIndexToId.push(baseMeasureId);
           if (!Object.prototype.hasOwnProperty.call(measureIdToIndex, baseMeasureId)) {
+            currentMeasureIdx = measureIndexToId.length;
+            measureIndexToId.push(baseMeasureId);
             measureIdToIndex[baseMeasureId] = currentMeasureIdx;
             measureStartTimeById[baseMeasureId] = tstamp;
+            var mp = toolkit.getPageWithElement(baseMeasureId);
+            if (!mp || mp < 1 || mp > pageCount) mp = 1;
+            measurePageMap.push(mp);
+          } else {
+            currentMeasureIdx = measureIdToIndex[baseMeasureId];
           }
-          var mp = toolkit.getPageWithElement(baseMeasureId);
-          if (!mp || mp < 1 || mp > pageCount) mp = 1;
-          measurePageMap.push(mp);
         }
 
         var rawIds = (entry.on && entry.on.length > 0)
@@ -486,7 +705,7 @@
 
         if (rawIds || entry.measureOn) {
           var noteIds = [];
-          if (rawIds) {
+          if (!usingUnfoldedRemap && rawIds) {
             for (var r = 0; r < rawIds.length; r++) {
               var nid = stripRendSuffix(rawIds[r]);
               if (nid) noteIds.push(nid);

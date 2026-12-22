@@ -207,6 +207,12 @@ app/src/test/java/fr/antoinehory/ostina/
 | `app/src/main/java/fr/antoinehory/ostina/data/storage/SoundFontStorage.kt` | Stockage privé `.sf2` + validation RIFF `sfbk` sur `Dispatchers.IO` | Actif (Lot 2) |
 | `app/src/main/java/fr/antoinehory/ostina/ui/reader/MixerSheet.kt` | Feuille modale Mixer Focus 1 clic, faders dB, pan, ducking & `.sf2` | Actif (Lot 2) |
 | `app/src/main/java/fr/antoinehory/ostina/ui/reader/LoopBarOverlay.kt` | Bandeau boucle A/B + feuille modale Tempo, Métronome, Décompte & Speed Trainer | Actif (Lot 2) |
+| `app/src/main/java/fr/antoinehory/ostina/domain/parser/RepeatVoltaUnfolder.kt` | Dérouleur déterministe des reprises `\|: :\|` et voltas `1.` / `2.` (ADR-017) | Actif (Lot 3) |
+| `app/src/main/java/fr/antoinehory/ostina/domain/music/PitchMath.kt` | Mathématiques de hauteurs, enharmonie `[-6, +6]`, préférence `Auto/♯/♭` et tracker d'altérations accidentelles | Actif (Lot 3) |
+| `app/src/main/java/fr/antoinehory/ostina/domain/music/InstrumentCatalog.kt` | Catalogue organologique (cuivres, bois, cordes, diatonique, guitare, SATB) + auto-détection source | Actif (Lot 3) |
+| `app/src/main/java/fr/antoinehory/ostina/domain/music/TessituraReport.kt` | Analyseur de tessiture en MIDI concert (`% Confort/Tendu/Hors`, mesures critiques, recommandation `±8va`) | Actif (Lot 3) |
+| `app/src/main/java/fr/antoinehory/ostina/domain/music/MusicXmlTransposer.kt` | Transformation DOM MusicXML *in-place* sans perte (mode Instrument concert / Global sans percussions + `<harmony>`) | Actif (Lot 3) |
+| `app/src/main/java/fr/antoinehory/ostina/ui/reader/TransposeSheet.kt` | Feuille modale Transposition & Tessiture (`Mon instrument` / `Tonalité globale`, favoris, `-8va/0/+8va`, `Auto/♯/♭`) | Actif (Lot 3) |
 
 ---
 

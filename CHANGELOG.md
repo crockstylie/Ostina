@@ -5,6 +5,21 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [Unreleased] - Lot 3 Clôturé (Reprises & Voltas 1./2., Transposition Helper Organologique & Tessiture)
+- **Correctif Reprises & Voltas (`1.` / `2.`) (`ADR-017`)** :
+  - Support complet des crochets de reprise mono- et multi-mesures dans `ScoreMeasure`, `MuseScoreParser` (`<Spanner type="Volta">` MS3/MS4, suppression de `VOLTA_APPROX`), `MusicXmlParser` et `MusicXmlSerializer` (`<barline><ending type="start|stop|discontinue" number="..."/>`).
+  - Ajout de `RepeatVoltaUnfolder.kt` (Kotlin pur) et séparation dans Verovio (`index.html` & `VerovioViewportEngine`) entre la **gravure SVG compacte** (`|: :|` et crochets `1.`/`2.`) et la **timeline audio MIDI + `timemap` déroulée**, avec dédoublonnage des index de mesures gravées pour le Tap-to-Seek et les boucles A/B.
+- **Transposition Helper Organologique & Tessiture (`ADR-016`)** :
+  - `InstrumentCatalog.kt` : cuivres, bois, cordes, accordéon diatonique, guitare, voix SATB + auto-détection de l'instrument source (`<part-name>`, `<clef>`, `<transpose>`, programme MIDI).
+  - `PitchMath.kt` : normalisation enharmonique `[-6, +6]` (`Auto | ♯ | ♭`), intervalles chromatique/diatonique exacts et `MeasureAccidentalTracker` par mesure et par octave.
+  - `MusicXmlTransposer.kt` : transformation DOM XML *in-place* sans perte (préserve nuances, liaisons, articulations, paroles et mise en page Verovio ; insère `<alter>` avant `<octave>`), mode **Instrument par piste** (préservant l'audio concert via `<transpose>`) et mode **Global (`-12..+12`)** excluant les percussions et transposant `<harmony>`.
+  - `TessituraReport.kt` : plage réelle concert, `% Confort / Tendu / Hors`, mesures critiques et recommandation automatique `±8va`.
+- **UI `TransposeSheet` & Intégration Lecteur** :
+  - Feuille modale `TransposeSheet.kt` (onglets `Mon instrument` / `Tonalité globale`, recherche, favoris, aperçu Avant → Après, jauge de tessiture, `-8va | 0 | +8va`, `Auto | ♯ | ♭`, `Réinitialiser 0`), branchée dans `ScoreReaderViewModel` & `ScoreReaderScreen` avec indicateur Limetine actif dans le dock + chaînes EN/FR.
+- **Tests & Build Release** : **50/50 tests unitaires JVM verts** (`RepeatVoltaPlaybackTest`, `InstrumentCatalogTest`, `MusicXmlTransposerTest`, `TessituraReportTest`) & `:app:assembleRelease` R8 vert.
+
+---
+
 ## [Unreleased] - Lot 2 Clôturé (Mixer Acoustique Focus 1 Clic, Boucles A/B & Speed Trainer, Tempo/Métronome/Décompte, SoundFonts `.sf2`)
 - **Mixer Acoustique Pur Kotlin (`domain/mixer/MixerGainCalculator.kt`)** :
   - Courbe logarithmique dB (`-48 dB .. 0 dB`) + **Focus 1 clic** avec compensation d'énergie acoustique $1/\sqrt{N}$ (cible `-14 dB` par défaut, réglable `-24..-6 dB`) + cycle tactile `Focus → Solo → Normal`, Mute, Solo, Pan et réassignation de programme MIDI.

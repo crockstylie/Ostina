@@ -64,19 +64,30 @@ object MuseScoreParser {
             var currentBeats = 4
             var currentBeatType = 4
 
-            val measures = staffElem.childElements("Measure").mapIndexed { mIdx, mElem ->
+            val rawMeasures = staffElem.childElements("Measure")
+            val pendingVoltaStops = mutableMapOf<Int, Pair<String, String>>() // endIdx -> (number, stopType)
+            val measures = rawMeasures.mapIndexed { mIdx, mElem ->
                 parseMeasure(
                     mElem = mElem,
                     measureNumber = mIdx + 1,
                     currentBeats = currentBeats,
                     currentBeatType = currentBeatType,
-                    warnings = warnings
+                    pendingVoltaStops = pendingVoltaStops,
+                    totalMeasures = rawMeasures.size
                 ).also { parsed ->
                     parsed.timeBeats?.let { currentBeats = it }
                     parsed.timeBeatType?.let { currentBeatType = it }
                 }
             }
-            ScorePart(info = meta, measures = measures)
+            val measuresWithStops = measures.mapIndexed { mIdx, m ->
+                val stop = pendingVoltaStops[mIdx]
+                if (stop != null && m.endingStopType == null) {
+                    m.copy(endingStopType = stop.second)
+                } else {
+                    m
+                }
+            }
+            ScorePart(info = meta, measures = measuresWithStops)
         }
 
         val defaultTempo = parts.asSequence()
@@ -197,7 +208,8 @@ object MuseScoreParser {
         measureNumber: Int,
         currentBeats: Int,
         currentBeatType: Int,
-        warnings: MutableList<ImportWarning>
+        pendingVoltaStops: MutableMap<Int, Pair<String, String>>,
+        totalMeasures: Int
     ): ScoreMeasure {
         var keyFifths: Int? = null
         var timeBeats: Int? = null
@@ -205,6 +217,9 @@ object MuseScoreParser {
         var tempoBpm: Int? = null
         var startRepeat = mElem.firstChildElement("startRepeat") != null
         var endRepeat = mElem.firstChildElement("endRepeat") != null
+        var endingStartNumber: String? = null
+        var endingStopType: String? = null
+        var endingText: String? = null
         var rehearsalMark: String? = null
         val voices = linkedMapOf<Int, List<ScoreEvent>>()
 
@@ -298,11 +313,45 @@ object MuseScoreParser {
                             "Spanner" -> {
                                 val type = vNode.getAttribute("type")
                                 if (type == "Volta") {
-                                    warnings += ImportWarning(
-                                        code = "VOLTA_APPROX",
-                                        message = "Volta spanner detected and kept as warning in Lot 1.",
-                                        measureIndex = measureNumber - 1
-                                    )
+                                    val voltaElem = vNode.firstChildElement("Volta")
+                                    if (voltaElem != null) {
+                                        val beginText = voltaElem.firstChildText("beginText")?.trim().orEmpty()
+                                        val endingsRaw = voltaElem.firstChildText("endings")?.trim().orEmpty()
+                                        val number = endingsRaw.ifBlank {
+                                            beginText.trimEnd('.', ' ', ':').ifBlank { "1" }
+                                        }
+                                        val displayText = beginText.ifBlank { "$number." }
+                                        val endHookType = voltaElem.firstChildText("endHookType")?.toIntOrNull()
+                                        val spanMeasures = vNode.firstChildElement("next")
+                                            ?.firstChildElement("location")
+                                            ?.firstChildText("measures")
+                                            ?.toIntOrNull()
+                                            ?.coerceAtLeast(1)
+                                            ?: 1
+                                        val stopType = when (endHookType) {
+                                            0 -> "discontinue"
+                                            1 -> "stop"
+                                            else -> if (number.split(',', ' ').any { it.trim() == "1" }) "stop" else "discontinue"
+                                        }
+                                        endingStartNumber = number
+                                        endingText = displayText
+                                        val endMeasureIdx = (measureNumber - 1 + spanMeasures - 1)
+                                            .coerceAtMost((totalMeasures - 1).coerceAtLeast(measureNumber - 1))
+                                        if (endMeasureIdx == measureNumber - 1) {
+                                            endingStopType = stopType
+                                        } else {
+                                            pendingVoltaStops[endMeasureIdx] = number to stopType
+                                        }
+                                    } else {
+                                        // Fermeture <prev> d'une volta ouverte précédemment
+                                        val prevLocMeasures = vNode.firstChildElement("prev")
+                                            ?.firstChildElement("location")
+                                            ?.firstChildText("measures")
+                                            ?.toIntOrNull()
+                                        if (prevLocMeasures == 0 && endingStopType == null) {
+                                            endingStopType = "stop"
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -317,6 +366,13 @@ object MuseScoreParser {
             node = node.nextSibling
         }
 
+        // Si un crochet 1. couvre une mesure marquée endRepeat et n'a pas encore de stop explicite
+        if (endingStartNumber != null && endingStopType == null && endRepeat &&
+            (measureNumber - 1) !in pendingVoltaStops.keys
+        ) {
+            endingStopType = "stop"
+        }
+
         return ScoreMeasure(
             number = measureNumber,
             divisions = DIVISIONS,
@@ -326,6 +382,9 @@ object MuseScoreParser {
             tempoBpm = tempoBpm,
             startRepeat = startRepeat,
             endRepeat = endRepeat,
+            endingStartNumber = endingStartNumber,
+            endingStopType = endingStopType,
+            endingText = endingText,
             rehearsalMark = rehearsalMark,
             voices = voices
         )

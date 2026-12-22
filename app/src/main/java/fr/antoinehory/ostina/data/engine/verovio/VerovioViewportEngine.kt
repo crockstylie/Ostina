@@ -152,21 +152,31 @@ class VerovioViewportEngine : ScoreViewportEngine {
             val arr = JSONArray(json)
             val entries = ArrayList<ScoreTimemapEntry>(arr.length())
             val measureStarts = ArrayList<Double>()
+            val measureIdToPrintedIdx = LinkedHashMap<String, Int>()
+            val rendSuffix = Regex("-rend\\d+$")
             var currentMeasureIdx = -1
 
             for (i in 0 until arr.length()) {
                 val obj = arr.optJSONObject(i) ?: continue
                 val tstamp = obj.optDouble("tstamp", 0.0)
-                val measureOn = obj.optString("measureOn", "")
-                if (measureOn.isNotEmpty()) {
-                    currentMeasureIdx++
-                    measureStarts.add(tstamp)
+                val rawMeasureOn = obj.optString("measureOn", "")
+                if (rawMeasureOn.isNotEmpty()) {
+                    val baseId = rawMeasureOn.replace(rendSuffix, "")
+                    val existingIdx = measureIdToPrintedIdx[baseId]
+                    if (existingIdx != null) {
+                        currentMeasureIdx = existingIdx
+                    } else {
+                        val printedIdx = measureStarts.size
+                        measureIdToPrintedIdx[baseId] = printedIdx
+                        measureStarts.add(tstamp)
+                        currentMeasureIdx = printedIdx
+                    }
                 }
                 val activeIds = mutableListOf<String>()
                 val onArr = obj.optJSONArray("on")
                 if (onArr != null) {
                     for (j in 0 until onArr.length()) {
-                        activeIds.add(onArr.optString(j))
+                        activeIds.add(onArr.optString(j).replace(rendSuffix, ""))
                     }
                 }
                 entries.add(

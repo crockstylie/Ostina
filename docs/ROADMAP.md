@@ -54,28 +54,28 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
 ---
 
 ## Lot 3 : Correctif Reprises/Voltas (1./2.), Transposition Helper Organologique & Contrôle de Tessiture
-- [ ] **Correctif prioritaire — Reprises & Crochets de reprise (Voltas `1.` / `2.`)** (`ADR-017`) :
+- [x] **Correctif prioritaire — Reprises & Crochets de reprise (Voltas `1.` / `2.`)** (`ADR-017`) :
   - Support complet des crochets de reprise dans `ScoreMeasure` (`endingStartNumber`, `endingStopType`, `endingText`), `MuseScoreParser` (`<Spanner type="Volta">` MS3/MS4 au lieu du warning `VOLTA_APPROX`), `MusicXmlParser` (`<barline><ending>`) et `MusicXmlSerializer` (`<barline><ending type="start|stop|discontinue" number="..."/>`)
   - Séparation propre dans Verovio (`index.html` & `VerovioViewportEngine`) entre la **gravure SVG compacte** (non dépliée, barres `|: :|` et crochets `1.`/`2.` visibles) et la **timeline audio MIDI + `timemap` déroulée** (reprises exécutées + saut automatique des mesures de la boîte `1.` au 2e passage vers la boîte `2.`, y compris voltas multi-mesures)
   - Dédoublonnage des index de mesures gravées (`measureIndexToId` / `measureStartTimesMs`) afin que le Tap-to-Seek et les boucles A/B restent alignés sur les numéros de mesures imprimés tandis que le curseur Limetine suit fidèlement chaque passage (y compris le retour en arrière et le saut de la boîte `1.`)
   - Tests unitaires JVM dédiés (`RepeatVoltaPlaybackTest` / non-régression `.musicxml` & `.mscx`/`.mscz` avec boîte `1.` de 2 mesures + boîte `2.`)
-- [ ] Implémentation du catalogue organologique pur Kotlin (`domain/music/InstrumentCatalog.kt`) :
+- [x] Implémentation du catalogue organologique pur Kotlin (`domain/music/InstrumentCatalog.kt`) :
   - Cuivres (Tuba Ut, Tuba Sib, Euphonium Sib clé de Sol & clé de Fa Ut, Trompette Sib/Ut, Cor Fa, Saxhorn Mib, Trombone), Bois (Clarinette Sib, Saxophones Soprano/Alto/Ténor/Baryton, Flûte traversière, Flûtes à bec Soprano/Sopranino/Alto, Hautbois, Basson), Cordes, Accordéon diatonique, Guitare, Voix SATB
   - Définition exacte pour chaque instrument : `writtenOffsetSemitones`, `writtenOffsetDiatonic`, `defaultClef`, `comfortRangeMidi`, `extremeRangeMidi`
   - Auto-détection de l'instrument source probable à partir des métadonnées de la piste (`<part-name>`, `<transpose>`, `<clef>`, programme MIDI)
-- [ ] Implémentation de `MusicXmlTransposer.kt` & `PitchMath.kt` (`ADR-016`) :
+- [x] Implémentation de `MusicXmlTransposer.kt` & `PitchMath.kt` (`ADR-016`) :
   - **Double mode** :
     - **Mode Instrument (par piste, pré-ciblée sur la piste en Focus)** : adapte l'écriture de la piste (`<pitch>`, `<key>`, `<clef>`, `<transpose>`) tout en maintenant les **sons réels (concert)** dans le MIDI généré pour rester juste avec le reste de l'ensemble
     - **Mode Global (tonalité du morceau, `-12..+12` demi-tons)** : transpose toutes les pistes mélodiques (gravure + audio), avec exclusion automatique des pistes de percussion (`<unpitched>`)
   - Transformation **MusicXML *in-place* (DOM sans perte)** préservant 100 % de la richesse graphique Verovio (nuances, liaisons, doigtés, paroles, mise en page) et transposant également les grilles d'accords chiffrés (`<harmony><root>` / `<bass>`)
   - Normalisation enharmonique sur le cercle des quintes (`[-6, +6]`) avec préférence optionnelle **`Auto | ♯ | ♭`** (arbitrage `Fa#`/`Solb` et ensembles fanfare/harmonie) + recalcul rigoureux des altérations accidentelles par mesure et par octave
   - `TessituraReport` enrichi : plage réelle en sons réels (ex. `Fa1–Sib3`), pourcentages Confort / Tendu / Hors tessiture, liste des premières mesures problématiques (ex. `M.12, M.28`) et calcul automatique de la recommandation `±8va`
-- [ ] `TransposeSheet` (BottomSheet **max ~65 % hauteur**, aligné [`UI_UX_SPEC.md`](./UI_UX_SPEC.md) §2.6) :
+- [x] `TransposeSheet` (BottomSheet **max ~65 % hauteur**, aligné [`UI_UX_SPEC.md`](./UI_UX_SPEC.md) §2.6) :
   - Sélecteur d'onglets **`Assistant Instrument` | `Demi-tons (±12)`** (slider `-12..+12` + bouton *Remettre à 0*), recherche rapide d'instrument, favoris « Mes instruments », instrument source pré-détecté
   - **Carte résumé instantané** (`Clé Fa → Sol • +14 demi-tons • Armure Sib (-2) → Do (0)`), choix enharmonique `Auto | ♯ | ♭`
   - **Jauge visuelle de tessiture** (plage confortable vs plage réelle) : encart Ambre (`#F59E0B`) avec nombre de notes trop graves/aiguës + bouton Limetine pleine largeur **`+8va (Recommandé)`** (ou `-8va`), ou encart Limetine doux **`Tessiture idéale ✓`** avec réinitialisation d'octave discrète
   - Indicateur Limetine actif dans le dock du lecteur dès qu'une transposition est appliquée, mise à jour instantanée du MusicXML dans `ScoreViewportEngine` et `ScoreAudioEngine` (avec mémorisation dans le `PracticePreset` en Lot 4)
-- [ ] Tests unitaires JVM exhaustifs (`InstrumentCatalogTest`, `MusicXmlTransposerTest` incluant *Tuba Ut → Euphonium Sib Clé de Sol*, préservation des sons réels en mode piste, exclusion percussions, accords `<harmony>`, normalisation enharmonique `Si maj +2 → Réb maj` + `Auto/♯/♭`, altérations accidentelles par mesure et `TessituraReportTest`)
+- [x] Tests unitaires JVM exhaustifs (`InstrumentCatalogTest`, `MusicXmlTransposerTest` incluant *Tuba Ut → Euphonium Sib Clé de Sol*, préservation des sons réels en mode piste, exclusion percussions, accords `<harmony>`, normalisation enharmonique `Si maj +2 → Réb maj` + `Auto/♯/♭`, altérations accidentelles par mesure et `TessituraReportTest` — **50/50 verts**, `:app:assembleRelease` R8 vert)
 
 ---
 

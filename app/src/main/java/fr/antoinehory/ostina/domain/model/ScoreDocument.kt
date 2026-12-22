@@ -88,6 +88,9 @@ data class ScoreMeasure(
     val tempoBpm: Int? = null,
     val startRepeat: Boolean = false,
     val endRepeat: Boolean = false,
+    val endingStartNumber: String? = null, // ex. "1", "2", "1, 2"
+    val endingStopType: String? = null,    // "stop" ou "discontinue"
+    val endingText: String? = null,        // ex. "1.", "2."
     val rehearsalMark: String? = null,
     val voices: Map<Int, List<ScoreEvent>> = emptyMap()
 )

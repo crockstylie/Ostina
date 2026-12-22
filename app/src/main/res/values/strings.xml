@@ -47,4 +47,30 @@
     <string name="count_in_bars">%1$d bar(s)</string>
     <string name="speed_trainer_title">Speed Trainer</string>
     <string name="speed_trainer_progress">%1$d%% → %2$d%% (+%3$d%% / %4$d passes)</string>
+
+    <!-- Lot 3: Transposition Helper & Tessitura -->
+    <string name="transpose_button">Transpose</string>
+    <string name="transpose_title">Transposition</string>
+    <string name="transpose_reset">Reset 0</string>
+    <string name="transpose_tab_instrument">My instrument</string>
+    <string name="transpose_tab_global">Global key</string>
+    <string name="transpose_source_label">Source: %1$s</string>
+    <string name="transpose_search_hint">Search instrument…</string>
+    <string name="transpose_favorites">Favorites</string>
+    <string name="transpose_enharmonic_auto">Auto</string>
+    <string name="transpose_enharmonic_sharp">♯</string>
+    <string name="transpose_enharmonic_flat">♭</string>
+    <string name="transpose_apply">Apply</string>
+    <string name="transpose_global_percussion_note">Percussion tracks are automatically excluded.</string>
+    <string name="transpose_semitones_value">%1$s st</string>
+    <string name="tessitura_title">Tessitura</string>
+    <string name="tessitura_comfort">Comfort %1$d%%</string>
+    <string name="tessitura_tense">Tense %1$d%%</string>
+    <string name="tessitura_out">Out %1$d%%</string>
+    <string name="tessitura_critical">Critical: %1$s</string>
+    <string name="tessitura_suggest_up">Suggested: +8va</string>
+    <string name="tessitura_suggest_down">Suggested: -8va</string>
+    <string name="octave_minus">-8va</string>
+    <string name="octave_zero">0</string>
+    <string name="octave_plus">+8va</string>
 </resources>

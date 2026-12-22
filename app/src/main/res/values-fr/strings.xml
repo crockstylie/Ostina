@@ -47,4 +47,30 @@
     <string name="count_in_bars">%1$d mes.</string>
     <string name="speed_trainer_title">Boucle progressive</string>
     <string name="speed_trainer_progress">%1$d%% → %2$d%% (+%3$d%% / %4$d pass.)</string>
+
+    <!-- Lot 3: Transposition Helper & Tessiture -->
+    <string name="transpose_button">Transpo</string>
+    <string name="transpose_title">Transposition</string>
+    <string name="transpose_reset">Réinit. 0</string>
+    <string name="transpose_tab_instrument">Mon instrument</string>
+    <string name="transpose_tab_global">Tonalité globale</string>
+    <string name="transpose_source_label">Source : %1$s</string>
+    <string name="transpose_search_hint">Rechercher un instrument…</string>
+    <string name="transpose_favorites">Favoris</string>
+    <string name="transpose_enharmonic_auto">Auto</string>
+    <string name="transpose_enharmonic_sharp">♯</string>
+    <string name="transpose_enharmonic_flat">♭</string>
+    <string name="transpose_apply">Appliquer</string>
+    <string name="transpose_global_percussion_note">Les pistes percussions sont exclues automatiquement.</string>
+    <string name="transpose_semitones_value">%1$s dt</string>
+    <string name="tessitura_title">Tessiture</string>
+    <string name="tessitura_comfort">Confort %1$d%%</string>
+    <string name="tessitura_tense">Tendu %1$d%%</string>
+    <string name="tessitura_out">Hors %1$d%%</string>
+    <string name="tessitura_critical">Critiques : %1$s</string>
+    <string name="tessitura_suggest_up">Conseillé : +8va</string>
+    <string name="tessitura_suggest_down">Conseillé : -8va</string>
+    <string name="octave_minus">-8va</string>
+    <string name="octave_zero">0</string>
+    <string name="octave_plus">+8va</string>
 </resources>

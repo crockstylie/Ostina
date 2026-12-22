@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -55,6 +56,8 @@ import fr.antoinehory.ostina.data.engine.verovio.VerovioViewportEngine
 import fr.antoinehory.ostina.domain.mixer.FocusModeState
 import fr.antoinehory.ostina.domain.model.RehearsalSection
 import fr.antoinehory.ostina.domain.model.SheetThemeMode
+import fr.antoinehory.ostina.domain.music.EnharmonicPreference
+import fr.antoinehory.ostina.domain.music.InstrumentProfile
 import fr.antoinehory.ostina.domain.playback.PlaybackStatus
 import fr.antoinehory.ostina.domain.playback.ScoreAudioEngine
 import fr.antoinehory.ostina.domain.playback.ScoreRenderRequest
@@ -114,6 +117,19 @@ fun ScoreReaderRoute(
         onActivateNamedLoop = viewModel::activateNamedLoop,
         onRemoveNamedLoop = viewModel::removeNamedLoop,
         onConfigureSpeedTrainer = viewModel::configureSpeedTrainer,
+        // Lot 3: Transposition Helper
+        onOpenTransposeSheet = { viewModel.setShowTransposeSheet(true) },
+        onDismissTransposeSheet = { viewModel.setShowTransposeSheet(false) },
+        onSelectTransposeTab = viewModel::onTransposeTabSelected,
+        onSelectTransposePart = viewModel::onTransposePartSelected,
+        onTransposeSearchChanged = viewModel::onTransposeSearchChanged,
+        onSelectTargetInstrument = viewModel::onTransposeTargetSelected,
+        onToggleFavoriteInstrument = viewModel::onToggleFavoriteInstrument,
+        onOctaveShiftChanged = viewModel::onTransposeOctaveShiftChanged,
+        onGlobalSemitonesChanged = viewModel::onGlobalSemitonesChanged,
+        onEnharmonicPreferenceChanged = viewModel::onEnharmonicPreferenceChanged,
+        onApplyTranspose = viewModel::applyTranspose,
+        onResetTranspose = viewModel::resetTranspose,
         audioEngine = viewModel.audioEngine,
         viewportEngine = viewModel.viewportEngine as? VerovioViewportEngine,
         modifier = modifier
@@ -160,6 +176,19 @@ fun ScoreReaderScreen(
     onRemoveNamedLoop: (String) -> Unit,
     onConfigureSpeedTrainer: (SpeedTrainerConfig) -> Unit,
     modifier: Modifier = Modifier,
+    // Lot 3: Transposition Helper
+    onOpenTransposeSheet: () -> Unit = {},
+    onDismissTransposeSheet: () -> Unit = {},
+    onSelectTransposeTab: (TransposeTab) -> Unit = {},
+    onSelectTransposePart: (String) -> Unit = {},
+    onTransposeSearchChanged: (String) -> Unit = {},
+    onSelectTargetInstrument: (InstrumentProfile) -> Unit = {},
+    onToggleFavoriteInstrument: (String) -> Unit = {},
+    onOctaveShiftChanged: (Int) -> Unit = {},
+    onGlobalSemitonesChanged: (Int) -> Unit = {},
+    onEnharmonicPreferenceChanged: (EnharmonicPreference) -> Unit = {},
+    onApplyTranspose: () -> Unit = {},
+    onResetTranspose: () -> Unit = {},
     audioEngine: ScoreAudioEngine? = null,
     viewportEngine: VerovioViewportEngine? = null
 ) {
@@ -447,6 +476,24 @@ fun ScoreReaderScreen(
                     )
                 }
 
+                FilledTonalIconButton(
+                    onClick = onOpenTransposeSheet,
+                    enabled = hasScore,
+                    colors = if (uiState.transposeState.isActive) {
+                        IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = OstinaColors.Limetine,
+                            contentColor = OstinaColors.Obsidian
+                        )
+                    } else {
+                        IconButtonDefaults.filledTonalIconButtonColors()
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SwapVert,
+                        contentDescription = stringResource(R.string.transpose_button)
+                    )
+                }
+
                 if (hasScore) {
                     CursorTickBadge(
                         isPlaying = uiState.playbackStatus == PlaybackStatus.PLAYING,
@@ -502,6 +549,24 @@ fun ScoreReaderScreen(
             onActivateNamedLoop = onActivateNamedLoop,
             onRemoveNamedLoop = onRemoveNamedLoop,
             onConfigureSpeedTrainer = onConfigureSpeedTrainer
+        )
+    }
+
+    if (uiState.showTransposeSheet) {
+        TransposeSheet(
+            state = uiState.transposeState,
+            tracks = uiState.tracks,
+            onDismiss = onDismissTransposeSheet,
+            onSelectTab = onSelectTransposeTab,
+            onSelectPart = onSelectTransposePart,
+            onSearchQueryChanged = onTransposeSearchChanged,
+            onSelectTargetInstrument = onSelectTargetInstrument,
+            onToggleFavorite = onToggleFavoriteInstrument,
+            onOctaveShiftChanged = onOctaveShiftChanged,
+            onGlobalSemitonesChanged = onGlobalSemitonesChanged,
+            onEnharmonicPreferenceChanged = onEnharmonicPreferenceChanged,
+            onApply = onApplyTranspose,
+            onReset = onResetTranspose
         )
     }
 

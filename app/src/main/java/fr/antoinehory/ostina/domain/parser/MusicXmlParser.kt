@@ -190,6 +190,9 @@ object MusicXmlParser {
         var rehearsalMark: String? = null
         var startRepeat = false
         var endRepeat = false
+        var endingStartNumber: String? = null
+        var endingStopType: String? = null
+        var endingText: String? = null
         val voices = linkedMapOf<Int, MutableList<ScoreEvent>>()
 
         var node: Node? = mElem.firstChild
@@ -201,6 +204,21 @@ object MusicXmlParser {
                         when (repeat?.getAttribute("direction")) {
                             "forward" -> startRepeat = true
                             "backward" -> endRepeat = true
+                        }
+                        val ending = node.firstChildElement("ending")
+                        if (ending != null) {
+                            val type = ending.getAttribute("type").trim().lowercase()
+                            val num = ending.getAttribute("number").trim()
+                            val text = ending.textContent?.trim()?.takeIf { it.isNotEmpty() }
+                            when (type) {
+                                "start" -> {
+                                    endingStartNumber = num.ifBlank { "1" }
+                                    endingText = text ?: "$endingStartNumber."
+                                }
+                                "stop", "discontinue" -> {
+                                    endingStopType = type
+                                }
+                            }
                         }
                     }
                     "sound" -> {
@@ -283,6 +301,9 @@ object MusicXmlParser {
             tempoBpm = tempoBpm,
             startRepeat = startRepeat,
             endRepeat = endRepeat,
+            endingStartNumber = endingStartNumber,
+            endingStopType = endingStopType,
+            endingText = endingText,
             rehearsalMark = rehearsalMark,
             voices = voices
         )

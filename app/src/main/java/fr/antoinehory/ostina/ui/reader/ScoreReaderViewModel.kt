@@ -20,6 +20,14 @@ import fr.antoinehory.ostina.domain.model.ScoreDocument
 import fr.antoinehory.ostina.domain.model.ScoreFormat
 import fr.antoinehory.ostina.domain.model.ScoreTrackInfo
 import fr.antoinehory.ostina.domain.model.SheetThemeMode
+import fr.antoinehory.ostina.domain.music.EnharmonicPreference
+import fr.antoinehory.ostina.domain.music.InstrumentCatalog
+import fr.antoinehory.ostina.domain.music.InstrumentProfile
+import fr.antoinehory.ostina.domain.music.MusicXmlTransposer
+import fr.antoinehory.ostina.domain.music.PitchMath
+import fr.antoinehory.ostina.domain.music.TessituraAnalyzer
+import fr.antoinehory.ostina.domain.music.TessituraReport
+import fr.antoinehory.ostina.domain.music.TransposeMode
 import fr.antoinehory.ostina.domain.parser.MuseScoreParser
 import fr.antoinehory.ostina.domain.parser.MusicXmlParser
 import fr.antoinehory.ostina.domain.parser.MusicXmlSerializer
@@ -46,7 +54,28 @@ import java.util.UUID
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
-/** État immuable de l'écran de lecture [ScoreReaderScreen] (Lots 1 & 2). */
+/** Onglet actif dans la feuille de transposition [TransposeSheet]. */
+enum class TransposeTab { INSTRUMENT, GLOBAL }
+
+/** État immuable de la transposition organologique & tessiture (Lot 3, ADR-016). */
+data class TransposeUiState(
+    val activeTab: TransposeTab = TransposeTab.INSTRUMENT,
+    val selectedPartId: String? = null,
+    val sourceInstrument: InstrumentProfile = InstrumentCatalog.CONCERT_PIANO,
+    val targetInstrument: InstrumentProfile = InstrumentCatalog.CONCERT_PIANO,
+    val octaveShift: Int = 0,
+    val globalSemitones: Int = 0,
+    val enharmonicPreference: EnharmonicPreference = EnharmonicPreference.AUTO,
+    val searchQuery: String = "",
+    val favoriteInstrumentIds: Set<String> = emptySet(),
+    val previewSourceKeyFifths: Int = 0,
+    val previewTargetKeyFifths: Int = 0,
+    val previewDeltaSemitones: Int = 0,
+    val previewTessitura: TessituraReport? = null,
+    val isActive: Boolean = false
+)
+
+/** État immuable de l'écran de lecture [ScoreReaderScreen] (Lots 1, 2 & 3). */
 data class ScoreReaderUiState(
     val isLoading: Boolean = false,
     val scoreDocument: ScoreDocument? = null,
@@ -72,7 +101,10 @@ data class ScoreReaderUiState(
     // Lot 2 : SoundFonts personnalisées (.sf2)
     val soundFonts: List<SoundFontEntry> = emptyList(),
     val activeSoundFontId: String = SoundFontStorage.BUILT_IN_ID,
-    val soundFontMessage: String? = null
+    val soundFontMessage: String? = null,
+    // Lot 3 : Transposition Helper & Tessiture
+    val showTransposeSheet: Boolean = false,
+    val transposeState: TransposeUiState = TransposeUiState()
 ) {
     val baseTempoBpm: Int get() = scoreDocument?.defaultTempoBpm ?: 120
     val effectiveTempoBpm: Int get() = (baseTempoBpm * tempoRatio).roundToInt().coerceAtLeast(20)
@@ -98,6 +130,8 @@ class ScoreReaderViewModel(
     private val loopController = LoopController()
     private var soundFontStorage: SoundFontStorage? = null
     private var speedTrainerWatchJob: Job? = null
+    private var baseCanonicalMusicXml: String? = null
+    private var cachedConcertNotesByPartId: Map<String, List<Pair<Int, Int>>> = emptyMap()
 
     init {
         viewModelScope.launch {
@@ -186,15 +220,18 @@ class ScoreReaderViewModel(
                     }
 
                     viewportEngine.loadMusicXml(canonicalXml, options)
-                    doc
+                    doc to canonicalXml
                 }
             }
 
-            result.onSuccess { doc ->
+            result.onSuccess { (doc, canonicalXml) ->
+                baseCanonicalMusicXml = canonicalXml
+                cachedConcertNotesByPartId = emptyMap()
                 val resolvedInitialTracks = MixerGainCalculator.resolveMixerTracks(doc.tracks, emptyList())
                 val initialTracks = resolvedInitialTracks.mapIndexed { idx, _ ->
                     TrackMixerState(trackIndex = idx, slider01 = 1.0f, muted = false, pan = 0.0f)
                 }
+                val initialTranspose = buildInitialTransposeState(doc, canonicalXml, resolvedInitialTracks, _uiState.value.transposeState.favoriteInstrumentIds)
                 val clearedLoop = loopController.clearLoop()
                 audioEngine.setLoopTimeMs(null, null)
                 audioEngine.setTempoRatio(_uiState.value.tempoRatio)
@@ -208,6 +245,8 @@ class ScoreReaderViewModel(
                         focusMode = FocusModeState.None,
                         loopState = clearedLoop,
                         isLoopSelectMode = false,
+                        transposeState = initialTranspose,
+                        showTransposeSheet = false,
                         playbackStatus = PlaybackStatus.READY,
                         errorMessage = null
                     )
@@ -602,6 +641,251 @@ class ScoreReaderViewModel(
 
     fun setShowWarningsDialog(show: Boolean) {
         _uiState.update { it.copy(showWarningsDialog = show) }
+    }
+
+    // -------------------------------------------------------------------------
+    // Lot 3 : Transposition Helper Organologique & Tessiture (ADR-016)
+    // -------------------------------------------------------------------------
+
+    fun setShowTransposeSheet(show: Boolean) {
+        if (show) {
+            // Pré-cibler automatiquement la piste en Focus/Solo si active
+            val focusedIdx = when (val fm = _uiState.value.focusMode) {
+                is FocusModeState.Focus -> fm.trackIndex
+                is FocusModeState.Solo -> fm.trackIndex
+                FocusModeState.None -> null
+            }
+            val focusedPartId = focusedIdx?.let { _uiState.value.tracks.getOrNull(it)?.partId }
+            val current = _uiState.value.transposeState
+            val targetPartId = focusedPartId
+                ?.takeIf { id -> _uiState.value.tracks.any { it.partId == id && !it.isPercussion } }
+                ?: current.selectedPartId
+            if (targetPartId != null && targetPartId != current.selectedPartId) {
+                onTransposePartSelected(targetPartId)
+            } else {
+                refreshTransposePreview(current)
+            }
+        }
+        _uiState.update { it.copy(showTransposeSheet = show) }
+    }
+
+    fun onTransposeTabSelected(tab: TransposeTab) {
+        val next = _uiState.value.transposeState.copy(activeTab = tab)
+        _uiState.update { it.copy(transposeState = next) }
+        refreshTransposePreview(next)
+    }
+
+    fun onTransposePartSelected(partId: String) {
+        val baseXml = baseCanonicalMusicXml ?: return
+        val doc = _uiState.value.scoreDocument ?: return
+        val track = doc.tracks.firstOrNull { it.partId == partId }
+            ?: _uiState.value.tracks.firstOrNull { it.partId == partId }
+            ?: return
+        val transposeChrom = runCatching {
+            MusicXmlTransposer.readInitialTransposeChromatic(baseXml, partId)
+        }.getOrDefault(0)
+        val detected = InstrumentCatalog.autoDetectSourceInstrument(
+            partName = track.name,
+            clefSign = track.clefSign,
+            clefLine = track.clefLine,
+            transposeChromatic = transposeChrom,
+            midiProgram = track.midiProgram
+        )
+        val next = _uiState.value.transposeState.copy(
+            selectedPartId = partId,
+            sourceInstrument = detected,
+            targetInstrument = detected,
+            octaveShift = 0
+        )
+        _uiState.update { it.copy(transposeState = next) }
+        refreshTransposePreview(next)
+    }
+
+    fun onTransposeSearchChanged(query: String) {
+        _uiState.update { it.copy(transposeState = it.transposeState.copy(searchQuery = query)) }
+    }
+
+    fun onTransposeTargetSelected(instrument: InstrumentProfile) {
+        val next = _uiState.value.transposeState.copy(targetInstrument = instrument)
+        _uiState.update { it.copy(transposeState = next) }
+        refreshTransposePreview(next)
+    }
+
+    fun onToggleFavoriteInstrument(instrumentId: String) {
+        _uiState.update { state ->
+            val currentFavs = state.transposeState.favoriteInstrumentIds
+            val updatedFavs = if (instrumentId in currentFavs) currentFavs - instrumentId else currentFavs + instrumentId
+            state.copy(transposeState = state.transposeState.copy(favoriteInstrumentIds = updatedFavs))
+        }
+    }
+
+    fun onTransposeOctaveShiftChanged(octaveShift: Int) {
+        val clamped = octaveShift.coerceIn(-1, 1)
+        val next = _uiState.value.transposeState.copy(octaveShift = clamped)
+        _uiState.update { it.copy(transposeState = next) }
+        refreshTransposePreview(next)
+    }
+
+    fun onGlobalSemitonesChanged(semitones: Int) {
+        val clamped = semitones.coerceIn(-12, 12)
+        val next = _uiState.value.transposeState.copy(globalSemitones = clamped)
+        _uiState.update { it.copy(transposeState = next) }
+        refreshTransposePreview(next)
+    }
+
+    fun onEnharmonicPreferenceChanged(preference: EnharmonicPreference) {
+        val next = _uiState.value.transposeState.copy(enharmonicPreference = preference)
+        _uiState.update { it.copy(transposeState = next) }
+        refreshTransposePreview(next)
+    }
+
+    fun applyTranspose() {
+        val baseXml = baseCanonicalMusicXml ?: return
+        val ts = _uiState.value.transposeState
+        val options = ScoreDisplayOptions(sheetTheme = _uiState.value.sheetTheme)
+
+        val isNoOp = when (ts.activeTab) {
+            TransposeTab.INSTRUMENT ->
+                ts.targetInstrument.id == ts.sourceInstrument.id && ts.octaveShift == 0
+            TransposeTab.GLOBAL -> ts.globalSemitones == 0
+        }
+        if (isNoOp) {
+            resetTranspose()
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, showTransposeSheet = false) }
+            val result = withContext(Dispatchers.Default) {
+                runCatching {
+                    val mode = when (ts.activeTab) {
+                        TransposeTab.INSTRUMENT -> TransposeMode.Instrument(
+                            targetPartId = ts.selectedPartId ?: "",
+                            sourceInstrument = ts.sourceInstrument,
+                            targetInstrument = ts.targetInstrument,
+                            octaveShift = ts.octaveShift
+                        )
+                        TransposeTab.GLOBAL -> TransposeMode.Global(ts.globalSemitones)
+                    }
+                    MusicXmlTransposer.transpose(baseXml, mode, ts.enharmonicPreference)
+                }
+            }
+            result.onSuccess { tr ->
+                viewportEngine.loadMusicXml(tr.xml, options)
+                _uiState.update { state ->
+                    state.copy(
+                        isLoading = false,
+                        transposeState = state.transposeState.copy(
+                            isActive = true,
+                            previewSourceKeyFifths = tr.sourceKeyFifths,
+                            previewTargetKeyFifths = tr.targetKeyFifths,
+                            previewDeltaSemitones = tr.deltaSemitones,
+                            previewTessitura = tr.tessituraReport ?: state.transposeState.previewTessitura
+                        )
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: "Transpose failed") }
+            }
+        }
+    }
+
+    fun resetTranspose() {
+        val baseXml = baseCanonicalMusicXml ?: return
+        val options = ScoreDisplayOptions(sheetTheme = _uiState.value.sheetTheme)
+        viewportEngine.loadMusicXml(baseXml, options)
+        val reset = _uiState.value.transposeState.copy(
+            targetInstrument = _uiState.value.transposeState.sourceInstrument,
+            octaveShift = 0,
+            globalSemitones = 0,
+            isActive = false
+        )
+        _uiState.update {
+            it.copy(
+                showTransposeSheet = false,
+                transposeState = reset
+            )
+        }
+        refreshTransposePreview(reset)
+    }
+
+    private fun buildInitialTransposeState(
+        doc: ScoreDocument,
+        canonicalXml: String,
+        tracks: List<ScoreTrackInfo>,
+        favorites: Set<String>
+    ): TransposeUiState {
+        val firstMelodic = tracks.firstOrNull { !it.isPercussion } ?: tracks.firstOrNull()
+        val partId = firstMelodic?.partId
+        val srcKeyFifths = doc.parts.firstOrNull()?.measures?.firstNotNullOfOrNull { it.keyFifths } ?: 0
+        val transposeChrom = if (partId != null) {
+            runCatching { MusicXmlTransposer.readInitialTransposeChromatic(canonicalXml, partId) }.getOrDefault(0)
+        } else 0
+        val detected = if (firstMelodic != null) {
+            InstrumentCatalog.autoDetectSourceInstrument(
+                partName = firstMelodic.name,
+                clefSign = firstMelodic.clefSign,
+                clefLine = firstMelodic.clefLine,
+                transposeChromatic = transposeChrom,
+                midiProgram = firstMelodic.midiProgram
+            )
+        } else {
+            InstrumentCatalog.CONCERT_PIANO
+        }
+        return TransposeUiState(
+            selectedPartId = partId,
+            sourceInstrument = detected,
+            targetInstrument = detected,
+            favoriteInstrumentIds = favorites,
+            previewSourceKeyFifths = srcKeyFifths,
+            previewTargetKeyFifths = srcKeyFifths
+        )
+    }
+
+    private fun refreshTransposePreview(ts: TransposeUiState) {
+        val baseXml = baseCanonicalMusicXml ?: return
+        val doc = _uiState.value.scoreDocument ?: return
+        val srcKey = doc.parts.firstOrNull { it.info.partId == ts.selectedPartId }
+            ?.measures?.firstNotNullOfOrNull { it.keyFifths }
+            ?: doc.parts.firstOrNull()?.measures?.firstNotNullOfOrNull { it.keyFifths }
+            ?: 0
+
+        val (deltaSt, deltaDiat) = when (ts.activeTab) {
+            TransposeTab.INSTRUMENT -> (
+                ts.targetInstrument.writtenOffsetSemitones - ts.sourceInstrument.writtenOffsetSemitones + ts.octaveShift * 12
+                ) to (
+                ts.targetInstrument.writtenOffsetDiatonic - ts.sourceInstrument.writtenOffsetDiatonic + ts.octaveShift * 7
+                )
+            TransposeTab.GLOBAL -> PitchMath.intervalForSemitones(ts.globalSemitones, ts.enharmonicPreference)
+        }
+        val rawTargetFifths = srcKey + PitchMath.fifthsDelta(deltaSt, deltaDiat)
+        val (normTargetFifths, _) = PitchMath.normalizeKeyFifths(rawTargetFifths, ts.enharmonicPreference)
+
+        viewModelScope.launch(Dispatchers.Default) {
+            val report = if (ts.activeTab == TransposeTab.INSTRUMENT && ts.selectedPartId != null) {
+                val notes = cachedConcertNotesByPartId[ts.selectedPartId]
+                    ?: MusicXmlTransposer.extractConcertNotesForPart(
+                        xml = baseXml,
+                        partId = ts.selectedPartId,
+                        fallbackWrittenOffsetSemitones = ts.sourceInstrument.writtenOffsetSemitones
+                    ).also { extracted ->
+                        cachedConcertNotesByPartId = cachedConcertNotesByPartId + (ts.selectedPartId to extracted)
+                    }
+                TessituraAnalyzer.analyze(notes, ts.targetInstrument, ts.octaveShift)
+            } else {
+                null
+            }
+            _uiState.update { state ->
+                state.copy(
+                    transposeState = state.transposeState.copy(
+                        previewSourceKeyFifths = srcKey,
+                        previewTargetKeyFifths = normTargetFifths,
+                        previewDeltaSemitones = deltaSt,
+                        previewTessitura = report
+                    )
+                )
+            }
+        }
     }
 
     fun onViewportLayoutReady() {

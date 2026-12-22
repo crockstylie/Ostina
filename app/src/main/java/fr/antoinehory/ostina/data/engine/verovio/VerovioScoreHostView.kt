@@ -397,6 +397,9 @@ fun VerovioScoreHostView(
         onRelease = { wv ->
             wv.removeJavascriptInterface("OstinaBridge")
             wv.stopLoading()
+            // Force Chromium à libérer immédiatement le DOM SVG & le heap WASM du gros conducteur précédent
+            wv.loadUrl("about:blank")
+            wv.clearHistory()
             wv.destroy()
             webViewRef = null
         }

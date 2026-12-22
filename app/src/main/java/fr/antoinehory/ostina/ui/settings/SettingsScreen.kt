@@ -33,15 +33,21 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -349,27 +355,33 @@ fun SettingsScreen(
             // 5. Audio & Travail
             item {
                 SettingsSectionCard(title = stringResource(R.string.settings_section_audio)) {
-                    // Gestion SoundFonts .sf2
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    // Gestion SoundFonts .sf2 (titre + rangée de 2 boutons aérés pleine largeur)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = stringResource(R.string.soundfonts_title),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             OutlinedButton(
                                 onClick = { onTestSoundFontA440(settings.activeSoundFontId) },
                                 shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                modifier = Modifier.height(36.dp)
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
                             ) {
                                 Icon(Icons.Rounded.GraphicEq, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(stringResource(R.string.settings_test_a440), style = MaterialTheme.typography.labelSmall)
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.settings_test_a440),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                             Button(
                                 onClick = onImportSoundFontClick,
@@ -378,12 +390,20 @@ fun SettingsScreen(
                                     contentColor = OstinaColors.Obsidian
                                 ),
                                 shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                modifier = Modifier.height(36.dp)
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
                             ) {
                                 Icon(Icons.Rounded.Add, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(stringResource(R.string.import_sf2), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.import_sf2),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
@@ -572,27 +592,35 @@ fun SettingsScreen(
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
-                    // Mapping pédale Bluetooth HID
+                    // Mapping pédale Bluetooth HID : schéma visuel 3 touches avec icônes officielles
                     Text(
                         text = stringResource(R.string.settings_pedal_title),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold
                     )
-                    PedalMappingRow(
-                        label = stringResource(R.string.settings_pedal_next),
-                        selected = settings.pedalNextAction,
-                        onSelect = onUpdatePedalNextAction
-                    )
-                    PedalMappingRow(
-                        label = stringResource(R.string.settings_pedal_prev),
-                        selected = settings.pedalPrevAction,
-                        onSelect = onUpdatePedalPrevAction
-                    )
-                    PedalMappingRow(
-                        label = stringResource(R.string.settings_pedal_center),
-                        selected = settings.pedalCenterAction,
-                        onSelect = onUpdatePedalCenterAction
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PedalTileButton(
+                            keyLabel = stringResource(R.string.settings_pedal_prev),
+                            selected = settings.pedalPrevAction,
+                            onSelect = onUpdatePedalPrevAction,
+                            modifier = Modifier.weight(1f)
+                        )
+                        PedalTileButton(
+                            keyLabel = stringResource(R.string.settings_pedal_center),
+                            selected = settings.pedalCenterAction,
+                            onSelect = onUpdatePedalCenterAction,
+                            modifier = Modifier.weight(1f)
+                        )
+                        PedalTileButton(
+                            keyLabel = stringResource(R.string.settings_pedal_next),
+                            selected = settings.pedalNextAction,
+                            onSelect = onUpdatePedalNextAction,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
 
@@ -687,25 +715,69 @@ fun SettingsScreen(
                 }
             }
 
-            // 7. Langue in-app
+            // 7. Langue in-app (grille compacte avec drapeaux vectoriels XML officiels)
             item {
                 SettingsSectionCard(title = stringResource(R.string.settings_section_language)) {
                     val langs = listOf(
-                        "" to "SYS",
-                        "fr" to "FR",
-                        "en" to "EN",
-                        "de" to "DE",
-                        "es" to "ES",
-                        "pt" to "PT"
+                        Triple("", "SYS", null),
+                        Triple("fr", "FR", R.drawable.ic_flag_fr),
+                        Triple("en", "EN", R.drawable.ic_flag_gb),
+                        Triple("de", "DE", R.drawable.ic_flag_de),
+                        Triple("es", "ES", R.drawable.ic_flag_es),
+                        Triple("pt", "PT", R.drawable.ic_flag_pt)
                     )
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        langs.forEachIndexed { idx, (tag, code) ->
-                            SegmentedButton(
-                                selected = settings.languageTag.equals(tag, ignoreCase = true),
-                                onClick = { onUpdateLanguageTag(tag) },
-                                shape = SegmentedButtonDefaults.itemShape(idx, langs.size)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        langs.chunked(3).forEach { rowItems ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(code, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                rowItems.forEach { (tag, code, flagRes) ->
+                                    val isSelected = settings.languageTag.equals(tag, ignoreCase = true)
+                                    Surface(
+                                        onClick = { onUpdateLanguageTag(tag) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                            alpha = if (isSelected) 0.7f else 0.35f
+                                        ),
+                                        border = BorderStroke(
+                                            width = if (isSelected) 1.5.dp else 1.dp,
+                                            color = if (isSelected) OstinaColors.Limetine else MaterialTheme.colorScheme.outlineVariant
+                                        ),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            if (flagRes != null) {
+                                                androidx.compose.foundation.Image(
+                                                    painter = androidx.compose.ui.res.painterResource(flagRes),
+                                                    contentDescription = code,
+                                                    modifier = Modifier
+                                                        .size(width = 22.dp, height = 15.dp)
+                                                        .clip(RoundedCornerShape(2.dp))
+                                                )
+                                            } else {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Language,
+                                                    contentDescription = code,
+                                                    tint = if (isSelected) OstinaColors.Limetine else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                            Text(
+                                                text = code,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isSelected) OstinaColors.Limetine else MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -1027,31 +1099,89 @@ private fun ExternalLinkPill(
 }
 
 @Composable
-private fun PedalMappingRow(
-    label: String,
+private fun PedalTileButton(
+    keyLabel: String,
     selected: PedalAction,
-    onSelect: (PedalAction) -> Unit
+    onSelect: (PedalAction) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            val items = listOf(
-                PedalAction.PREVIOUS_PAGE_OR_SCORE to R.string.settings_pedal_action_prev,
-                PedalAction.TOGGLE_PLAY_PAUSE to R.string.settings_pedal_action_play,
-                PedalAction.NEXT_PAGE_OR_SCORE to R.string.settings_pedal_action_next
-            )
-            items.forEachIndexed { idx, (action, res) ->
-                SegmentedButton(
-                    selected = selected == action,
-                    onClick = { onSelect(action) },
-                    shape = SegmentedButtonDefaults.itemShape(idx, items.size)
-                ) {
-                    Text(stringResource(res), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+    var menuExpanded by remember { mutableStateOf(false) }
+    val actions = listOf(
+        PedalAction.PREVIOUS_PAGE_OR_SCORE to R.string.settings_pedal_action_prev,
+        PedalAction.TOGGLE_PLAY_PAUSE to R.string.settings_pedal_action_play,
+        PedalAction.NEXT_PAGE_OR_SCORE to R.string.settings_pedal_action_next
+    )
+    fun iconFor(action: PedalAction) = when (action) {
+        PedalAction.PREVIOUS_PAGE_OR_SCORE -> Icons.Rounded.SkipPrevious
+        PedalAction.TOGGLE_PLAY_PAUSE -> Icons.Rounded.PlayArrow
+        PedalAction.NEXT_PAGE_OR_SCORE -> Icons.Rounded.SkipNext
+    }
+    val selectedLabelRes = actions.firstOrNull { it.first == selected }?.second ?: R.string.settings_pedal_action_play
+
+    Box(modifier = modifier) {
+        Surface(
+            onClick = { menuExpanded = true },
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = iconFor(selected),
+                    contentDescription = null,
+                    tint = OstinaColors.Limetine,
+                    modifier = Modifier.size(26.dp)
+                )
+                Text(
+                    text = keyLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = stringResource(selectedLabelRes),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false }
+        ) {
+            actions.forEach { (action, res) ->
+                val isCurrent = action == selected
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = stringResource(res),
+                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
+                            color = if (isCurrent) OstinaColors.Limetine else MaterialTheme.colorScheme.onSurface
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = iconFor(action),
+                            contentDescription = null,
+                            tint = if (isCurrent) OstinaColors.Limetine else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
+                    onClick = {
+                        onSelect(action)
+                        menuExpanded = false
+                    }
+                )
             }
         }
     }

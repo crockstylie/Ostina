@@ -1330,13 +1330,46 @@
   };
 
   emitStage("INITIALIZING_ENGINE", "boot");
+  var initBooted = false;
+  var initPollTimer = null;
+
+  function tryBootVerovio() {
+    if (initBooted || toolkit) return;
+    initBooted = true;
+    if (initPollTimer) {
+      clearInterval(initPollTimer);
+      initPollTimer = null;
+    }
+    yieldFrame(initVerovio);
+  }
+
+  function isVerovioRuntimeReady() {
+    return !!(window.verovio && window.verovio.module &&
+      (window.verovio.module.calledRun || window.verovio.module.asm));
+  }
+
   if (window.verovio && window.verovio.module) {
-    if (window.verovio.module.calledRun) {
-      yieldFrame(initVerovio);
+    if (isVerovioRuntimeReady()) {
+      tryBootVerovio();
     } else {
+      var prevInit = window.verovio.module.onRuntimeInitialized;
       window.verovio.module.onRuntimeInitialized = function () {
-        yieldFrame(initVerovio);
+        if (typeof prevInit === "function") {
+          try { prevInit(); } catch (_e) {}
+        }
+        tryBootVerovio();
       };
+      // Filet de sécurité si onRuntimeInitialized a déjà tiré ou tarde après un gros conducteur
+      var pollCount = 0;
+      initPollTimer = setInterval(function () {
+        pollCount++;
+        if (isVerovioRuntimeReady() || (window.verovio && typeof window.verovio.toolkit === "function" && pollCount >= 4)) {
+          tryBootVerovio();
+        } else if (pollCount >= 100) {
+          clearInterval(initPollTimer);
+          initPollTimer = null;
+        }
+      }, 150);
     }
   } else {
     if (window.OstinaBridge && window.OstinaBridge.onRenderError) {

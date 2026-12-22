@@ -344,4 +344,5 @@
     <string name="reader_rewind_start">Back to start</string>
     <string name="reader_fullscreen_enter">Fullscreen</string>
     <string name="reader_fullscreen_exit">Exit fullscreen</string>
+    <string name="metronome_latency_title">Adjust latency</string>
 </resources>

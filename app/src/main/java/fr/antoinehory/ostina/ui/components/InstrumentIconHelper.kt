@@ -74,12 +74,55 @@ fun ScoreTrackInfo.resolveIconRes(): Int {
     ) {
         return R.drawable.ic_inst_percussion
     }
+    if (lowerName.contains("banjo") ||
+        lowerName.contains("ukulele") ||
+        lowerName.contains("mandolin") ||
+        lowerName.contains("guit")
+    ) {
+        return R.drawable.ic_inst_guitar
+    }
     return InstrumentCatalog.autoDetectSourceInstrument(
         partName = name,
         clefSign = clefSign,
         clefLine = clefLine,
         midiProgram = midiProgram
     ).iconRes()
+}
+
+/**
+ * Résout l'icône d'un programme General MIDI (`0..127`) choisi manuellement dans le Mixer.
+ */
+@DrawableRes
+fun resolveIconResForGmProgram(midiProgram: Int): Int = when (midiProgram) {
+    in 0..7 -> R.drawable.ic_inst_piano
+    in 8..15 -> R.drawable.ic_inst_percussion
+    in 16..23 -> R.drawable.ic_inst_accordion
+    in 24..31 -> R.drawable.ic_inst_guitar
+    in 32..39 -> R.drawable.ic_inst_cello
+    40 -> R.drawable.ic_inst_violin
+    41 -> R.drawable.ic_inst_viola
+    42, 43 -> R.drawable.ic_inst_cello
+    in 44..46 -> R.drawable.ic_inst_violin
+    47 -> R.drawable.ic_inst_percussion
+    in 48..51 -> R.drawable.ic_inst_violin
+    in 52..55 -> R.drawable.ic_inst_voice_soprano
+    56, 59 -> R.drawable.ic_inst_trumpet
+    57 -> R.drawable.ic_inst_trombone
+    58 -> R.drawable.ic_inst_tuba
+    60 -> R.drawable.ic_inst_horn
+    in 61..63 -> R.drawable.ic_inst_saxhorn
+    64 -> R.drawable.ic_inst_sax_soprano
+    65, 66 -> R.drawable.ic_inst_sax_alto
+    67 -> R.drawable.ic_inst_sax_baritone
+    68, 69 -> R.drawable.ic_inst_oboe
+    70 -> R.drawable.ic_inst_bassoon
+    71 -> R.drawable.ic_inst_clarinet
+    72, 73 -> R.drawable.ic_inst_flute
+    in 74..79 -> R.drawable.ic_inst_recorder
+    105 -> R.drawable.ic_inst_guitar
+    109 -> R.drawable.ic_inst_bagpipe
+    in 112..119 -> R.drawable.ic_inst_percussion
+    else -> R.drawable.ic_inst_piano
 }
 
 /**

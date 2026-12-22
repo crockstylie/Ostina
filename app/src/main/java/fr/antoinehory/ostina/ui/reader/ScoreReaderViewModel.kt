@@ -867,10 +867,33 @@ class ScoreReaderViewModel(
         schedulePresetSave()
     }
 
+    /**
+     * Solo mécanique :
+     * - Activer Solo sur une piste mute mécaniquement toutes les autres pistes (et démute celle-ci).
+     * - Recliquer sur Solo quitte le mode Solo et démute mécaniquement toutes les pistes.
+     */
     fun onTrackSoloToggled(trackIndex: Int) {
-        val nextFocus = MixerGainCalculator.toggleSoloState(_uiState.value.focusMode, trackIndex)
-        _uiState.update { it.copy(focusMode = nextFocus) }
-        pushMixerToAudio(_uiState.value.trackMixerStates, nextFocus)
+        val currentFocus = _uiState.value.focusMode
+        val isAlreadySoloed = currentFocus is FocusModeState.Solo && currentFocus.trackIndex == trackIndex
+        val nextFocus = if (isAlreadySoloed) {
+            FocusModeState.None
+        } else {
+            FocusModeState.Solo(trackIndex)
+        }
+        val updatedStates = _uiState.value.trackMixerStates.map { st ->
+            if (isAlreadySoloed) {
+                st.copy(muted = false)
+            } else {
+                st.copy(muted = st.trackIndex != trackIndex)
+            }
+        }
+        _uiState.update {
+            it.copy(
+                focusMode = nextFocus,
+                trackMixerStates = updatedStates
+            )
+        }
+        pushMixerToAudio(updatedStates, nextFocus)
     }
 
     fun setFocusDuckDb(duckDb: Float) {

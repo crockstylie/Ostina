@@ -29,10 +29,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -97,7 +99,9 @@ fun MetronomeScreen(
     onVolumeChanged: (Float) -> Unit,
     onSoundsChanged: (accentKey: Int, beatKey: Int) -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    audioSyncOffsetMs: Int = 0,
+    onAudioSyncOffsetChanged: (Int) -> Unit = {}
 ) {
     var bpm by remember { mutableIntStateOf(initialBpm.coerceIn(30, 260)) }
     var volume by remember { mutableStateOf(initialVolume.coerceIn(0f, 1f)) }
@@ -108,6 +112,7 @@ fun MetronomeScreen(
     var activeBeat by remember { mutableIntStateOf(0) }
     var pickingAccentSound by remember { mutableStateOf<Boolean?>(null) }
     var showAllGm by remember { mutableStateOf(false) }
+    var showLatencyDialog by remember { mutableStateOf(false) }
 
     // 0 = muet, 1 = normal, 2 = accentué
     val beatModes = remember(beatsPerBar) {
@@ -151,16 +156,29 @@ fun MetronomeScreen(
         audioEngine.setMetronomeSounds(accentSoundKey, beatSoundKey)
     }
 
-    // Lecture sans verrou de la pastille de temps active (60 fps natif)
-    LaunchedEffect(isRunning) {
+    // Lecture sans verrou de la pastille de temps active + compensation latence Bluetooth (ex. JBL A2DP)
+    LaunchedEffect(isRunning, audioSyncOffsetMs) {
         if (!isRunning) {
             activeBeat = 0
             return@LaunchedEffect
         }
+        val extraDelayNs = kotlin.math.max(0L, -audioSyncOffsetMs.toLong()) * 1_000_000L
+        val pendingQueue = ArrayDeque<Pair<Long, Int>>()
+        var lastRawBeat = -1
         while (true) {
-            withFrameNanos {
-                val b = audioEngine.currentStandaloneBeat
-                if (b != activeBeat) activeBeat = b
+            withFrameNanos { frameNs ->
+                val rawBeat = audioEngine.currentStandaloneBeat
+                if (extraDelayNs <= 0L) {
+                    if (rawBeat != activeBeat) activeBeat = rawBeat
+                } else {
+                    if (rawBeat != lastRawBeat) {
+                        lastRawBeat = rawBeat
+                        pendingQueue.addLast((frameNs + extraDelayNs) to rawBeat)
+                    }
+                    while (pendingQueue.isNotEmpty() && pendingQueue.first().first <= frameNs) {
+                        activeBeat = pendingQueue.removeFirst().second
+                    }
+                }
             }
         }
     }
@@ -171,10 +189,14 @@ fun MetronomeScreen(
         label = "bpmPulse"
     )
 
+    Surface(
+        color = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground,
+        modifier = modifier.fillMaxSize()
+    ) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
@@ -182,7 +204,7 @@ fun MetronomeScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        // En-tête
+        // En-tête (bouton retour + titre avec contraste garanti en mode sombre)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -194,15 +216,23 @@ fun MetronomeScreen(
             }) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = stringResource(R.string.back)
+                    contentDescription = stringResource(R.string.back),
+                    tint = MaterialTheme.colorScheme.onBackground
                 )
             }
             Text(
                 text = stringResource(R.string.metronome_title),
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
             )
-            Spacer(modifier = Modifier.size(48.dp))
+            IconButton(onClick = { showLatencyDialog = true }) {
+                Icon(
+                    imageVector = Icons.Rounded.Bluetooth,
+                    contentDescription = stringResource(R.string.metronome_latency_title),
+                    tint = if (audioSyncOffsetMs != 0) OstinaColors.Limetine else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
 
         // Pastilles de temps animées (tap = cycle Accentué / Normal / Muet)
@@ -488,6 +518,69 @@ fun MetronomeScreen(
             }
         }
         Spacer(modifier = Modifier.height(16.dp))
+    }
+    }
+
+    // Petite modale de réglage de la latence Bluetooth à 4 crans
+    if (showLatencyDialog) {
+        val presets = listOf(0, -120, -180, -240)
+        val currentStep = presets.indices.minByOrNull {
+            kotlin.math.abs(presets[it] - audioSyncOffsetMs)
+        } ?: 0
+        AlertDialog(
+            onDismissRequest = { showLatencyDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = {
+                Text(
+                    text = stringResource(R.string.metronome_latency_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = if (presets[currentStep] == 0) "0 ms" else "${presets[currentStep]} ms",
+                        style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.Bold,
+                        color = OstinaColors.Limetine,
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    )
+                    Slider(
+                        value = currentStep.toFloat(),
+                        onValueChange = { raw ->
+                            val idx = raw.roundToInt().coerceIn(0, presets.lastIndex)
+                            onAudioSyncOffsetChanged(presets[idx])
+                        },
+                        valueRange = 0f..3f,
+                        steps = 2,
+                        colors = SliderDefaults.colors(
+                            thumbColor = OstinaColors.Limetine,
+                            activeTrackColor = OstinaColors.Limetine,
+                            inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
+                        )
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        presets.forEachIndexed { idx, value ->
+                            Text(
+                                text = if (value == 0) "0" else "$value",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = if (idx == currentStep) FontWeight.Bold else FontWeight.Normal,
+                                color = if (idx == currentStep) OstinaColors.Limetine else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLatencyDialog = false }) {
+                    Text(text = stringResource(R.string.close), color = OstinaColors.Limetine)
+                }
+            }
+        )
     }
 
     // BottomSheet de choix du son batterie GM avec pré-écoute instantanée

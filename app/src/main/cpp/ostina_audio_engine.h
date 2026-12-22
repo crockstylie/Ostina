@@ -205,6 +205,16 @@ private:
     std::atomic<int32_t> currentStandaloneSubBeat_{0};
     double standaloneAccumMs_ = 0.0;
     int standaloneSubStep_ = 0;
+    int64_t standaloneFramesRendered_ = 0;
+    struct PendingBeatDisplay {
+        int64_t displayAtFrame = 0;
+        int32_t beatIdx = 0;
+        int32_t subIdx = 0;
+    };
+    static constexpr int kBeatQueueCap = 16;
+    std::array<PendingBeatDisplay, kBeatQueueCap> beatDisplayQueue_{};
+    int beatQueueHead_ = 0;
+    int beatQueueTail_ = 0;
 
     double currentBpm_ = 120.0;
     int currentTimeSigNum_ = 4;

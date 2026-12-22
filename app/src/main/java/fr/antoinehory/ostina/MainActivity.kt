@@ -420,7 +420,11 @@ class MainActivity : ComponentActivity() {
                         onSoundsChanged = { accent, beat ->
                             lifecycleScope.launch { preferences.updateMetronomeSounds(accent, beat) }
                         },
-                        onBack = { showMetronome = false }
+                        onBack = { showMetronome = false },
+                        audioSyncOffsetMs = settings.audioSyncOffsetMs,
+                        onAudioSyncOffsetChanged = { offset ->
+                            lifecycleScope.launch { preferences.updateAudioSyncOffsetMs(offset) }
+                        }
                     )
                 } else if (showInfo) {
                     BackHandler { showInfo = false }

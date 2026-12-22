@@ -342,4 +342,5 @@
     <string name="reader_rewind_start">Zum Anfang</string>
     <string name="reader_fullscreen_enter">Vollbild</string>
     <string name="reader_fullscreen_exit">Vollbild beenden</string>
+    <string name="metronome_latency_title">Latenz anpassen</string>
 </resources>

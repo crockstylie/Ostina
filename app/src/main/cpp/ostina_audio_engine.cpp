@@ -694,6 +694,9 @@ void OstinaAudioEngine::startStandaloneMetronome(int bpm, int beatsPerBar, int b
     }
     standaloneAccumMs_ = 1e9; // fire beat 0 immediately on first callback
     standaloneSubStep_ = 0;
+    standaloneFramesRendered_ = 0;
+    beatQueueHead_ = 0;
+    beatQueueTail_ = 0;
     currentStandaloneBeat_.store(0, std::memory_order_relaxed);
     currentStandaloneSubBeat_.store(0, std::memory_order_relaxed);
     standaloneActive_.store(true, std::memory_order_release);
@@ -862,8 +865,21 @@ void OstinaAudioEngine::renderBlock(float* outInterleaved, int32_t numFrames) {
                 const int beatIdx = curStep / subDiv;
                 const int subIdx = curStep % subDiv;
                 const int mode = standaloneBeatModes_[beatIdx].load(std::memory_order_relaxed);
-                currentStandaloneBeat_.store(beatIdx, std::memory_order_relaxed);
-                currentStandaloneSubBeat_.store(subIdx, std::memory_order_relaxed);
+                // Compense la latence réelle du buffer AAudio (ex. ~325 ms) pour que la pastille 1
+                // s'allume au moment exact où le son 1 sort du haut-parleur.
+                const int64_t delayFrames = (bufferSizeFrames_ > 0) ? static_cast<int64_t>(bufferSizeFrames_) : 0;
+                const int nextTail = (beatQueueTail_ + 1) % kBeatQueueCap;
+                if (nextTail != beatQueueHead_) {
+                    beatDisplayQueue_[beatQueueTail_] = PendingBeatDisplay{
+                        standaloneFramesRendered_ + delayFrames,
+                        beatIdx,
+                        subIdx
+                    };
+                    beatQueueTail_ = nextTail;
+                } else {
+                    currentStandaloneBeat_.store(beatIdx, std::memory_order_relaxed);
+                    currentStandaloneSubBeat_.store(subIdx, std::memory_order_relaxed);
+                }
                 if (mode > 0) {
                     if (subIdx == 0) {
                         const bool isAccent = (mode == 2);
@@ -873,6 +889,14 @@ void OstinaAudioEngine::renderBlock(float* outInterleaved, int32_t numFrames) {
                     }
                 }
                 standaloneSubStep_ = (curStep + 1) % totalSubSteps;
+            }
+            standaloneFramesRendered_ += chunkFrames;
+            while (beatQueueHead_ != beatQueueTail_ &&
+                   beatDisplayQueue_[beatQueueHead_].displayAtFrame <= standaloneFramesRendered_) {
+                const auto& item = beatDisplayQueue_[beatQueueHead_];
+                currentStandaloneBeat_.store(item.beatIdx, std::memory_order_relaxed);
+                currentStandaloneSubBeat_.store(item.subIdx, std::memory_order_relaxed);
+                beatQueueHead_ = (beatQueueHead_ + 1) % kBeatQueueCap;
             }
         } else if (playing && !song_.events.empty()) {
             const double chunkMs = (static_cast<double>(chunkFrames) * 1000.0) /

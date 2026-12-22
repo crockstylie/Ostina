@@ -1,6 +1,8 @@
 # ROADMAP.md — Suivi d'Avancement du Projet (6 Lots V1 + Annexes V2/V3) — Ostina
 
 > L'agent IA doit consulter ce fichier avant chaque session, proposer **3 à 5 suggestions** avant d'entamer un nouveau Lot, et ne jamais démarrer le Lot `N+1` avant validation complète des tests unitaires et de la checklist du Lot `N`.
+>
+> **Référentiel UX/UI pour les Lots 3 à 6 :** [`docs/UI_UX_SPEC.md`](./UI_UX_SPEC.md) et prototype interactif [`docs/UI_UX_PROTOTYPE.html`](./UI_UX_PROTOTYPE.html).
 
 Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
 
@@ -47,22 +49,33 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
   - `MixerSheet` (BottomSheet ergonomique avec gros bouton Focus Limetine en 1 clic par piste) et `LoopBarOverlay` / `LoopSheet`
 - [x] Gestion des **SoundFonts personnalisées (`.sf2`)** (`SoundFontStorage.kt`) :
   - Import via SAF + validation binaire RIFF `sfbk` sur `Dispatchers.IO` + stockage privé + sélection / retour défaut
-- [x] Gestion `AudioFocus` (pause sur appel) & tests unitaires JVM (`MixerGainCalculatorTest` vérifiant la constance énergétique de 1 à 16 pistes, `LoopControllerTest`, `SoundFontValidatorTest` — **33/33 verts**)
+- [x] Gestion `AudioFocus` (pause sur appel), garde-fous C++17 clôturés (`midiProgramOverride` préservé sur seek/boucle, `Count-in` & métronome calés sur la signature rythmique SMF `0x58`, noms `MTrk` + `staffCount` piano 2 portées alignés 0-based dans `MixerSheet`), build `:app:assembleRelease` R8 vert & tests unitaires JVM (**36/36 verts**)
 
 ---
 
-## Lot 3 : Transposition Helper Organologique & Contrôle de Tessiture
+## Lot 3 : Correctif Reprises/Voltas (1./2.), Transposition Helper Organologique & Contrôle de Tessiture
+- [ ] **Correctif prioritaire — Reprises & Crochets de reprise (Voltas `1.` / `2.`)** (`ADR-017`) :
+  - Support complet des crochets de reprise dans `ScoreMeasure` (`endingStartNumber`, `endingStopType`, `endingText`), `MuseScoreParser` (`<Spanner type="Volta">` MS3/MS4 au lieu du warning `VOLTA_APPROX`), `MusicXmlParser` (`<barline><ending>`) et `MusicXmlSerializer` (`<barline><ending type="start|stop|discontinue" number="..."/>`)
+  - Séparation propre dans Verovio (`index.html` & `VerovioViewportEngine`) entre la **gravure SVG compacte** (non dépliée, barres `|: :|` et crochets `1.`/`2.` visibles) et la **timeline audio MIDI + `timemap` déroulée** (reprises exécutées + saut automatique des mesures de la boîte `1.` au 2e passage vers la boîte `2.`, y compris voltas multi-mesures)
+  - Dédoublonnage des index de mesures gravées (`measureIndexToId` / `measureStartTimesMs`) afin que le Tap-to-Seek et les boucles A/B restent alignés sur les numéros de mesures imprimés tandis que le curseur Limetine suit fidèlement chaque passage (y compris le retour en arrière et le saut de la boîte `1.`)
+  - Tests unitaires JVM dédiés (`RepeatVoltaPlaybackTest` / non-régression `.musicxml` & `.mscx`/`.mscz` avec boîte `1.` de 2 mesures + boîte `2.`)
 - [ ] Implémentation du catalogue organologique pur Kotlin (`domain/music/InstrumentCatalog.kt`) :
   - Cuivres (Tuba Ut, Tuba Sib, Euphonium Sib clé de Sol & clé de Fa Ut, Trompette Sib/Ut, Cor Fa, Saxhorn Mib, Trombone), Bois (Clarinette Sib, Saxophones Soprano/Alto/Ténor/Baryton, Flûte traversière, Flûtes à bec Soprano/Sopranino/Alto, Hautbois, Basson), Cordes, Accordéon diatonique, Guitare, Voix SATB
   - Définition exacte pour chaque instrument : `writtenOffsetSemitones`, `writtenOffsetDiatonic`, `defaultClef`, `comfortRangeMidi`, `extremeRangeMidi`
-- [ ] Implémentation de `MusicXmlTransposer.kt` & `PitchMath.kt` :
-  - Mode libre (`-12..+12` demi-tons) et mode **Instrument Helper** (« Partition écrite pour X → Je joue sur Y »)
-  - Recalcul des hauteurs, altérations accidentelles, armure (`<key><fifths>`) normalisée enharmoniquement sur le cercle des quintes (`[-6, +6]`) et changement de clé (`<clef>`)
-  - `TessituraReport` : pourcentage et repérage des notes hors zone confortable/extrême + calcul automatique de la recommandation `±8va`
-- [ ] `TransposeSheet` (BottomSheet clair et rapide) :
-  - Recherche rapide d'instrument, favoris « Mes instruments », aperçu armure/clé avant-après, jauge de tessiture visuelle et bouton **`±8va` en 1 tap**
-  - Mise à jour instantanée du MusicXML dans `ScoreViewportEngine` et `ScoreAudioEngine` (avec mémorisation dans le `PracticePreset` de la partition)
-- [ ] Tests unitaires JVM exhaustifs (`InstrumentCatalogTest`, `MusicXmlTransposerTest` incluant *Tuba Ut → Euphonium Sib Clé de Sol*, normalisation enharmonique `Si maj +2 → Réb maj`, altérations accidentelles et `TessituraReportTest`)
+  - Auto-détection de l'instrument source probable à partir des métadonnées de la piste (`<part-name>`, `<transpose>`, `<clef>`, programme MIDI)
+- [ ] Implémentation de `MusicXmlTransposer.kt` & `PitchMath.kt` (`ADR-016`) :
+  - **Double mode** :
+    - **Mode Instrument (par piste, pré-ciblée sur la piste en Focus)** : adapte l'écriture de la piste (`<pitch>`, `<key>`, `<clef>`, `<transpose>`) tout en maintenant les **sons réels (concert)** dans le MIDI généré pour rester juste avec le reste de l'ensemble
+    - **Mode Global (tonalité du morceau, `-12..+12` demi-tons)** : transpose toutes les pistes mélodiques (gravure + audio), avec exclusion automatique des pistes de percussion (`<unpitched>`)
+  - Transformation **MusicXML *in-place* (DOM sans perte)** préservant 100 % de la richesse graphique Verovio (nuances, liaisons, doigtés, paroles, mise en page) et transposant également les grilles d'accords chiffrés (`<harmony><root>` / `<bass>`)
+  - Normalisation enharmonique sur le cercle des quintes (`[-6, +6]`) avec préférence optionnelle **`Auto | ♯ | ♭`** (arbitrage `Fa#`/`Solb` et ensembles fanfare/harmonie) + recalcul rigoureux des altérations accidentelles par mesure et par octave
+  - `TessituraReport` enrichi : plage réelle en sons réels (ex. `Fa1–Sib3`), pourcentages Confort / Tendu / Hors tessiture, liste des premières mesures problématiques (ex. `M.12, M.28`) et calcul automatique de la recommandation `±8va`
+- [ ] `TransposeSheet` (BottomSheet **max ~65 % hauteur**, aligné [`UI_UX_SPEC.md`](./UI_UX_SPEC.md) §2.6) :
+  - Sélecteur d'onglets **`Assistant Instrument` | `Demi-tons (±12)`** (slider `-12..+12` + bouton *Remettre à 0*), recherche rapide d'instrument, favoris « Mes instruments », instrument source pré-détecté
+  - **Carte résumé instantané** (`Clé Fa → Sol • +14 demi-tons • Armure Sib (-2) → Do (0)`), choix enharmonique `Auto | ♯ | ♭`
+  - **Jauge visuelle de tessiture** (plage confortable vs plage réelle) : encart Ambre (`#F59E0B`) avec nombre de notes trop graves/aiguës + bouton Limetine pleine largeur **`+8va (Recommandé)`** (ou `-8va`), ou encart Limetine doux **`Tessiture idéale ✓`** avec réinitialisation d'octave discrète
+  - Indicateur Limetine actif dans le dock du lecteur dès qu'une transposition est appliquée, mise à jour instantanée du MusicXML dans `ScoreViewportEngine` et `ScoreAudioEngine` (avec mémorisation dans le `PracticePreset` en Lot 4)
+- [ ] Tests unitaires JVM exhaustifs (`InstrumentCatalogTest`, `MusicXmlTransposerTest` incluant *Tuba Ut → Euphonium Sib Clé de Sol*, préservation des sons réels en mode piste, exclusion percussions, accords `<harmony>`, normalisation enharmonique `Si maj +2 → Réb maj` + `Auto/♯/♭`, altérations accidentelles par mesure et `TessituraReportTest`)
 
 ---
 
@@ -71,9 +84,10 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
   - `ScoreEntity` & `ScoreDao` (métadonnées, chemins fichiers privés, Groupes/Tags, `PracticePreset` JSON sauvegardé automatiquement : mix, focus, tempo, boucles nommées, transposition)
   - `PlaylistEntity`, `PlaylistItemEntity` & `PlaylistDao` (Setlists ordonnées, réorganisation drag & drop / boutons, duplication)
   - `TrustedPeerEntity` & `TrustedPeerDao` (préparé pour Lot 5)
-- [ ] `LibraryScreen` (Accueil) & `PlaylistsScreen` :
-  - Recherche instantanée (titre, compositeur, instruments), filtres par **Groupes/Tags** (*Fanfare*, *Médiéval*, *Perso*…), carte de reprise rapide, import multi-fichiers SAF & gestion des intentions « Ouvrir avec Ostina »
-  - Enchaînement pupitre sur une Setlist (navigation morceau précédent/suivant fluide depuis `ScoreReaderScreen`)
+- [ ] Navigation basse épurée à **3 onglets max** (`LIBRARY` / `PLAYLISTS` / `NEARBY`) + `LibraryScreen` (Accueil) & `PlaylistsScreen` (alignés [`UI_UX_SPEC.md`](./UI_UX_SPEC.md) §2.1–2.3) :
+  - `LibraryScreen` : en-tête avec logo vectoriel Double Croissant + compteur tabulaire (accès `SettingsScreen` / `InfoScreen`), recherche instantanée (titre, compositeur, instruments), puces de filtres par **Groupes/Tags** (*Tous*, *Fanfare*, *Médiéval*, *Perso*…), carte Hero « Reprendre la répétition » (`Mes. X / Y` + barre de progression Limetine), liste avec pastilles de presets mémorisés, FAB étendu `＋ Importer` (SAF multi-formats & « Ouvrir avec Ostina »)
+  - `PlaylistsScreen` : bouton pilule `＋ Nouvelle`, cartes Setlist avec badge de groupe, compteur tabulaire (`X morceaux • ~Y min`), aperçu des 3 premiers titres, réorganisation drag & drop / boutons, et CTA pleine largeur **« Lancer sur pupitre → »** (enchaînement fluide depuis `ScoreReaderScreen`)
+- [ ] Alignement visuel `ScoreReaderScreen` & `MixerSheet` sur le référentiel UX/UI (§2.4–2.5) : barre haute `48.dp` (Papier/Nuit + verrou anti-touche), ~80 % partition SVG, bandeau boucle active + mini tiroir Tempo (`25..200 %`, Métronome, Décompte `0|1|2`), dock inférieur 1 main (5 emplacements dont Play/Pause rond Limetine `48.dp`), `MixerSheet` plafonné à **~62 % hauteur** (cycle Focus 3 états `FOCUS` / `SOLO` / `Normal`)
 - [ ] Export / Import de **paquets portables `.ostina`** (`ScoreFileStorage.kt`, `OstinaPackageManifest.kt`) :
   - Export ZIP d'une partition (+ presets) ou d'une Setlist complète via la feuille de partage système, import sécurisé avec protection Zip Slip
 - [ ] Confort Pupitre & Scène :
@@ -92,8 +106,10 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
   - `NearbyProtocol` (`@Serializable`), `NearbyTransport` (`Strategy.P2P_STAR`, `fr.antoinehory.ostina.nearby.v1`), `InMemoryNearbyTransport` (loopback JVM)
   - `NearbySessionController` autoritaire : salons **Ouvert** ou **Privé (PIN Limetine 4 chiffres)**, droits **Lecture seule (Chef)** ou **Collaboratif (Écriture)**, transfert de partitions/setlists `.ostina` avec barre de progression (`Payload.fromFile`), **Synchro Pupitre** (morceau actif, mesure, boucle A/B, tempo) et résilience aux micro-déconnexions
   - Carnet local d'**Amis de confiance** (`TrustedPeerEntity`) pour approuver en 1 tap les musiciens habituels
-- [ ] `NearbyLobbyScreen` & intégration `ScoreReaderScreen` / `PlaylistsScreen` :
-  - Onglets *Créer un pupitre* / *Rejoindre*, affichage PIN géant Limetine, bascule Lecture seule ↔ Collaboratif, envoi rapide d'une partition ou Setlist, bandeau discret « Synchronisé avec [Chef] »
+- [ ] `NearbyLobbyScreen` & intégration `ScoreReaderScreen` / `PlaylistsScreen` (aligné [`UI_UX_SPEC.md`](./UI_UX_SPEC.md) §2.7) :
+  - En-tête *Pupitre Local* + badge Limetine `100 % Hors-ligne • Nearby P2P`, switch segmenté **`Créer un pupitre` | `Rejoindre`**
+  - Carte Code PIN géant Limetine tabulaire (`4 8 2 1`) + bascule rapide `🔒 Privé (PIN)` / `🔓 Ouvert`
+  - Sélecteur **`Chef (Lecture seule)`** vs **`Collaboratif (Écriture)`**, switch **Synchro Pupitre** (bandeau discret « Synchronisé avec [Chef] » dans le lecteur), liste des musiciens connectés avec badge `Ami de confiance ✓` (Room) et CTA bas pleine largeur **« Partager la setlist (`.ostina`) »**
 - [ ] Tests unitaires JVM de protocole (`NearbyProtocolTest`) et loopback bout en bout hôte ↔ 2 clients (`NearbyLoopbackTest`) + vérification `:app:assembleRelease`
 
 ---
@@ -104,7 +120,7 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
 - [ ] `InfoScreen` (aligné standard développeur Antoine « Crock » Hory) :
   - Liens `antoinehory.fr`, `contact@antoinehory.fr`, soutien PayPal (`paypal.me/kuroku`), notation 5 ⭐ Play Store (`fr.antoinehory.ostina`), catalogue `pub:Crock`, 6 icônes vectorielles XML réseaux sociaux, version dynamique, résumé confidentialité **100 % offline**, mention licence **GNU GPLv3** & crédits open source (Verovio LGPLv3, TinySoundFont MIT, TinyMidiLoader ZLIB, `TimGM6mb.sf2` GPLv2, Plus Jakarta Sans OFL)
 - [ ] Traduction intégrale en **5 langues** : `values/` (EN défaut), `values-fr/`, `values-de/`, `values-es/`, `values-pt/` + `res/xml/locales_config.xml` + `LocaleHelper`
-- [ ] Suite JVM générateur Play Store `app/src/test/.../tools/` + tâche Gradle `./gradlew :app:generatePlayStoreAssets` :
+- [ ] Suite JVM générateur Play Store `app/src/test/.../tools/` + tâche Gradle `./gradlew :app:generatePlayStoreAssets` (basée visuellement sur [`UI_UX_SPEC.md`](./UI_UX_SPEC.md) & [`UI_UX_PROTOTYPE.html`](./UI_UX_PROTOTYPE.html)) :
   - `PlayStoreGraphicsRenderer` : mode préservation des artworks HD + génération de l'icône `512×512`, bannière `1024×500`, **5 screenshots marketing `1080×1920` × 5 langues** (`en-US`, `fr-FR`, `de-DE`, `es-ES`, `pt-PT`) et 5 planches de revue
   - `PlayStoreCopyCatalog` : régénération `PLAY_STORE.md` + `metadata/<locale>/{title,short_description,full_description}.txt` avec assertions strictes (`≤ 30 / ≤ 80 / ≤ 4000`)
   - `ReleaseNotesCatalog` : `RELEASE_NOTES_PLAY_CONSOLE.txt` sur **15 balises locales XML** (`≤ 500` car. / balise)

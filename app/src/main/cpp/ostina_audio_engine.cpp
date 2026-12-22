@@ -79,7 +79,9 @@ void OstinaAudioEngine::preallocateVirtualChannelsLocked() {
     tsf_channel_set_presetnumber(synth_, kMaxVirtualTracks - 1, 0, 0);
     for (int vt = 0; vt < kMaxVirtualTracks; ++vt) {
         const int isDrum = song_.trackIsDrum[vt] ? 1 : 0;
-        const int preset = (midiTrackProgram_[vt] >= 0) ? midiTrackProgram_[vt] : 0;
+        const int overrideProg = trackMix_[vt].programOverride.load(std::memory_order_relaxed);
+        const int baseProg = (midiTrackProgram_[vt] >= 0) ? midiTrackProgram_[vt] : 0;
+        const int preset = (overrideProg >= 0) ? overrideProg : baseProg;
         tsf_channel_set_presetnumber(synth_, vt, preset, isDrum);
         tsf_channel_set_volume(synth_, vt, midiTrackVolume_[vt] * smoothedGain_[vt]);
         const float pan01 = std::clamp((trackMix_[vt].pan.load(std::memory_order_relaxed) + 1.0f) * 0.5f, 0.0f, 1.0f);
@@ -276,6 +278,12 @@ bool OstinaAudioEngine::loadMidi(const uint8_t* data, int size) {
         playheadMs_ = 0.0;
         currentTickDouble_ = 0.0;
         currentBpm_ = 120.0;
+        currentTimeSigNum_ = 4;
+        currentTimeSigDenom_ = 4;
+        countInBeatsRemaining_ = 0;
+        countInBeatIndex_ = 0;
+        countInAccumMs_ = 0.0;
+        pendingCountInArm_.store(false, std::memory_order_release);
         beatAccumMs_ = 0.0;
         beatIndex_ = 0;
         currentTimeMs_.store(0, std::memory_order_relaxed);
@@ -287,6 +295,7 @@ bool OstinaAudioEngine::loadMidi(const uint8_t* data, int size) {
         activeVoices_.store(0, std::memory_order_relaxed);
         midiTrackVolume_.fill(1.0f);
         midiTrackProgram_.fill(0);
+        syncMetaAtPlayhead();
         if (synth_ != nullptr) {
             tsf_note_off_all(synth_);
             tsf_reset(synth_);
@@ -304,16 +313,36 @@ bool OstinaAudioEngine::loadMidi(const uint8_t* data, int size) {
     return true;
 }
 
+std::string OstinaAudioEngine::getMusicalTrackName(int trackIndex) const {
+    if (trackIndex < 0 || trackIndex >= kMaxVirtualTracks) {
+        return {};
+    }
+    return song_.trackNames[trackIndex];
+}
+
+bool OstinaAudioEngine::isMusicalTrackDrum(int trackIndex) const noexcept {
+    if (trackIndex < 0 || trackIndex >= kMaxVirtualTracks) {
+        return false;
+    }
+    return song_.trackIsDrum[trackIndex];
+}
+
 void OstinaAudioEngine::play() {
     std::lock_guard<std::mutex> lock(lifecycleMutex_);
+    const bool wasPlaying = isPlaying_.load(std::memory_order_relaxed);
+    if (!wasPlaying && countInBars_.load(std::memory_order_relaxed) > 0) {
+        pendingCountInArm_.store(true, std::memory_order_release);
+    }
     isPlaying_.store(true, std::memory_order_release);
     if (!ensureStreamStartedLocked()) {
+        pendingCountInArm_.store(false, std::memory_order_release);
         isPlaying_.store(false, std::memory_order_release);
     }
 }
 
 void OstinaAudioEngine::pause() {
     isPlaying_.store(false, std::memory_order_release);
+    pendingCountInArm_.store(false, std::memory_order_release);
     pendingAllNotesOff_.store(true, std::memory_order_release);
     std::lock_guard<std::mutex> lock(lifecycleMutex_);
     if (synth_ != nullptr) {
@@ -325,6 +354,7 @@ void OstinaAudioEngine::pause() {
 
 void OstinaAudioEngine::stop() {
     isPlaying_.store(false, std::memory_order_release);
+    pendingCountInArm_.store(false, std::memory_order_release);
     pendingSeekMs_.store(0, std::memory_order_release);
     pendingAllNotesOff_.store(true, std::memory_order_release);
     currentTimeMs_.store(0, std::memory_order_relaxed);
@@ -442,6 +472,19 @@ void OstinaAudioEngine::applyMidiEvent(const SmfEvent& ev, bool audible) {
         }
         return;
     }
+    if (ev.type == kSmfMetaTimeSignature) {
+        if (ev.data1 >= 1 && ev.data2 >= 1) {
+            const int newNum = static_cast<int>(ev.data1);
+            const int newDenom = static_cast<int>(ev.data2);
+            if (newNum != currentTimeSigNum_ || newDenom != currentTimeSigDenom_) {
+                currentTimeSigNum_ = newNum;
+                currentTimeSigDenom_ = newDenom;
+                beatIndex_ = 0;
+                beatAccumMs_ = 0.0;
+            }
+        }
+        return;
+    }
 
     const int vt = ev.musicalTrack;
     if (vt < 0 || vt >= kMaxVirtualTracks) {
@@ -490,12 +533,35 @@ void OstinaAudioEngine::applyMidiEvent(const SmfEvent& ev, bool audible) {
     }
 }
 
+void OstinaAudioEngine::syncMetaAtPlayhead() noexcept {
+    for (size_t i = eventCursor_; i < song_.events.size() && song_.events[i].timeMs <= playheadMs_ + 1e-6; ++i) {
+        const auto& ev = song_.events[i];
+        if (ev.type == TML_SET_TEMPO && ev.tempoUsPerQuarter > 0) {
+            currentBpm_ = 60000000.0 / static_cast<double>(ev.tempoUsPerQuarter);
+        } else if (ev.type == kSmfMetaTimeSignature && ev.data1 >= 1 && ev.data2 >= 1) {
+            currentTimeSigNum_ = static_cast<int>(ev.data1);
+            currentTimeSigDenom_ = static_cast<int>(ev.data2);
+        }
+    }
+}
+
+double OstinaAudioEngine::currentBeatIntervalMs() const noexcept {
+    const double bpm = std::clamp(currentBpm_, 20.0, 400.0);
+    const double denom = static_cast<double>(std::max(1, currentTimeSigDenom_));
+    return (60000.0 / bpm) * (4.0 / denom);
+}
+
 void OstinaAudioEngine::processSeek(int64_t targetMs) {
     if (synth_ != nullptr) {
         tsf_note_off_all(synth_);
     }
     playheadMs_ = static_cast<double>(std::max<int64_t>(0, targetMs));
     currentBpm_ = 120.0;
+    currentTimeSigNum_ = 4;
+    currentTimeSigDenom_ = 4;
+    countInBeatsRemaining_ = 0;
+    countInBeatIndex_ = 0;
+    countInAccumMs_ = 0.0;
     beatAccumMs_ = 0.0;
     beatIndex_ = 0;
     midiTrackVolume_.fill(1.0f);
@@ -505,25 +571,29 @@ void OstinaAudioEngine::processSeek(int64_t targetMs) {
 
     if (synth_ != nullptr) {
         for (int vt = 0; vt < song_.musicalTrackCount && vt < kMaxVirtualTracks; ++vt) {
-            tsf_channel_set_presetnumber(synth_, vt, 0, song_.trackIsDrum[vt] ? 1 : 0);
+            const int overrideProg = trackMix_[vt].programOverride.load(std::memory_order_relaxed);
+            const int initialProg = (overrideProg >= 0) ? overrideProg : 0;
+            tsf_channel_set_presetnumber(synth_, vt, initialProg, song_.trackIsDrum[vt] ? 1 : 0);
             tsf_channel_set_volume(synth_, vt, smoothedGain_[vt]);
         }
     }
 
-    // Fast-forward non-note state (programs, CCs, pitch bends, tempo) silently to targetMs.
+    // Fast-forward non-note state (programs, CCs, pitch bends, tempo, time signature) silently to targetMs.
     while (eventCursor_ < song_.events.size() && song_.events[eventCursor_].timeMs < playheadMs_) {
         const auto& ev = song_.events[eventCursor_];
         currentTickDouble_ = static_cast<double>(ev.tick);
         applyMidiEvent(ev, false);
         ++eventCursor_;
     }
+    syncMetaAtPlayhead();
 
     currentTimeMs_.store(static_cast<int64_t>(playheadMs_), std::memory_order_relaxed);
     currentTick_.store(static_cast<int64_t>(currentTickDouble_), std::memory_order_relaxed);
 }
 
-void OstinaAudioEngine::triggerMetronomeClick(bool accent) {
-    const float vol = metronomeVolume_.load(std::memory_order_relaxed);
+void OstinaAudioEngine::triggerMetronomeClick(bool accent, bool forceAudible) {
+    const float userVol = metronomeVolume_.load(std::memory_order_relaxed);
+    const float vol = forceAudible ? std::max(userVol, 0.70f) : userVol;
     if (vol <= 0.001f) return;
     clickTotalSamples_ = std::max(1, sampleRate_ / 35);
     clickSamplesRemaining_ = clickTotalSamples_;
@@ -586,6 +656,21 @@ void OstinaAudioEngine::renderBlock(float* outInterleaved, int32_t numFrames) {
     }
 
     const bool playing = isPlaying_.load(std::memory_order_acquire);
+    if (!playing) {
+        countInBeatsRemaining_ = 0;
+        countInAccumMs_ = 0.0;
+    } else if (!song_.events.empty() && pendingCountInArm_.exchange(false, std::memory_order_acq_rel)) {
+        syncMetaAtPlayhead();
+        const int bars = countInBars_.load(std::memory_order_relaxed);
+        if (bars > 0) {
+            const int beatsPerBar = std::max(1, currentTimeSigNum_);
+            countInBeatsRemaining_ = bars * beatsPerBar;
+            countInBeatIndex_ = 0;
+            countInAccumMs_ = 0.0;
+            triggerMetronomeClick(true, true);
+        }
+    }
+
     const float tempo = tempoRatio_.load(std::memory_order_relaxed);
     const int64_t loopStart = loopStartMs_.load(std::memory_order_relaxed);
     const int64_t loopEnd = loopEndMs_.load(std::memory_order_relaxed);
@@ -600,35 +685,60 @@ void OstinaAudioEngine::renderBlock(float* outInterleaved, int32_t numFrames) {
         if (playing && !song_.events.empty()) {
             const double chunkMs = (static_cast<double>(chunkFrames) * 1000.0) /
                 static_cast<double>(sampleRate_) * static_cast<double>(tempo);
-            const double chunkEndMs = playheadMs_ + chunkMs;
 
-            while (eventCursor_ < song_.events.size() && song_.events[eventCursor_].timeMs <= chunkEndMs) {
-                const auto& ev = song_.events[eventCursor_];
-                currentTickDouble_ = static_cast<double>(ev.tick);
-                applyMidiEvent(ev, true);
-                ++eventCursor_;
-            }
-
-            playheadMs_ = chunkEndMs;
-
-            const double beatIntervalMs = 60000.0 / currentBpm_;
-            beatAccumMs_ += chunkMs;
-            if (beatAccumMs_ >= beatIntervalMs) {
-                beatAccumMs_ -= beatIntervalMs;
-                triggerMetronomeClick((beatIndex_ % 4) == 0);
-                ++beatIndex_;
-            }
-
-            if (loopStart >= 0 && loopEnd > loopStart && playheadMs_ >= static_cast<double>(loopEnd)) {
-                processSeek(loopStart);
-            } else if (durMs > 0 && playheadMs_ >= static_cast<double>(durMs) + 1200.0) {
-                isPlaying_.store(false, std::memory_order_release);
-                if (synth_ != nullptr) {
-                    tsf_note_off_all(synth_);
+            if (countInBeatsRemaining_ > 0) {
+                countInAccumMs_ += chunkMs;
+                const double beatMs = currentBeatIntervalMs();
+                if (countInAccumMs_ >= beatMs) {
+                    countInAccumMs_ -= beatMs;
+                    --countInBeatsRemaining_;
+                    ++countInBeatIndex_;
+                    if (countInBeatsRemaining_ > 0) {
+                        triggerMetronomeClick(
+                            (countInBeatIndex_ % std::max(1, currentTimeSigNum_)) == 0,
+                            true
+                        );
+                    } else {
+                        beatAccumMs_ = 0.0;
+                        beatIndex_ = 1;
+                        triggerMetronomeClick(true, false);
+                    }
                 }
-            }
+            } else {
+                if (beatIndex_ == 0 && beatAccumMs_ == 0.0) {
+                    triggerMetronomeClick(true, false);
+                    beatIndex_ = 1;
+                }
+                const double chunkEndMs = playheadMs_ + chunkMs;
 
-            currentTick_.store(static_cast<int64_t>(currentTickDouble_), std::memory_order_relaxed);
+                while (eventCursor_ < song_.events.size() && song_.events[eventCursor_].timeMs <= chunkEndMs) {
+                    const auto& ev = song_.events[eventCursor_];
+                    currentTickDouble_ = static_cast<double>(ev.tick);
+                    applyMidiEvent(ev, true);
+                    ++eventCursor_;
+                }
+
+                playheadMs_ = chunkEndMs;
+
+                const double beatIntervalMs = currentBeatIntervalMs();
+                beatAccumMs_ += chunkMs;
+                if (beatAccumMs_ >= beatIntervalMs) {
+                    beatAccumMs_ -= beatIntervalMs;
+                    triggerMetronomeClick((beatIndex_ % std::max(1, currentTimeSigNum_)) == 0, false);
+                    ++beatIndex_;
+                }
+
+                if (loopStart >= 0 && loopEnd > loopStart && playheadMs_ >= static_cast<double>(loopEnd)) {
+                    processSeek(loopStart);
+                } else if (durMs > 0 && playheadMs_ >= static_cast<double>(durMs) + 1200.0) {
+                    isPlaying_.store(false, std::memory_order_release);
+                    if (synth_ != nullptr) {
+                        tsf_note_off_all(synth_);
+                    }
+                }
+
+                currentTick_.store(static_cast<int64_t>(currentTickDouble_), std::memory_order_relaxed);
+            }
         }
 
         std::memset(scratchBuffer_.data(), 0, static_cast<size_t>(chunkFrames) * kChannelCount * sizeof(float));
@@ -651,39 +761,43 @@ void OstinaAudioEngine::renderBlock(float* outInterleaved, int32_t numFrames) {
     // Compensate real AAudio output latency with EMA smoothing so cursor matches audio heard
     // at the speaker without jumping back to buffer fallback on pause/resume or Bluetooth hiccups.
     if (playing && sampleRate_ > 0) {
-        const double bufferFallbackMs =
-            (static_cast<double>(bufferSizeFrames_) * 1000.0) / static_cast<double>(sampleRate_);
-        bool hasEstimate = hasValidLatencyEstimate_.load(std::memory_order_relaxed);
-        if (!hasEstimate) {
-            smoothedLatencyMs_ = bufferFallbackMs;
-        }
-        if (stream_ != nullptr) {
-            int64_t presentedFrames = 0;
-            int64_t presentedTimeNs = 0;
-            if (AAudioStream_getTimestamp(stream_, CLOCK_MONOTONIC, &presentedFrames, &presentedTimeNs) == AAUDIO_OK &&
-                presentedFrames > 0) {
-                struct timespec ts {};
-                if (clock_gettime(CLOCK_MONOTONIC, &ts) == 0) {
-                    const int64_t nowNs = static_cast<int64_t>(ts.tv_sec) * 1000000000LL + ts.tv_nsec;
-                    const double elapsedSec = std::clamp(static_cast<double>(nowNs - presentedTimeNs) / 1e9, 0.0, 0.5);
-                    const double estPresented = static_cast<double>(presentedFrames) + elapsedSec * static_cast<double>(sampleRate_);
-                    const double written = static_cast<double>(AAudioStream_getFramesWritten(stream_));
-                    const double maxInFlight = std::max(static_cast<double>(bufferCapacityFrames_) * 2.0, static_cast<double>(bufferSizeFrames_));
-                    const double inFlight = std::clamp(written - estPresented, 0.0, maxInFlight);
-                    const double measuredLatencyMs = (inFlight * 1000.0) / static_cast<double>(sampleRate_);
-                    if (!hasEstimate) {
-                        smoothedLatencyMs_ = measuredLatencyMs;
-                        hasValidLatencyEstimate_.store(true, std::memory_order_relaxed);
-                    } else {
-                        constexpr double kLatencyAlpha = 0.12;
-                        smoothedLatencyMs_ += kLatencyAlpha * (measuredLatencyMs - smoothedLatencyMs_);
+        if (countInBeatsRemaining_ > 0) {
+            currentTimeMs_.store(static_cast<int64_t>(std::llround(playheadMs_)), std::memory_order_relaxed);
+        } else {
+            const double bufferFallbackMs =
+                (static_cast<double>(bufferSizeFrames_) * 1000.0) / static_cast<double>(sampleRate_);
+            bool hasEstimate = hasValidLatencyEstimate_.load(std::memory_order_relaxed);
+            if (!hasEstimate) {
+                smoothedLatencyMs_ = bufferFallbackMs;
+            }
+            if (stream_ != nullptr) {
+                int64_t presentedFrames = 0;
+                int64_t presentedTimeNs = 0;
+                if (AAudioStream_getTimestamp(stream_, CLOCK_MONOTONIC, &presentedFrames, &presentedTimeNs) == AAUDIO_OK &&
+                    presentedFrames > 0) {
+                    struct timespec ts {};
+                    if (clock_gettime(CLOCK_MONOTONIC, &ts) == 0) {
+                        const int64_t nowNs = static_cast<int64_t>(ts.tv_sec) * 1000000000LL + ts.tv_nsec;
+                        const double elapsedSec = std::clamp(static_cast<double>(nowNs - presentedTimeNs) / 1e9, 0.0, 0.5);
+                        const double estPresented = static_cast<double>(presentedFrames) + elapsedSec * static_cast<double>(sampleRate_);
+                        const double written = static_cast<double>(AAudioStream_getFramesWritten(stream_));
+                        const double maxInFlight = std::max(static_cast<double>(bufferCapacityFrames_) * 2.0, static_cast<double>(bufferSizeFrames_));
+                        const double inFlight = std::clamp(written - estPresented, 0.0, maxInFlight);
+                        const double measuredLatencyMs = (inFlight * 1000.0) / static_cast<double>(sampleRate_);
+                        if (!hasEstimate) {
+                            smoothedLatencyMs_ = measuredLatencyMs;
+                            hasValidLatencyEstimate_.store(true, std::memory_order_relaxed);
+                        } else {
+                            constexpr double kLatencyAlpha = 0.12;
+                            smoothedLatencyMs_ += kLatencyAlpha * (measuredLatencyMs - smoothedLatencyMs_);
+                        }
                     }
                 }
             }
+            const double heardMs = std::max(0.0, playheadMs_ - smoothedLatencyMs_ * static_cast<double>(tempo));
+            currentTimeMs_.store(static_cast<int64_t>(std::llround(heardMs)), std::memory_order_relaxed);
+            outputLatencyMs_.store(static_cast<int32_t>(std::llround(smoothedLatencyMs_)), std::memory_order_relaxed);
         }
-        const double heardMs = std::max(0.0, playheadMs_ - smoothedLatencyMs_ * static_cast<double>(tempo));
-        currentTimeMs_.store(static_cast<int64_t>(std::llround(heardMs)), std::memory_order_relaxed);
-        outputLatencyMs_.store(static_cast<int32_t>(std::llround(smoothedLatencyMs_)), std::memory_order_relaxed);
     }
 
     if (localMaxPeak > 0.0f) {

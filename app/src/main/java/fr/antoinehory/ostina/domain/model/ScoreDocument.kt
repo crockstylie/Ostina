@@ -37,7 +37,8 @@ data class ScoreTrackInfo(
     val midiChannel: Int = 1,
     val clefSign: String = "G",
     val clefLine: Int = 2,
-    val isPercussion: Boolean = false
+    val isPercussion: Boolean = false,
+    val staffCount: Int = 1
 )
 
 /** Repère de section (ex. A, B, Refrain) permettant une boucle en 1 tap. */

@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <string>
 #include <vector>
 
 #include "third_party/tml.h"
@@ -11,6 +12,7 @@
 namespace ostina {
 
 static constexpr int kMaxVirtualTracks = 64;
+static constexpr uint8_t kSmfMetaTimeSignature = 0x58u;
 
 struct SmfEvent {
     double timeMs = 0.0;
@@ -28,6 +30,7 @@ struct SmfEvent {
 struct SmfParsedSong {
     std::vector<SmfEvent> events;
     std::array<bool, kMaxVirtualTracks> trackIsDrum{};
+    std::array<std::string, kMaxVirtualTracks> trackNames{};
     int32_t musicalTrackCount = 0;
     int64_t durationMs = 0;
     int64_t durationTicks = 0;
@@ -96,6 +99,7 @@ inline bool parseSmfPreserveTracks(const uint8_t* data, int size, SmfParsedSong&
     std::vector<bool> rawTrackHasNotes(numTracks, false);
     std::vector<int> rawTrackDrumNotes(numTracks, 0);
     std::vector<int> rawTrackTotalNotes(numTracks, 0);
+    std::vector<std::string> rawTrackNames(numTracks);
     std::array<bool, 16> smf0ChannelHasNotes{};
     smf0ChannelHasNotes.fill(false);
 
@@ -148,7 +152,33 @@ inline bool parseSmfPreserveTracks(const uint8_t* data, int size, SmfParsedSong&
                 if (metaType == 0x2Fu) {
                     break;  // End of track
                 }
-                if (metaType == TML_SET_TEMPO && len == 3) {
+                if (metaType == 0x03u && len > 0 && rawTrackNames[t].empty()) {
+                    const uint32_t copyLen = std::min<uint32_t>(len, 64u);
+                    std::string clean;
+                    clean.reserve(copyLen);
+                    for (uint32_t i = 0; i < copyLen; ++i) {
+                        const unsigned char ch = cur[i];
+                        if (ch >= 0x20u && ch <= 0x7Eu) {
+                            clean.push_back(static_cast<char>(ch));
+                        }
+                    }
+                    const size_t first = clean.find_first_not_of(' ');
+                    if (first != std::string::npos) {
+                        const size_t last = clean.find_last_not_of(' ');
+                        rawTrackNames[t] = clean.substr(first, last - first + 1);
+                    }
+                } else if (metaType == kSmfMetaTimeSignature && len >= 2) {
+                    SmfEvent ev;
+                    ev.tick = absTick;
+                    ev.rawTrack = static_cast<int16_t>(t);
+                    ev.musicalTrack = -1;
+                    ev.type = kSmfMetaTimeSignature;
+                    const uint8_t num = std::clamp<uint8_t>(cur[0], 1u, 32u);
+                    const uint8_t denomPow = std::min<uint8_t>(cur[1], 5u);
+                    ev.data1 = num;
+                    ev.data2 = static_cast<uint8_t>(1u << denomPow);
+                    rawEvents.push_back(ev);
+                } else if (metaType == TML_SET_TEMPO && len == 3) {
                     SmfEvent ev;
                     ev.tick = absTick;
                     ev.rawTrack = static_cast<int16_t>(t);
@@ -232,6 +262,7 @@ inline bool parseSmfPreserveTracks(const uint8_t* data, int size, SmfParsedSong&
                 rawToMusical[t] = static_cast<int16_t>(nextMusicalTrack);
                 out.trackIsDrum[nextMusicalTrack] =
                     (rawTrackTotalNotes[t] > 0 && rawTrackDrumNotes[t] * 2 >= rawTrackTotalNotes[t]);
+                out.trackNames[nextMusicalTrack] = rawTrackNames[t];
                 ++nextMusicalTrack;
             } else {
                 rawToMusical[t] = static_cast<int16_t>(kMaxVirtualTracks - 1);
@@ -251,7 +282,7 @@ inline bool parseSmfPreserveTracks(const uint8_t* data, int size, SmfParsedSong&
 
     // Assign musicalTrack to each event
     for (auto& ev : rawEvents) {
-        if (ev.type == TML_SET_TEMPO) {
+        if (ev.type == TML_SET_TEMPO || ev.type == kSmfMetaTimeSignature) {
             ev.musicalTrack = -1;
         } else if (numTracks > 1) {
             if (ev.rawTrack >= 0 && ev.rawTrack < static_cast<int16_t>(numTracks)) {
@@ -262,12 +293,12 @@ inline bool parseSmfPreserveTracks(const uint8_t* data, int size, SmfParsedSong&
         }
     }
 
-    // Sort stably by (tick, tempo first, rawTrack)
+    // Sort stably by (tick, meta tempo/time-sig first, rawTrack)
     std::stable_sort(rawEvents.begin(), rawEvents.end(), [](const SmfEvent& a, const SmfEvent& b) {
         if (a.tick != b.tick) return a.tick < b.tick;
-        const bool aTempo = (a.type == TML_SET_TEMPO);
-        const bool bTempo = (b.type == TML_SET_TEMPO);
-        if (aTempo != bTempo) return aTempo;
+        const bool aMeta = (a.type == TML_SET_TEMPO || a.type == kSmfMetaTimeSignature);
+        const bool bMeta = (b.type == TML_SET_TEMPO || b.type == kSmfMetaTimeSignature);
+        if (aMeta != bMeta) return aMeta;
         return a.rawTrack < b.rawTrack;
     });
 

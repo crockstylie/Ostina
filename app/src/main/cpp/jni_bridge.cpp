@@ -153,6 +153,43 @@ Java_fr_antoinehory_ostina_data_engine_tsf_TsfNativeBridge_nativeGetTrackCount(J
     return engine != nullptr ? static_cast<jint>(engine->getMusicalTrackCount()) : 0;
 }
 
+JNIEXPORT jobjectArray JNICALL
+Java_fr_antoinehory_ostina_data_engine_tsf_TsfNativeBridge_nativeGetTrackNames(JNIEnv* env, jobject, jlong handle) {
+    jclass stringClass = env->FindClass("java/lang/String");
+    if (stringClass == nullptr) return nullptr;
+    auto* engine = fromHandle(handle);
+    if (engine == nullptr) {
+        return env->NewObjectArray(0, stringClass, env->NewStringUTF(""));
+    }
+    const int count = engine->getMusicalTrackCount();
+    jobjectArray arr = env->NewObjectArray(count, stringClass, nullptr);
+    if (arr == nullptr) return nullptr;
+    for (int i = 0; i < count; ++i) {
+        const std::string name = engine->getMusicalTrackName(i);
+        jstring jname = env->NewStringUTF(name.c_str());
+        env->SetObjectArrayElement(arr, i, jname);
+        env->DeleteLocalRef(jname);
+    }
+    return arr;
+}
+
+JNIEXPORT jbooleanArray JNICALL
+Java_fr_antoinehory_ostina_data_engine_tsf_TsfNativeBridge_nativeGetTrackIsDrum(JNIEnv* env, jobject, jlong handle) {
+    auto* engine = fromHandle(handle);
+    const int count = (engine != nullptr) ? engine->getMusicalTrackCount() : 0;
+    jbooleanArray arr = env->NewBooleanArray(count);
+    if (arr == nullptr) return nullptr;
+    if (engine != nullptr && count > 0) {
+        jboolean tmp[ostina::kMaxVirtualTracks];
+        const int safeCount = std::min(count, ostina::kMaxVirtualTracks);
+        for (int i = 0; i < safeCount; ++i) {
+            tmp[i] = engine->isMusicalTrackDrum(i) ? JNI_TRUE : JNI_FALSE;
+        }
+        env->SetBooleanArrayRegion(arr, 0, safeCount, tmp);
+    }
+    return arr;
+}
+
 JNIEXPORT jfloat JNICALL
 Java_fr_antoinehory_ostina_data_engine_tsf_TsfNativeBridge_nativeConsumeMaxPeakBeforeLimiter(JNIEnv*, jobject, jlong handle) {
     auto* engine = fromHandle(handle);

@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — Architecture & Cartographie du Code (Ostina)
 
-> Ce document décrit les Use Cases nominaux, l'architecture Clean MVVM découplée, les 7 écrans minimalistes, le pipeline d'import/transposition/lecture, le confort pupitre, le social hors-ligne Nearby, le générateur d'assets Play Store, les perspectives V2/V3 et la cartographie des fichiers.
+> Ce document décrit les Use Cases nominaux, l'architecture Clean MVVM découplée, les 7 écrans minimalistes (spécification visuelle détaillée dans [`docs/UI_UX_SPEC.md`](./UI_UX_SPEC.md) et prototype interactif [`docs/UI_UX_PROTOTYPE.html`](./UI_UX_PROTOTYPE.html)), le pipeline d'import/transposition/lecture, le confort pupitre, le social hors-ligne Nearby, le générateur d'assets Play Store, les perspectives V2/V3 et la cartographie des fichiers.
 
 ---
 
@@ -8,28 +8,31 @@
 
 - **Acteur** : Musicien (fanfare, ensemble médiéval, orchestre, conservatoire ou autodidacte) souhaitant importer ses partitions MusicXML / MuseScore, organiser ses setlists de répétition, isoler sa voix en 1 clic, adapter la tonalité à son instrument, boucler des passages difficiles et partager ses partitions en répétition sans dépendre d'Internet.
 - **Parcours 1 — Import & Bibliothèque (`LibraryScreen` & `PlaylistsScreen`)** :
-  1. Import via sélecteur Android (SAF) ou intention « Ouvrir avec Ostina » de fichiers `.musicxml`, `.xml`, `.mxl`, `.mscz`, `.mscx` ou paquets `.ostina`.
-  2. Le parseur domaine convertit les `.mscz/.mscx` (MuseScore 3 & 4) en `ScoreDocument` + MusicXML canonique stocké localement dans l'espace privé de l'app (avec journalisation douce d'éventuels `ImportWarning` sans crash).
-  3. Classement par **Groupes / Tags** (*Fanfare*, *Médiéval*, *Perso*…), recherche instantanée et création de **Playlists / Setlists** ordonnées avec mode d'enchaînement pupitre.
+  1. **Navigation basse épurée à 3 onglets max** : `LIBRARY` (*Bibliothèque*), `PLAYLISTS` (*Setlists*), `NEARBY` (*Nearby*). Les écrans `SettingsScreen` et `InfoScreen` sont accessibles depuis l'en-tête de la Bibliothèque.
+  2. Import via sélecteur Android (SAF, FAB étendu `＋ Importer` Limetine) ou intention « Ouvrir avec Ostina » de fichiers `.musicxml`, `.xml`, `.mxl`, `.mscz`, `.mscx` ou paquets `.ostina`.
+  3. Le parseur domaine convertit les `.mscz/.mscx` (MuseScore 3 & 4) en `ScoreDocument` + MusicXML canonique stocké localement dans l'espace privé de l'app (avec journalisation douce d'éventuels `ImportWarning` sans crash).
+  4. **Accueil `LibraryScreen`** : logo vectoriel Double Croissant + compteur tabulaire, recherche instantanée, puces de filtres par **Groupes / Tags** (*Tous*, *Fanfare*, *Médiéval*, *Perso*…), carte Hero « Reprendre la répétition » (`Mes. X / Y` + progression Limetine), et liste des partitions avec pastilles de presets mémorisés.
+  5. **Setlists `PlaylistsScreen`** : bouton pilule `＋ Nouvelle`, cartes avec badge de groupe, compteur tabulaire (`X morceaux • ~Y min`), aperçu des 3 premiers titres et CTA pleine largeur **« Lancer sur pupitre → »**.
 - **Parcours 2 — Répétition sur Pupitre (`ScoreReaderScreen`)** :
-  1. Affichage plein écran Edge-to-Edge avec choix indépendant du **thème de la partition** (**Papier classique** ou **Nuit inversé Obsidienne**).
-  2. Lecture audio polyphonique avec curseur fluide `60 fps` piloté par l'`AtomicLong` du moteur audio.
-  3. **Boucles A/B instinctives** : tap mesure A → tap mesure B, ou 1 tap sur un repère de section (`A`, `B`, `Refrain`), ou sélection du morceau entier. Surlignage **Limetine (`#B4E619`)** + option **Boucle progressive** (ex. `70 % → 100 %` par pas de `+5 %`).
-  4. **Tempo à la volée** (`25 %..200 %` ou BPM cible), **Métronome** intégré et **Décompte (Count-in)** configurable (0, 1 ou 2 mesures avant départ).
+  1. **Barre haute minimaliste (`48.dp`)** : Retour (`←`), titre tronqué + sous-titre tabulaire `Mes. X / Y`, bascule 1 tap **Papier / Nuit** (thème partition indépendant sans re-parse XML), et **Verrou anti-touche** (`🔓 / 🔒`, Limetine quand actif).
+  2. **Zone Partition (~80 % de la hauteur)** : hôte Verovio SVG plein cadre, curseur fluide `60 fps` piloté par l'`AtomicLong` du moteur audio, repères de section cliquables (`[A]`, `[B]`, `[C]`), surlignage **Limetine translucide (`rgba(180,230,25,0.18)` + liseré `#B4E619`)** des boucles A/B.
+  3. **Bandeau de boucle active & mini tiroir Tempo** : bandeau affiché uniquement si une boucle A/B est active (`🔁 Mes. A → B` + bascule rapide **Boucle progressive `70% → 100%`** + `×`) ; mini tiroir Tempo dépliable (`25 %..200 %`, BPM, Métronome ON/OFF, Décompte `0 | 1 | 2` mesures).
+  4. **Dock inférieur à 1 main (5 emplacements)** : `Tempo` (`100%` / BPM), `Boucle` (2 taps `A → B`), `Play / Pause` (bouton rond central Limetine `48.dp`), `Mixer` (pastille Limetine si Focus/Solo actif), `Transpo` (badge actif : `Ut`, `Sib +8va`, `+2`…).
   5. Confort scène : `keepScreenOn`, dimming batterie intelligent quand en pause, **Verrou anti-touche** et support natif des **pédales tourne-page Bluetooth** (événements clavier HID standard).
-- **Parcours 3 — Mixer Acoustique « Focus 1 Clic » (`MixerSheet`)** :
-  1. Liste des voix/pistes de la partition avec bouton **Focus Limetine** en 1 tap : la voix choisie passe à `0 dB` (`100 %`) et les $N$ autres pistes actives sont automatiquement abaissées avec compensation d'énergie $1/\sqrt{N}$ autour de `-14 dB` (réglable).
-  2. Un second tap sur la piste Focus passe en **Solo pur** (toutes les autres voix coupées à `-∞ dB`) ; un troisième tap revient au mix normal.
-  3. Réglages détaillés par piste : Volume logarithmique (dB), Mute, Solo, Panoramique, réassignation de programme MIDI. Tous les réglages sont mémorisés par partition dans Room.
-- **Parcours 4 — Transposition Helper & Tessitures (`TransposeSheet`)** :
-  1. Mode libre : décalage global de `-12` à `+12` demi-tons.
-  2. Mode **Instrument Helper** : sélection « Partition écrite pour **[Instrument source]** → Je joue sur **[Mon instrument]** » (ex. *Tuba en Ut clé de Fa* → *Euphonium en Sib clé de Sol*).
-  3. Le moteur recalcule la partition transposée en MusicXML (intervalle, changement de clé, armure enharmonique propre) et affiche immédiatement un **indicateur de tessiture** (notes hors zone confortable/extrême) avec bouton **`±8va` en 1 clic** pour recentrer l'octave.
+- **Parcours 3 — Mixer Acoustique « Focus 1 Clic » (`MixerSheet` — max ~62 % hauteur)** :
+  1. BottomSheet à hauteur maîtrisée (~62 %) laissant la partie supérieure de la partition visible au-dessus du scrim.
+  2. Liste des voix/pistes avec gain effectif temps réel (`0.0 dB`, `-18.8 dB`, `-∞ dB`) et **bouton Focus Limetine à cycle 3 états** : Tap 1 = `FOCUS` (piste à `0 dB`, les $N$ pistes de fond compensées en $1/\sqrt{N}$ autour de `-14 dB`), Tap 2 = `SOLO` (autres à `-∞ dB`), Tap 3 = `Normal`.
+  3. Bouton **Mute (`M`)** dédié (rouge doux si actif), fader logarithmique continu (`-48 dB .. 0 dB`), Panoramique et réassignation de programme MIDI.
+  4. Pied de tiroir : slider global d'atténuation du fond (`-24 dB .. -6 dB`) + ligne SoundFont active (`TimGM6mb.sf2`) avec action **Importer `.sf2`**. Tous les réglages sont mémorisés par partition dans Room.
+- **Parcours 4 — Transposition Helper & Tessitures (`TransposeSheet` — max ~65 % hauteur)** :
+  1. BottomSheet à 2 onglets : **`Assistant Instrument`** (`source` → `target`, ex. *Tuba en Ut clé de Fa* → *Euphonium en Sib clé de Sol*) et **`Demi-tons (±12)`** (slider + remise à 0).
+  2. Carte résumé instantané (`Clé Fa → Sol • +14 demi-tons • Armure Sib (-2) → Do (0)`).
+  3. **Jauge visuelle de tessiture** (plage confortable vs plage réelle) : encart Ambre (`#F59E0B`) si notes hors tessiture avec bouton Limetine pleine largeur **`+8va (Recommandé)`** (ou `-8va`), ou encart Limetine doux **`Tessiture idéale ✓`** avec réinitialisation d'octave discrète.
 - **Parcours 5 — Social Maîtrisé 100 % Hors-Ligne (`NearbyLobbyScreen` & `.ostina`)** :
-  1. Un musicien ouvre un **Pupitre Partagé Local** via **Google Nearby Connections (`P2P_STAR`)** — **Ouvert** ou **Privé (PIN 4 chiffres)**, en mode **Lecture seule (Chef)** ou **Collaboratif (Écriture)**.
-  2. Partage en 1 clic d'une partition ou d'une Setlist complète aux musiciens présents (zéro Internet, zéro compte).
-  3. Option **Synchro Pupitre** : l'hôte pilote le morceau actif, la mesure ou la boucle A/B sur tous les appareils connectés.
-  4. Carnet local d'**Amis de confiance** (Room) pour approuver en 1 tap les membres réguliers + export/import de paquets portables `.ostina`.
+  1. En-tête *Pupitre Local* avec badge Limetine `100 % Hors-ligne • Nearby P2P` et switch segmenté **`Créer un pupitre` | `Rejoindre`**.
+  2. **Carte Code PIN géant Limetine tabulaire (`4 8 2 1`)** + bascule rapide `🔒 Privé (PIN)` / `🔓 Ouvert` via **Google Nearby Connections (`P2P_STAR`)**.
+  3. Sélecteur de droits **`Chef (Lecture seule)`** vs **`Collaboratif (Écriture)`** et switch **Synchro Pupitre** (pilote morceau actif, mesure et boucles A/B sur tous les appareils connectés).
+  4. Liste des musiciens connectés (nom + instrument + badge `Ami de confiance ✓` issu de Room) et CTA bas pleine largeur **« Partager la setlist (`.ostina`) »**.
 
 ---
 
@@ -126,14 +129,14 @@ fr.antoinehory.ostina/
     ├── theme/                            # OstinaTheme, Color (Obsidienne #0B0D10, Limetine #B4E619, Clair Papier), Type (Plus Jakarta Sans tnum)
     ├── common/                           # LocalizedLabels.kt, PedalKeyHandler.kt (pédales Bluetooth HID), Formatters.kt
     ├── components/                       # OstinaComponents (boutons, puces Limetine, badges groupes, états vides, dialogues)
-    ├── navigation/                       # OstinaNavHost (LIBRARY, PLAYLISTS, READER, NEARBY, SETTINGS, INFO)
-    ├── library/                          # LibraryViewModel, LibraryRoute, LibraryScreen (recherche, filtres Groupes, import SAF, reprise rapide)
-    ├── playlists/                        # PlaylistsViewModel, PlaylistsRoute, PlaylistsScreen (Setlists, drag/reorder, mode enchaînement pupitre)
-    ├── reader/                           # ScoreReaderViewModel, ScoreReaderRoute, ScoreReaderScreen + VerovioScoreHostView (hôte SVG isolé)
-    │   ├── MixerSheet.kt                 # BottomSheet Mixer : Focus 1 clic Limetine, Solo/Mute, faders dB, pan, programme MIDI
-    │   ├── TransposeSheet.kt             # BottomSheet Transposition : ±12, Instrument Helper, clé, alerte tessiture & ±8va
-    │   └── LoopBarOverlay.kt             # Contrôleur boucles A/B, repères sections, boucle progressive & boucles sauvegardées
-    ├── nearby/                           # NearbyLobbyViewModel, NearbyLobbyRoute, NearbyLobbyScreen (Hôte/Rejoindre, PIN, R/RW, Amis de confiance)
+    ├── navigation/                       # OstinaNavHost (barre basse 3 onglets LIBRARY/PLAYLISTS/NEARBY + READER, SETTINGS, INFO)
+    ├── library/                          # LibraryViewModel, LibraryRoute, LibraryScreen (logo Double Croissant, recherche, puces Groupes, Hero, FAB Importer)
+    ├── playlists/                        # PlaylistsViewModel, PlaylistsRoute, PlaylistsScreen (Setlists, bouton + Nouvelle, aperçu 3 titres, CTA pupitre)
+    ├── reader/                           # ScoreReaderViewModel, ScoreReaderRoute, ScoreReaderScreen (barre 48.dp, ~80% SVG, dock 1 main 5 slots) + VerovioScoreHostView
+    │   ├── MixerSheet.kt                 # BottomSheet (~62% max) : Focus Limetine 3 états (Focus/Solo/Normal), Mute, faders dB, ducking & .sf2
+    │   ├── TransposeSheet.kt             # BottomSheet (~65% max) : onglets Instrument / ±12, carte résumé, jauge visuelle de tessiture & +8va/-8va
+    │   └── LoopBarOverlay.kt             # Bandeau boucle active, boucle progressive & mini tiroir Tempo / Métronome / Décompte
+    ├── nearby/                           # NearbyLobbyViewModel, NearbyLobbyRoute, NearbyLobbyScreen (badge P2P, PIN géant Limetine, Chef/Collab, Synchro Pupitre, .ostina)
     ├── settings/                         # SettingsViewModel, SettingsRoute, SettingsScreen (Thèmes, SoundFont .sf2, Audio/Focus, Pupitre/Pédale, Langue)
     └── info/                             # InfoScreen (standard Antoine « Crock » Hory + Licence GNU GPLv3 + Crédits Open Source)
 
@@ -157,10 +160,12 @@ app/src/test/java/fr/antoinehory/ostina/
 | :--- | :--- | :--- |
 | `AGENTS.md` | Point d'entrée IA, index documentaire, skills, stack et garde-fous | Actif |
 | `docs/ARCHITECTURE.md` | Architecture complète, 7 écrans, découplage moteurs, Nearby et cartographie | Actif |
+| `docs/UI_UX_SPEC.md` | Référentiel Design System & UX/UI, tokens Obsidienne/Limetine + Clair, écrans & BottomSheets | Actif |
+| `docs/UI_UX_PROTOTYPE.html` | Prototype HTML interactif de référence validé (écrans, dock 1 main, Mixer, Transpo, Nearby) | Actif |
 | `docs/MUSIC_ENGINES_SPEC.md` | Spécifications techniques parseurs, transposition, mixer dB/$1/\sqrt{N}$, Verovio, `tsf.h` 16 Ko & Nearby | Actif |
 | `docs/CODING_STANDARDS.md` | Standards Kotlin/Compose/NDK, audio C++ `sample-accurate` 16 Ko, hôte Verovio, batterie & R8 | Actif |
 | `docs/ROADMAP.md` | Suivi d'avancement en 6 lots V1 (+ annexes V2/V3) | Actif |
-| `docs/DECISIONS.md` | Journal des décisions d'architecture (ADR-001 à ADR-015) | Actif |
+| `docs/DECISIONS.md` | Journal des décisions d'architecture (ADR-001 à ADR-017) | Actif |
 | `README.md` | Présentation générale, licence GPLv3 et commandes Gradle | Actif |
 | `CHANGELOG.md` | Historique des versions | Actif |
 | `PLAY_STORE.md` | Fiche Play Store 5 langues (`en`, `fr`, `de`, `es`, `pt`) | Actif |

@@ -1,5 +1,7 @@
 package fr.antoinehory.ostina.domain.mixer
 
+import fr.antoinehory.ostina.domain.model.ScoreTrackInfo
+import fr.antoinehory.ostina.domain.playback.AudioTrackDescriptor
 import fr.antoinehory.ostina.domain.playback.TrackAudioCommand
 import kotlin.math.max
 import kotlin.math.pow
@@ -190,6 +192,75 @@ object MixerGainCalculator {
                     track.trackIndex to command
                 }
             }
+        }
+    }
+
+    /**
+     * Aligne les pistes de la partition (`ScoreTrackInfo`) sur les pistes musicales réellement
+     * présentes dans le flux MIDI audio (`AudioTrackDescriptor`, indexation strictement **0-based**),
+     * y compris pour les parties multi-portées (ex. piano 2 portées).
+     */
+    fun resolveMixerTracks(
+        scoreTracks: List<ScoreTrackInfo>,
+        audioTracks: List<AudioTrackDescriptor>
+    ): List<ScoreTrackInfo> {
+        val expandedScoreTracks = scoreTracks.flatMap { info ->
+            val count = info.staffCount.coerceAtLeast(1)
+            if (count <= 1) {
+                listOf(info)
+            } else {
+                (1..count).map { staffNum ->
+                    info.copy(
+                        partId = "${info.partId}-S$staffNum",
+                        name = "${info.name} ($staffNum)",
+                        shortName = "${info.shortName} $staffNum",
+                        staffCount = 1
+                    )
+                }
+            }
+        }
+
+        if (audioTracks.isEmpty()) {
+            return expandedScoreTracks
+        }
+
+        if (audioTracks.size == expandedScoreTracks.size) {
+            return audioTracks.mapIndexed { idx, audio ->
+                val score = expandedScoreTracks[idx]
+                score.copy(
+                    name = score.name.ifBlank { audio.midiTrackName.ifBlank { "Track ${idx + 1}" } },
+                    isPercussion = score.isPercussion || audio.isDrum
+                )
+            }
+        }
+
+        if (audioTracks.size == scoreTracks.size) {
+            return audioTracks.mapIndexed { idx, audio ->
+                val score = scoreTracks[idx]
+                score.copy(
+                    name = score.name.ifBlank { audio.midiTrackName.ifBlank { "Track ${idx + 1}" } },
+                    isPercussion = score.isPercussion || audio.isDrum,
+                    staffCount = 1
+                )
+            }
+        }
+
+        return audioTracks.mapIndexed { idx, audio ->
+            val fallbackScore = expandedScoreTracks.getOrNull(idx)
+            val resolvedName = audio.midiTrackName.ifBlank {
+                fallbackScore?.name.orEmpty().ifBlank { "Track ${idx + 1}" }
+            }
+            ScoreTrackInfo(
+                partId = fallbackScore?.partId ?: "T$idx",
+                name = resolvedName,
+                shortName = fallbackScore?.shortName?.ifBlank { resolvedName } ?: resolvedName,
+                midiProgram = fallbackScore?.midiProgram ?: 0,
+                midiChannel = fallbackScore?.midiChannel ?: (idx + 1).coerceAtMost(16),
+                clefSign = fallbackScore?.clefSign ?: "G",
+                clefLine = fallbackScore?.clefLine ?: 2,
+                isPercussion = audio.isDrum || (fallbackScore?.isPercussion == true),
+                staffCount = 1
+            )
         }
     }
 }

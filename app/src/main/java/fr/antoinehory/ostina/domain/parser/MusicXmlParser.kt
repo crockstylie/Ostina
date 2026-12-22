@@ -108,10 +108,14 @@ object MusicXmlParser {
             var clefSign = baseInfo.clefSign
             var clefLine = baseInfo.clefLine
             var initialClefSet = false
+            var maxStaves = baseInfo.staffCount.coerceAtLeast(1)
             var currentDivisions = 4
 
             val measures = partElem.childElements("measure").mapIndexed { mIdx, mElem ->
                 val attrs = mElem.firstChildElement("attributes")
+                attrs?.firstChildText("staves")?.toIntOrNull()?.let { staves ->
+                    if (staves > maxStaves) maxStaves = staves
+                }
                 if (!initialClefSet) {
                     attrs?.firstChildElement("clef")?.let { clef ->
                         clef.firstChildText("sign")?.trim()?.takeIf { it.isNotEmpty() }?.let { clefSign = it }
@@ -124,7 +128,7 @@ object MusicXmlParser {
                 parsed
             }
             ScorePart(
-                info = baseInfo.copy(clefSign = clefSign, clefLine = clefLine),
+                info = baseInfo.copy(clefSign = clefSign, clefLine = clefLine, staffCount = maxStaves),
                 measures = measures
             )
         }
@@ -134,13 +138,19 @@ object MusicXmlParser {
         val partMeasures = linkedMapOf<String, MutableList<ScoreMeasure>>()
         val partDivisions = mutableMapOf<String, Int>()
         val partClefs = mutableMapOf<String, Pair<String, Int>>()
+        val partMaxStaves = mutableMapOf<String, Int>()
 
         root.childElements("measure").forEachIndexed { mIdx, mElem ->
             val measureNumber = mElem.getAttribute("number").toIntOrNull() ?: (mIdx + 1)
             for (partElem in mElem.childElements("part")) {
                 val partId = partElem.getAttribute("id").ifBlank { "P1" }
+                val attrs = partElem.firstChildElement("attributes")
+                attrs?.firstChildText("staves")?.toIntOrNull()?.let { staves ->
+                    val prev = partMaxStaves[partId] ?: 1
+                    if (staves > prev) partMaxStaves[partId] = staves
+                }
                 if (partId !in partClefs) {
-                    partElem.firstChildElement("attributes")?.firstChildElement("clef")?.let { clef ->
+                    attrs?.firstChildElement("clef")?.let { clef ->
                         val sign = clef.firstChildText("sign")?.trim()?.takeIf { it.isNotEmpty() } ?: "G"
                         val line = clef.firstChildText("line")?.toIntOrNull() ?: 2
                         partClefs[partId] = sign to line
@@ -155,8 +165,13 @@ object MusicXmlParser {
         return partMeasures.entries.map { (partId, measures) ->
             val baseInfo = trackMetaById[partId] ?: ScoreTrackInfo(partId = partId, name = partId)
             val clef = partClefs[partId]
+            val maxStaves = (partMaxStaves[partId] ?: baseInfo.staffCount).coerceAtLeast(1)
             ScorePart(
-                info = if (clef != null) baseInfo.copy(clefSign = clef.first, clefLine = clef.second) else baseInfo,
+                info = if (clef != null) {
+                    baseInfo.copy(clefSign = clef.first, clefLine = clef.second, staffCount = maxStaves)
+                } else {
+                    baseInfo.copy(staffCount = maxStaves)
+                },
                 measures = measures
             )
         }

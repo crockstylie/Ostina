@@ -49,8 +49,8 @@ Un fichier `.mscz` est un ZIP contenant un fichier `.mscx` XML (référencé dan
    - `<Chord>` contient `<durationType>` (`measure`, `whole`, `half`, `quarter`, `eighth`, `16th`, `32nd`, `64th`), optionnel `<dots>`, `<Tuplet>` (`<normalNotes>`, `<actualNotes>`), et 1+ `<Note>`.
    - `<Rest>` avec `<durationType>measure</durationType>` génère un silence de mesure complète calculé sur la signature rythmique active (`divisions * 4 * sigN / sigD`).
    - `<Tempo><tempo>` en MuseScore est exprimé en **noires par seconde** (`BPM = round(tempoValue * 60.0)`). Ex. `2.0` → `120 BPM`.
-4. **Reprises, Sections & Nuances** :
-   - `<startRepeat/>`, `<endRepeat>`, `<Spanner type="Volta">` (crochets 1./2.), `<RehearsalMark><text>` (extraits dans `ScoreDocument.sections` pour la sélection de boucles en 1 tap !), `<Dynamic><subtype>` (`pp..ff`), `<Spanner type="Tie">`.
+4. **Reprises, Voltas, Sections & Nuances** :
+   - `<startRepeat/>`, `<endRepeat>`, `<Spanner type="Volta">` (crochets `1.` / `2.` mono ou multi-mesures, convertis en `<barline><ending type="start|stop|discontinue" number="..."/>` dans le MusicXML canonique), `<RehearsalMark><text>` (extraits dans `ScoreDocument.sections` pour la sélection de boucles en 1 tap !), `<Dynamic><subtype>` (`pp..ff`), `<Spanner type="Tie">`.
 5. **Résilience (Zéro crash sur élément exotique)** :
    - Tout élément non reconnu ou ornement complexe est ignoré proprement et consigné dans `List<ImportWarning>` (affiché discrètement dans un badge « Détails d'import » si non vide).
 
@@ -106,9 +106,20 @@ Chaque instrument dans `InstrumentCatalog` est défini par :
   - Changement de clé : `BASS` → `TREBLE`.
   - Armure : `+2` quintes (ex. Sib majeur `-2` → Do majeur `0`).
   - **Vérification tessiture** : si le Tuba descend en `F1..Bb1` (MIDI `29..34`), ces notes sont sous `comfortRangeMidi` de l'Euphonium (`46..70`) → `TessituraReport` signale `notesBelowComfort > 0` et suggère automatiquement `recommendedOctaveShift = +1` (`+8va`, bouton en 1 tap).
-- **Normalisation Enharmonique (`PitchMath.kt`)** :
+- **Normalisation Enharmonique (`PitchMath.kt`) & Altérations Accidentelles** :
   - L'armure cible `targetFifths` est ramenée dans `[-6, +6]` (si `targetFifths > 6`, soustraire `12` quintes et ajuster le décalage diatonique de `-1` ; si `< -6`, ajouter `12` et ajuster de `+1`).
   - Exemple : transposer une partition en `Si majeur (+5)` de `+2` demi-tons (`+2` quintes → `+7` Do# majeur) est automatiquement normalisé en **Réb majeur (`-5`)**, plus lisible pour le musicien.
+  - Préférence enharmonique optionnelle **`Auto | ♯ | ♭`** pour arbitrer les cas limites (`±6`, ex. `Solb` vs `Fa#` en harmonie/fanfare).
+  - Table d'état des altérations par mesure et par octave afin de réémettre exactement les balises `<accidental>` nécessaires (dièses, bémols, bécarres) après transposition.
+
+### 2.4. Double Mode de Transposition, Transformation *In-Place* & `TessituraReport` Enrichi (`ADR-016`)
+
+- **Double mode** :
+  1. **Mode Instrument (par piste, pré-ciblée sur la piste en Focus si active)** : transpose l'écriture de la piste (`<pitch>`, `<key>`, `<clef>`, `<accidental>`) et met à jour `<transpose><diatonic>` + `<transpose><chromatic>` afin que Verovio `renderToMIDI()` continue de jouer les **sons réels (concert)** en parfaite justesse avec le reste de l'ensemble.
+  2. **Mode Global (tonalité du morceau, `-12..+12` demi-tons)** : transpose toutes les pistes mélodiques (gravure + audio) tout en excluant automatiquement les pistes de percussions (`<unpitched>` / clé `percussion`).
+- **Transformation MusicXML *in-place* (DOM sans perte)** : `MusicXmlTransposer` opère directement sur l'arbre MusicXML source afin de conserver 100 % des nuances, liaisons, doigtés, paroles, articulations et mises en page, tout en transposant aussi les accords chiffrés (`<harmony><root>` et `<bass>`).
+- **Auto-détection de l'instrument source** : déduit automatiquement l'instrument de départ probable à partir de `<part-name>`, `<transpose>`, `<clef>` et du programme MIDI de la piste.
+- **`TessituraReport` enrichi** : calcule en sons réels MIDI la plage effective de la piste (ex. `Fa1–Sib3`), les pourcentages *Confort / Tendu / Hors tessiture*, la liste des premières mesures problématiques (`problematicMeasures`, ex. `M.12, M.28`) et la recommandation automatique d'octave (`-1`, `0`, `+1`) avec test immédiat **`-8va | 0 | +8va`** dans `TransposeSheet`.
 
 ---
 
@@ -192,7 +203,10 @@ interface ScoreAudioEngine {
 - **Exécution 100 % hors-ligne sans `.so` tiers non aligné** : bundle officiel `verovio-toolkit-wasm.js` + polices SMuFL (*Bravura* / *Leipzig*) embarqués localement dans `app/src/main/assets/verovio/` et servis via `androidx.webkit:webkit:1.18.0` (`WebViewAssetLoader` sur `https://appassets.androidplatform.net/assets/verovio/...`), **sans aucune permission `INTERNET`** (`webView.settings.blockNetworkLoads = true`).
 - **Pipeline unique Gravure + MIDI + Timemap + Pagination Progressive (zéro désynchro, gros conducteurs fluides)** :
   1. `tk.loadData(musicXml)` avec hauteur de page réaliste (`pageHeight ≈ viewportHeight * 1.35`, `adjustPageHeight = true`, `breaks = "auto"`).
-  2. Extraction **unique** du flux MIDI exact (`tk.renderToMIDI()` décodé Base64 → `ByteArray`) envoyé à `TsfNativeAudioEngine.loadMidi(midiBytes)` et de la `timemap` (`tk.renderToTimemap({ includeMeasures: true, includeRests: true })`) + table `measurePageMap[measureIndex] = tk.getPageWithElement(measureOn)` (zéro DOM requis).
+  2. **Séparation Gravure compacte vs Timeline audio/curseur déroulée (`ADR-017`)** :
+     - La **gravure SVG** reste compacte (non dépliée) pour préserver les barres de reprise `|: :|` et les crochets de volta `1.` / `2.`.
+     - Le **flux MIDI (`renderToMIDI`)** et la **`timemap` (`renderToTimemap`)** sont générés avec les reprises et voltas **exactement déroulées** (au 2e passage, saut automatique des mesures de la boîte `1.` vers la boîte `2.`, y compris sur des voltas multi-mesures), les identifiants déroulés (`-rend\d+`) étant normalisés vers l'élément SVG gravé correspondant.
+     - Les index de mesures gravées (`measureIndexToId` / `measureStartTimesMs`) sont **dédoublonnés** (1 entrée unique par mesure imprimée pour Tap-to-Seek et boucles A/B), tandis que `cursorEvents` conserve toute la chronologie déroulée pour faire revenir le curseur en arrière puis sauter la boîte `1.`.
   3. **Pagination progressive fenêtrée (`IntersectionObserver`)** : création de placeholders légers `data-page="1..pageCount"`, rendu immédiat des pages `1..2`, rendu paresseux (`rootMargin: "900px 0px"`) à l'approche du viewport, et éviction des pages éloignées (`|p - activePage| > 8` au-delà de 12 pages) en figeant leur `minHeight` réelle pour zéro saut de scroll.
   4. Bascule **Papier classique (`#FAFBF8` / encre `#111317`)** ↔ **Nuit Obsidienne (`#0B0D10` / encre `#F0F2F5`)** instantanée en CSS sans re-parser ni regénérer le MIDI.
   5. Curseur Limetine `#B4E619` interpolé à 60 fps en recherche binaire `O(log M)` sur `currentTimeMsAtomic.get()`, auto-scroll anticipé (pause de 2,5 s sur scroll manuel) et **Tap-to-Seek** sur n'importe quelle mesure.

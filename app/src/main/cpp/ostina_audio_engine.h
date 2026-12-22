@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cstdint>
 #include <mutex>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -61,6 +62,8 @@ public:
     int64_t getDurationMs() const noexcept { return songDurationMs_.load(std::memory_order_relaxed); }
     int64_t getDurationTicks() const noexcept { return songDurationTicks_.load(std::memory_order_relaxed); }
     int32_t getMusicalTrackCount() const noexcept { return musicalTrackCount_.load(std::memory_order_relaxed); }
+    std::string getMusicalTrackName(int trackIndex) const;
+    bool isMusicalTrackDrum(int trackIndex) const noexcept;
     int32_t getOutputLatencyMs() const noexcept { return outputLatencyMs_.load(std::memory_order_relaxed); }
     bool isPlaying() const noexcept { return isPlaying_.load(std::memory_order_relaxed); }
 
@@ -96,8 +99,10 @@ private:
 
     void renderBlock(float* outInterleaved, int32_t numFrames);
     void applyMidiEvent(const SmfEvent& ev, bool audible);
+    void syncMetaAtPlayhead() noexcept;
+    double currentBeatIntervalMs() const noexcept;
     void processSeek(int64_t targetMs);
-    void triggerMetronomeClick(bool accent);
+    void triggerMetronomeClick(bool accent, bool forceAudible = false);
     void renderMetronome(float* outInterleaved, int32_t numFrames);
     void recordPeak(float absSample) noexcept;
 
@@ -157,10 +162,16 @@ private:
     std::array<float, kMaxVirtualTracks> midiTrackVolume_{};
     std::array<int, kMaxVirtualTracks> midiTrackProgram_{};
 
-    // Metronome PCM synth (zero allocations)
+    // Metronome PCM synth (zero allocations) & active time signature count-in
     std::atomic<float> metronomeVolume_{0.0f};
     std::atomic<int> countInBars_{0};
+    std::atomic<bool> pendingCountInArm_{false};
     double currentBpm_ = 120.0;
+    int currentTimeSigNum_ = 4;
+    int currentTimeSigDenom_ = 4;
+    int countInBeatsRemaining_ = 0;
+    int countInBeatIndex_ = 0;
+    double countInAccumMs_ = 0.0;
     double beatAccumMs_ = 0.0;
     int beatIndex_ = 0;
     int clickSamplesRemaining_ = 0;

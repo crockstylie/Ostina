@@ -47,10 +47,13 @@
   - Encapsuler la `WebView` locale Verovio dans **un seul composable dédié** (`VerovioScoreHostView.kt`) utilisant `WebViewAssetLoader` sur `appassets.androidplatform.net` avec `blockNetworkLoads = true` et `allowFileAccess = false` (sécurité maximale & 100 % hors-ligne).
   - Ne jamais recharger le MusicXML dans le bloc `update` à chaque recomposition : comparer explicitement `ScoreRenderRequest.renderKey` ; pour un simple changement de thème Papier/Nuit, basculer uniquement la classe CSS sans re-parser ni regénérer le MIDI.
   - Piloter le curseur Limetine et l'auto-scroll vertical sans provoquer aucune recomposition de `ScoreReaderScreen`.
-- **Direction Artistique Obsidienne & Limetine** :
-  - Palette sombre par défaut : fond `#0B0D10`, surface `#141820`, bordures subtiles `#222834`, accent Limetine `#B4E619` (texte sur Limetine toujours en Obsidienne `#0B0D10` pour un contraste optimal).
-  - Palette claire : fond `#F6F7F4`, surface `#FFFFFF`, encre `#111317`, accent texte/icône Limetine foncé `#4D6600` (WCAG AA garanti) et badges remplis `#B4E619` avec encre `#0B0D10`.
-  - Police **Plus Jakarta Sans** embarquée en ressources (`res/font/`), avec `fontFeatureSettings = "tnum"` sur BPM, pourcentages, compteurs de mesures et numéros de pistes.
+- **Direction Artistique Obsidienne & Limetine (référentiel : [`docs/UI_UX_SPEC.md`](./UI_UX_SPEC.md) & [`docs/UI_UX_PROTOTYPE.html`](./UI_UX_PROTOTYPE.html))** :
+  - Palette sombre par défaut (Obsidienne) : `background #0B0D10`, `surface #141820`, `surfaceElevated #1B202B`, `outline #232A36`, `onSurface #F2F5F8`, `onSurfaceVariant #8B95A6`, `primary #B4E619`, `onPrimary #0B0D10`, `accentText #B4E619`, `accentSoft rgba(180,230,25,0.14)`, `warning #F59E0B`, `error #EF4444`.
+  - Palette claire (Papier & Encre WCAG AA) : `background #F6F7F4`, `surface #FFFFFF`, `surfaceElevated #F0F2EC`, `outline #E2E6DE`, `onSurface #111317`, `onSurfaceVariant #5C6675`, `primary #B4E619`, `onPrimary #0B0D10`, `accentText #4D6600`, `warning #F59E0B`, `error #EF4444`.
+  - Thème partition indépendant (`SheetThemeMode`) : `PAPER` (`#FAFBF8` / `#111317`) ou `NIGHT` (`#0B0D10` / `#ECEFF4`), commuté par CSS uniquement sans re-parser le MusicXML.
+  - Police **Plus Jakarta Sans** (`Regular`, `Medium`, `SemiBold`, `Bold`, `ExtraBold`) embarquée en ressources (`res/font/`), avec `fontFeatureSettings = "tnum"` obligatoire sur compteurs de mesures, BPM, pourcentages tempo, valeurs dB, compteur de pistes et code PIN Nearby.
+  - Rayons de courbure : cartes `16.dp`, boutons/inputs `12.dp`, BottomSheets `24.dp` (coins supérieurs), puces & FAB `CircleShape` (`999.dp`).
+  - Navigation basse limitée à **3 onglets max** (`LIBRARY`, `PLAYLISTS`, `NEARBY`) ; `MixerSheet` plafonné à **~62 % de hauteur** et `TransposeSheet` à **~65 % de hauteur** pour garder la partition visible au-dessus du scrim.
 - **UI Adaptative (Portrait 1 main & Paysage/Tablette Pupitre)** :
   - En Portrait (smartphone) : partition maximale en haut, dock de transport et boutons rapides (Play/Pause, Tempo, Boucle, Mixer, Transposition) accessibles au pouce en bas.
   - En Paysage / Tablette (`WindowWidthSizeClass.Expanded`) : possibilité d'afficher le Mixer ou la liste de la Setlist en panneau latéral rétractable sans masquer la partition.

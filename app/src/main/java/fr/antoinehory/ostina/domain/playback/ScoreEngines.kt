@@ -52,6 +52,13 @@ enum class PlaybackStatus {
     ERROR
 }
 
+/** Descripteur 0-based d'une piste musicale réellement présente dans le flux MIDI audio. */
+data class AudioTrackDescriptor(
+    val trackIndex: Int,
+    val midiTrackName: String = "",
+    val isDrum: Boolean = false
+)
+
 /** Commande de gain / mute / pan / programme MIDI appliquée à une piste. */
 data class TrackAudioCommand(
     val linearGain: Float = 1.0f,
@@ -88,6 +95,7 @@ interface ScoreAudioEngine {
     val currentTimeMsAtomic: AtomicLong
     val playbackState: StateFlow<PlaybackStatus>
     val durationTicks: StateFlow<Long>
+    val audioTracks: StateFlow<List<AudioTrackDescriptor>>
     fun loadSoundFont(sf2Bytes: ByteArray): Result<Unit>
     fun loadMidi(midiBytes: ByteArray): Result<Unit>
     fun play()

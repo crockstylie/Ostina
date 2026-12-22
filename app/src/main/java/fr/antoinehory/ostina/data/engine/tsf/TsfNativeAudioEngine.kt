@@ -9,6 +9,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.util.Log
 import androidx.core.content.ContextCompat
+import fr.antoinehory.ostina.domain.playback.AudioTrackDescriptor
 import fr.antoinehory.ostina.domain.playback.PlaybackStatus
 import fr.antoinehory.ostina.domain.playback.ScoreAudioEngine
 import fr.antoinehory.ostina.domain.playback.TrackAudioCommand
@@ -55,6 +56,9 @@ class TsfNativeAudioEngine : ScoreAudioEngine {
 
     private val _musicalTrackCount = MutableStateFlow(0)
     val musicalTrackCount: StateFlow<Int> = _musicalTrackCount.asStateFlow()
+
+    private val _audioTracks = MutableStateFlow<List<AudioTrackDescriptor>>(emptyList())
+    override val audioTracks: StateFlow<List<AudioTrackDescriptor>> = _audioTracks.asStateFlow()
 
     val outputLatencyMs: Int
         get() = if (nativeHandle != 0L) TsfNativeBridge.nativeGetOutputLatencyMs(nativeHandle) else 0
@@ -187,7 +191,17 @@ class TsfNativeAudioEngine : ScoreAudioEngine {
             check(ok) { "Native SMF track parser failed to parse MIDI" }
             _durationMs.value = TsfNativeBridge.nativeGetDurationMs(nativeHandle)
             _durationTicks.value = TsfNativeBridge.nativeGetDurationTicks(nativeHandle)
-            _musicalTrackCount.value = TsfNativeBridge.nativeGetTrackCount(nativeHandle)
+            val count = TsfNativeBridge.nativeGetTrackCount(nativeHandle)
+            _musicalTrackCount.value = count
+            val names = TsfNativeBridge.nativeGetTrackNames(nativeHandle)
+            val drums = TsfNativeBridge.nativeGetTrackIsDrum(nativeHandle)
+            _audioTracks.value = List(count) { idx ->
+                AudioTrackDescriptor(
+                    trackIndex = idx,
+                    midiTrackName = names.getOrNull(idx).orEmpty(),
+                    isDrum = drums.getOrNull(idx) == true
+                )
+            }
         }
         midiLoaded.set(true)
         currentTickAtomic.set(0L)
@@ -325,6 +339,8 @@ class TsfNativeAudioEngine : ScoreAudioEngine {
         audioFocusRequest = null
         soundFontLoaded.set(false)
         midiLoaded.set(false)
+        _musicalTrackCount.value = 0
+        _audioTracks.value = emptyList()
         _playbackState.value = PlaybackStatus.IDLE
     }
 

@@ -112,6 +112,33 @@ class ScoreReaderViewModel(
                 }
             }
         }
+        viewModelScope.launch {
+            audioEngine.audioTracks.collect { audioTracks ->
+                val currentState = _uiState.value
+                val doc = currentState.scoreDocument ?: return@collect
+                if (audioTracks.isEmpty()) return@collect
+
+                val resolvedTracks = MixerGainCalculator.resolveMixerTracks(doc.tracks, audioTracks)
+                val previousByIndex = currentState.trackMixerStates.associateBy { it.trackIndex }
+                val alignedMixerStates = resolvedTracks.mapIndexed { idx, _ ->
+                    previousByIndex[idx]?.copy(trackIndex = idx)
+                        ?: TrackMixerState(trackIndex = idx, slider01 = 1.0f, muted = false, pan = 0.0f)
+                }
+                val safeFocusMode = when (val fm = currentState.focusMode) {
+                    FocusModeState.None -> FocusModeState.None
+                    is FocusModeState.Focus -> if (fm.trackIndex in alignedMixerStates.indices) fm else FocusModeState.None
+                    is FocusModeState.Solo -> if (fm.trackIndex in alignedMixerStates.indices) fm else FocusModeState.None
+                }
+                _uiState.update {
+                    it.copy(
+                        tracks = resolvedTracks,
+                        trackMixerStates = alignedMixerStates,
+                        focusMode = safeFocusMode
+                    )
+                }
+                pushMixerToAudio(alignedMixerStates, safeFocusMode)
+            }
+        }
     }
 
     fun attachSoundFontStorage(storage: SoundFontStorage) {
@@ -164,7 +191,8 @@ class ScoreReaderViewModel(
             }
 
             result.onSuccess { doc ->
-                val initialTracks = doc.tracks.mapIndexed { idx, _ ->
+                val resolvedInitialTracks = MixerGainCalculator.resolveMixerTracks(doc.tracks, emptyList())
+                val initialTracks = resolvedInitialTracks.mapIndexed { idx, _ ->
                     TrackMixerState(trackIndex = idx, slider01 = 1.0f, muted = false, pan = 0.0f)
                 }
                 val clearedLoop = loopController.clearLoop()
@@ -175,7 +203,7 @@ class ScoreReaderViewModel(
                         isLoading = false,
                         scoreDocument = doc,
                         warnings = doc.warnings,
-                        tracks = doc.tracks,
+                        tracks = resolvedInitialTracks,
                         trackMixerStates = initialTracks,
                         focusMode = FocusModeState.None,
                         loopState = clearedLoop,

@@ -5,6 +5,23 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [Unreleased] - Lot 2 Clôturé (Mixer Acoustique Focus 1 Clic, Boucles A/B & Speed Trainer, Tempo/Métronome/Décompte, SoundFonts `.sf2`)
+- **Mixer Acoustique Pur Kotlin (`domain/mixer/MixerGainCalculator.kt`)** :
+  - Courbe logarithmique dB (`-48 dB .. 0 dB`) + **Focus 1 clic** avec compensation d'énergie acoustique $1/\sqrt{N}$ (cible `-14 dB` par défaut, réglable `-24..-6 dB`) + cycle tactile `Focus → Solo → Normal`, Mute, Solo, Pan et réassignation de programme MIDI.
+  - **Alignement strict 0-based `MTrk` ↔ `MixerSheet`** (`resolveMixerTracks`, `AudioTrackDescriptor`, `ScoreTrackInfo.staffCount`) : lecture des noms SMF (`meta 0x03`, assainis ASCII imprimable) et drapeaux `isDrum` depuis `libostina_audio.so`, gestion des partitions piano 2 portées (`<staves>`), et élimination des pistes fantômes.
+- **Contrôleur de Boucles & Speed Trainer (`domain/playback/LoopController.kt`)** :
+  - Sélection tactile **Mesure A → Mesure B**, sélection en 1 tap d'une section (`RehearsalSection`) ou du morceau entier, boucles nommées multiples et **Boucle progressive (Speed Trainer)**.
+  - Surlignage **Limetine** dynamique via CSS (`setLoopRange`) dans Verovio sans re-gravure, et `setLoopTimeMs(startMs, endMs)` aligné directement sur la `timemap`.
+- **Garde-fous Audio Temps Réel C++17 (`ostina_audio_engine.cpp`, `smf_track_parser.h`)** :
+  - **Persistance `midiProgramOverride`** : préservation de l'instrument forcé dans `preallocateVirtualChannelsLocked()`, `processSeek()` (retour de boucle A/B / `seekToTimeMs`) et `TML_PROGRAM_CHANGE`.
+  - **Signature rythmique active & `Count-in` réel (1–2 mesures)** : décodage du méta-événement SMF `0x58` (`Time Signature`), calcul exact de l'intervalle de temps et de l'accentuation du 1er temps, décompte audible même si le métronome continu est à 0 %, curseur figé pendant le décompte et garde contre le double-clic au tick 0.
+- **SoundFonts personnalisées (`.sf2`)** (`SoundFontStorage.kt`) : import SAF asynchrone sur `Dispatchers.IO`, validation binaire `RIFF....sfbk` et garde-fou mémoire, stockage privé, sélection et suppression (protection de `TimGM6mb.sf2`).
+- **Tests & Build Release** :
+  - **Tests unitaires JVM : 36/36 verts** (incluant `MixerGainCalculatorTest` énergie constante `1..16` pistes + `resolveMixerTracks` piano 2 portées, `LoopControllerTest`, `SoundFontValidatorTest` et non-régression Joplin `staffCount == 2`).
+  - **Build Release R8 global (`:app:assembleRelease`)** validé sans erreur avec NDK CMake.
+
+---
+
 ## [Unreleased] - Lot 1 Clôturé (Domaine Pur, Verovio 6.5.0 Offline Paginé & TinySoundFont/AAudio 16 Ko)
 - **Socle Android & Direction Artistique** : Projet `fr.antoinehory.ostina` (SDK 37, AGP 9.5.3, Kotlin 2.2.10, R8 global `ADR-010`, règles R8 JNI & `@JavascriptInterface`), thème **Obsidienne & Limetine (`#B4E619`)** Sombre/Clair, polices OFL **Plus Jakarta Sans** (4 graisses + `tnum`), icône adaptative XML, Splash Screen Android 12+ et SoundFont libre **`TimGM6mb.sf2`** (5,9 Mo, GPLv2).
 - **Domaine Musical Pur Kotlin (`domain/`)** :

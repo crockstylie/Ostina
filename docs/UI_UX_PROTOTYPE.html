@@ -1,0 +1,1782 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ostina — Prototype UX/UI Minimaliste</title>
+  <!-- Police officielle Ostina : Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* ==========================================================================
+       TOKENS DE DESIGN OSTINA (Obsidienne & Limetine / Clair Papier)
+       ========================================================================== */
+    :root {
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --accent: #B4E619;
+      --accent-ink: #0B0D10;
+      --accent-soft: rgba(180, 230, 25, 0.14);
+      --accent-border: rgba(180, 230, 25, 0.42);
+      --slate-crescent: #6B788D;
+      --amber: #F59E0B;
+      --amber-soft: rgba(245, 158, 11, 0.15);
+      --danger: #EF4444;
+    }
+
+    /* Thème Sombre par défaut (Obsidienne) */
+    [data-theme="dark"] {
+      --page-bg: #07080A;
+      --bg: #0B0D10;
+      --surface: #141820;
+      --surface-elevated: #1B202B;
+      --border: #232A36;
+      --text-primary: #F2F5F8;
+      --text-secondary: #8B95A6;
+      --accent-text: #B4E619;
+      --phone-bezel: #1A1F29;
+      --scrim: rgba(5, 7, 10, 0.68);
+      --chip-bg: #141820;
+      --track-bg: #232A36;
+    }
+
+    /* Thème Clair (Papier & Encre WCAG AA) */
+    [data-theme="light"] {
+      --page-bg: #E9ECE6;
+      --bg: #F6F7F4;
+      --surface: #FFFFFF;
+      --surface-elevated: #F0F2EC;
+      --border: #E2E6DE;
+      --text-primary: #111317;
+      --text-secondary: #5C6675;
+      --accent-text: #4D6600;
+      --phone-bezel: #22262E;
+      --scrim: rgba(17, 19, 23, 0.45);
+      --chip-bg: #FFFFFF;
+      --track-bg: #DCE1D8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background-color: var(--page-bg);
+      color: var(--text-primary);
+      transition: background-color 0.25s ease, color 0.25s ease;
+      overflow-x: hidden;
+    }
+
+    .tnum {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Scrollbars discrètes */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Cadre Smartphone Android réaliste */
+    .phone-frame {
+      width: 100%;
+      max-width: 392px;
+      height: 820px;
+      background-color: var(--bg);
+      border: 8px solid var(--phone-bezel);
+      border-radius: 42px;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(255, 255, 255, 0.06);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: background-color 0.25s ease;
+    }
+
+    /* Thème de la Partition (strictement indépendant du thème UI) */
+    .sheet-paper {
+      background-color: #FAFBF8;
+      color: #111317;
+    }
+    .sheet-night {
+      background-color: #0B0D10;
+      color: #ECEFF4;
+    }
+
+    /* Range sliders minimalistes */
+    input[type="range"].ostina-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--track-bg);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].ostina-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid var(--accent-ink);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].ostina-slider::-webkit-slider-thumb:active {
+      transform: scale(1.18);
+    }
+
+    /* Animation d'apparition des BottomSheets */
+    @keyframes slideUp {
+      from { transform: translateY(28px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .sheet-enter {
+      animation: slideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Cartes de la Planche 4 Écrans */
+    .board-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+      cursor: pointer;
+    }
+    .board-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--accent);
+    }
+
+    /* Toast non-bloquant */
+    .ostina-toast {
+      position: absolute;
+      top: 46px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 60;
+    }
+    .ostina-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ========================================================================
+       BARRE DE CONTRÔLE SUPÉRIEURE DU SHOWCASE
+       ======================================================================== -->
+  <header class="sticky top-0 z-40 border-b px-4 py-3 backdrop-blur-md"
+          style="background-color: color-mix(in srgb, var(--surface) 88%, transparent); border-color: var(--border);">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- Identité Ostina + Logo SVG Double Croissant -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background: #0B0D10; border: 1px solid #232A36;">
+          <svg viewBox="0 0 108 108" class="w-7 h-7" aria-label="Logo Ostina">
+            <!-- Croissant gauche/haut Limetine -->
+            <path d="M 68 23 A 33 33 0 1 0 68 85 A 25 25 0 1 1 68 23 Z" fill="#B4E619" />
+            <!-- Croissant droite/bas Ardoise -->
+            <path d="M 52 24 A 30 30 0 0 1 52 84 A 22 22 0 0 0 52 24 Z" fill="#6B788D" />
+            <!-- Deux points de reprise musicale (:) en Limetine -->
+            <circle cx="43" cy="46.5" r="3.8" fill="#B4E619" />
+            <circle cx="43" cy="61.5" r="3.8" fill="#B4E619" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold tracking-tight text-base">Ostina</span>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                  style="background: var(--accent-soft); color: var(--accent-text); border: 1px solid var(--accent-border);">
+              Prototype UX/UI • GNU GPLv3
+            </span>
+          </div>
+          <p class="text-xs hidden sm:block" style="color: var(--text-secondary);">
+            Compagnon de pupitre &amp; répétition open source — 100 % hors-ligne
+          </p>
+        </div>
+      </div>
+
+      <!-- Sélecteur de Mode (Prototype Interactif / Planche 4 Écrans) + Thème UI -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <div class="inline-flex p-1 rounded-xl border" style="background: var(--bg); border-color: var(--border);">
+          <button id="btnModeProto" onclick="setShowcaseMode('proto')"
+                  class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all">
+            Prototype Interactif
+          </button>
+          <button id="btnModeBoard" onclick="setShowcaseMode('board')"
+                  class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all">
+            Planche 4 Écrans
+          </button>
+        </div>
+
+        <button id="btnThemeToggle" onclick="toggleUiTheme()"
+                class="px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-all"
+                style="background: var(--surface-elevated); border-color: var(--border); color: var(--text-primary);">
+          <span id="themeIcon">☀️</span>
+          <span id="themeLabel">UI Clair</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       MODE 1 : PROTOTYPE INTERACTIF + PANNEAU D'ANNOTATIONS UX
+       ======================================================================== -->
+  <main id="viewProto" class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 lg:py-8 flex flex-col lg:flex-row items-center lg:items-start justify-center gap-8">
+
+    <!-- Raccourcis rapides d'écrans (mobile/tablette & desktop) -->
+    <aside class="w-full lg:w-56 flex lg:flex-col gap-2 overflow-x-auto no-scrollbar pb-1 lg:pb-0 shrink-0">
+      <div class="hidden lg:block text-[11px] font-bold uppercase tracking-wider mb-1 px-2" style="color: var(--text-secondary);">
+        Accès direct écrans
+      </div>
+      <button onclick="openScreen('library')" data-shortcut="library" class="shortcut-btn text-left px-3 py-2.5 rounded-xl border text-xs font-semibold shrink-0 transition-all">
+        1. Bibliothèque
+      </button>
+      <button onclick="openScreen('setlists')" data-shortcut="setlists" class="shortcut-btn text-left px-3 py-2.5 rounded-xl border text-xs font-semibold shrink-0 transition-all">
+        2. Setlists
+      </button>
+      <button onclick="openScreen('reader')" data-shortcut="reader" class="shortcut-btn text-left px-3 py-2.5 rounded-xl border text-xs font-semibold shrink-0 transition-all">
+        3. Lecteur Pupitre
+      </button>
+      <button onclick="openScreen('reader', 'mixer')" data-shortcut="mixer" class="shortcut-btn text-left px-3 py-2.5 rounded-xl border text-xs font-semibold shrink-0 transition-all">
+        4. Mixer Focus 1 clic
+      </button>
+      <button onclick="openScreen('reader', 'transpose')" data-shortcut="transpose" class="shortcut-btn text-left px-3 py-2.5 rounded-xl border text-xs font-semibold shrink-0 transition-all">
+        5. Transposition Helper
+      </button>
+      <button onclick="openScreen('nearby')" data-shortcut="nearby" class="shortcut-btn text-left px-3 py-2.5 rounded-xl border text-xs font-semibold shrink-0 transition-all">
+        6. Pupitre Nearby
+      </button>
+    </aside>
+
+    <!-- SMARTPHONE ANDROID INTERACTIF -->
+    <section class="w-full flex justify-center shrink-0 lg:w-auto">
+      <div class="phone-frame" id="phoneFrame">
+        <!-- Barre de statut Android discrète -->
+        <div class="h-8 px-5 flex items-center justify-between text-[11px] font-semibold shrink-0 select-none z-20"
+             style="color: var(--text-secondary);">
+          <span class="tnum">13:18</span>
+          <div class="w-16 h-3.5 rounded-full" style="background: var(--phone-bezel);"></div>
+          <div class="flex items-center gap-1.5 tnum">
+            <span>Hors-ligne</span>
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M16 7h-2V5h-4v2H8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"/></svg>
+          </div>
+        </div>
+
+        <!-- Toast non-bloquant intégré -->
+        <div id="phoneToast" class="ostina-toast px-3.5 py-2 rounded-full text-xs font-semibold shadow-lg whitespace-nowrap"
+             style="background: var(--accent); color: var(--accent-ink);">
+          Message
+        </div>
+
+        <!-- Contenu dynamique de l'écran actif -->
+        <div id="phoneContent" class="flex-1 flex flex-col overflow-hidden relative">
+          <!-- Injecté par JS -->
+        </div>
+
+        <!-- Barre de geste système Android -->
+        <div class="h-4 flex items-center justify-center shrink-0" style="background: var(--bg);">
+          <div class="w-28 h-1 rounded-full opacity-35" style="background: var(--text-secondary);"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANNEAU LATÉRAL DROIT : ANNOTATIONS UX -->
+    <aside class="w-full lg:w-80 rounded-2xl border p-5 shrink-0"
+           style="background: var(--surface); border-color: var(--border);">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--accent-text);">
+          Annotations UX / UI
+        </span>
+        <span id="uxBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-md"
+              style="background: var(--surface-elevated); color: var(--text-secondary);">
+          Écran actif
+        </span>
+      </div>
+      <h2 id="uxTitle" class="text-base font-bold mb-2"></h2>
+      <p id="uxSummary" class="text-xs leading-relaxed mb-4" style="color: var(--text-secondary);"></p>
+      <ul id="uxPoints" class="space-y-2.5 text-xs"></ul>
+
+      <div class="mt-5 pt-4 border-t text-[11px] leading-relaxed" style="border-color: var(--border); color: var(--text-secondary);">
+        <strong style="color: var(--text-primary);">Astuce de test :</strong>
+        <span id="uxTip"></span>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ========================================================================
+       MODE 2 : PLANCHE 4 ÉCRANS (VUE D'ENSEMBLE COHÉRENCE VISUELLE)
+       ======================================================================== -->
+  <section id="viewBoard" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 py-8">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
+      <div>
+        <h1 class="text-xl font-extrabold tracking-tight">Planche 4 Écrans — Cohérence Visuelle Ostina</h1>
+        <p class="text-xs mt-1" style="color: var(--text-secondary);">
+          Cliquez sur n’importe quel écran pour l’ouvrir immédiatement en mode Prototype Interactif.
+        </p>
+      </div>
+      <span class="text-xs font-semibold px-3 py-1 rounded-full self-start"
+            style="background: var(--accent-soft); color: var(--accent-text); border: 1px solid var(--accent-border);">
+        Obsidienne #0B0D10 • Limetine #B4E619
+      </span>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+      <!-- Carte 1 : Bibliothèque -->
+      <div class="board-card p-4 flex flex-col" onclick="jumpFromBoard('library')">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-xs font-bold">1. Bibliothèque &amp; Setlists</span>
+          <span class="text-[11px] font-semibold" style="color: var(--accent-text);">Ouvrir →</span>
+        </div>
+        <div class="rounded-2xl border p-3 flex-1 flex flex-col gap-2.5 text-[11px]" style="background: var(--bg); border-color: var(--border);">
+          <div class="px-2.5 py-1.5 rounded-lg border flex items-center justify-between" style="background: var(--surface); border-color: var(--border); color: var(--text-secondary);">
+            <span>Rechercher une partition…</span><span>⌕</span>
+          </div>
+          <div class="flex gap-1.5">
+            <span class="px-2 py-0.5 rounded-full font-bold text-[10px]" style="background: var(--accent); color: var(--accent-ink);">Tous</span>
+            <span class="px-2 py-0.5 rounded-full border text-[10px]" style="border-color: var(--border); color: var(--text-secondary);">Fanfare</span>
+            <span class="px-2 py-0.5 rounded-full border text-[10px]" style="border-color: var(--border); color: var(--text-secondary);">Médiéval</span>
+          </div>
+          <div class="p-2.5 rounded-xl border" style="background: var(--surface); border-color: var(--accent-border);">
+            <div class="text-[9px] font-bold uppercase tracking-wider" style="color: var(--accent-text);">Reprendre</div>
+            <div class="font-bold text-xs mt-0.5">La Fanfare en Marche</div>
+            <div class="text-[10px] tnum mt-0.5" style="color: var(--text-secondary);">Mes. 9 / 32 • 4 voix</div>
+            <div class="h-1.5 rounded-full mt-2 overflow-hidden" style="background: var(--track-bg);">
+              <div class="h-full rounded-full" style="width: 28%; background: var(--accent);"></div>
+            </div>
+          </div>
+          <div class="space-y-1.5">
+            <div class="p-2 rounded-xl border flex justify-between items-center" style="background: var(--surface); border-color: var(--border);">
+              <div>
+                <div class="font-semibold">Branle de Bourgogne</div>
+                <div class="text-[9px]" style="color: var(--text-secondary);">.mscz • 3 voix • Boucle A</div>
+              </div>
+              <span class="text-[9px] px-1.5 py-0.5 rounded font-semibold" style="background: var(--accent-soft); color: var(--accent-text);">Sib</span>
+            </div>
+            <div class="p-2 rounded-xl border flex justify-between items-center" style="background: var(--surface); border-color: var(--border);">
+              <div>
+                <div class="font-semibold">Air sur la corde de Sol</div>
+                <div class="text-[9px]" style="color: var(--text-secondary);">.musicxml • 4 voix</div>
+              </div>
+              <span class="text-[9px] px-1.5 py-0.5 rounded font-semibold" style="background: var(--surface-elevated); color: var(--text-secondary);">Ut</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Carte 2 : Lecteur Pupitre -->
+      <div class="board-card p-4 flex flex-col" onclick="jumpFromBoard('reader')">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-xs font-bold">2. Lecteur Pupitre (Boucle A/B)</span>
+          <span class="text-[11px] font-semibold" style="color: var(--accent-text);">Ouvrir →</span>
+        </div>
+        <div class="rounded-2xl border p-3 flex-1 flex flex-col justify-between gap-2 text-[11px]" style="background: var(--bg); border-color: var(--border);">
+          <div class="flex items-center justify-between text-[10px]">
+            <span class="font-bold truncate">La Fanfare en Marche</span>
+            <span class="tnum px-1.5 py-0.5 rounded" style="background: var(--surface-elevated); color: var(--text-secondary);">Mes. 3/12</span>
+          </div>
+          <div class="rounded-xl p-2.5 flex-1 flex flex-col justify-center gap-3 sheet-paper border" style="border-color: var(--border);">
+            <div class="relative h-10 border-t border-b border-black/25 flex items-center">
+              <div class="absolute inset-0 rounded" style="background: rgba(180,230,25,0.18); border-top: 2px solid #B4E619;"></div>
+              <div class="absolute left-1/3 top-0 bottom-0 w-0.5" style="background: #B4E619;"></div>
+              <span class="text-[9px] font-bold px-1 rounded bg-black/80 text-white ml-1 z-10">[A]</span>
+              <span class="ml-3 text-[10px] font-mono opacity-60">♩ ♪ ♪ ♩ | ♫ ♩ ♩</span>
+            </div>
+            <div class="h-10 border-t border-b border-black/25 flex items-center">
+              <span class="text-[9px] font-bold px-1 rounded bg-black/10 text-black ml-1">[B]</span>
+              <span class="ml-3 text-[10px] font-mono opacity-60">♩ ♩ ♫ | ♩ 𝅗𝅥</span>
+            </div>
+          </div>
+          <div class="flex items-center justify-between px-2 py-1.5 rounded-xl border" style="background: var(--surface); border-color: var(--border);">
+            <span class="tnum text-[10px] font-bold">100%</span>
+            <span class="text-[10px] font-bold" style="color: var(--accent-text);">Boucle</span>
+            <span class="w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs" style="background: var(--accent); color: var(--accent-ink);">▶</span>
+            <span class="text-[10px]">Mixer</span>
+            <span class="text-[10px]">Transpo</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Carte 3 : Mixer Focus 1 clic -->
+      <div class="board-card p-4 flex flex-col" onclick="jumpFromBoard('reader', 'mixer')">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-xs font-bold">3. Mixer « Focus 1 Clic »</span>
+          <span class="text-[11px] font-semibold" style="color: var(--accent-text);">Ouvrir →</span>
+        </div>
+        <div class="rounded-2xl border p-3 flex-1 flex flex-col justify-between gap-2 text-[11px]" style="background: var(--bg); border-color: var(--border);">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-xs">Mixer Acoustique</span>
+            <span class="text-[9px] font-bold px-2 py-0.5 rounded-full tnum" style="background: var(--accent-soft); color: var(--accent-text);">1/√N • -14 dB</span>
+          </div>
+          <div class="space-y-2">
+            <div class="p-2 rounded-xl border" style="background: var(--surface); border-color: var(--accent);">
+              <div class="flex justify-between items-center">
+                <span class="font-bold text-[11px]">Trompette 1 (Sib)</span>
+                <span class="px-2 py-0.5 rounded-md font-extrabold text-[9px]" style="background: var(--accent); color: var(--accent-ink);">FOCUS • 0.0 dB</span>
+              </div>
+              <div class="h-1.5 rounded-full mt-2" style="background: var(--accent);"></div>
+            </div>
+            <div class="p-2 rounded-xl border opacity-75" style="background: var(--surface); border-color: var(--border);">
+              <div class="flex justify-between items-center">
+                <span class="text-[11px]">Euphonium (Sib)</span>
+                <span class="tnum text-[10px]" style="color: var(--text-secondary);">-18.8 dB</span>
+              </div>
+              <div class="h-1.5 rounded-full mt-2 w-1/3" style="background: var(--text-secondary);"></div>
+            </div>
+            <div class="p-2 rounded-xl border opacity-75" style="background: var(--surface); border-color: var(--border);">
+              <div class="flex justify-between items-center">
+                <span class="text-[11px]">Tuba (Ut)</span>
+                <span class="tnum text-[10px]" style="color: var(--text-secondary);">-18.8 dB</span>
+              </div>
+              <div class="h-1.5 rounded-full mt-2 w-1/3" style="background: var(--text-secondary);"></div>
+            </div>
+          </div>
+          <div class="text-[10px] pt-1 border-t flex justify-between" style="border-color: var(--border); color: var(--text-secondary);">
+            <span>TimGM6mb.sf2</span>
+            <span style="color: var(--accent-text);">Importer .sf2</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Carte 4 : Transposition Helper -->
+      <div class="board-card p-4 flex flex-col" onclick="jumpFromBoard('reader', 'transpose')">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-xs font-bold">4. Transposition Helper</span>
+          <span class="text-[11px] font-semibold" style="color: var(--accent-text);">Ouvrir →</span>
+        </div>
+        <div class="rounded-2xl border p-3 flex-1 flex flex-col justify-between gap-2 text-[11px]" style="background: var(--bg); border-color: var(--border);">
+          <div class="font-bold text-xs">Assistant Instrument</div>
+          <div class="p-2 rounded-xl border space-y-1.5" style="background: var(--surface); border-color: var(--border);">
+            <div class="text-[9px] uppercase" style="color: var(--text-secondary);">Partition écrite pour</div>
+            <div class="font-semibold">Tuba en Ut (Clé de Fa)</div>
+            <div class="text-[9px] uppercase pt-1" style="color: var(--text-secondary);">Je joue sur</div>
+            <div class="font-bold" style="color: var(--accent-text);">Euphonium en Sib (Clé de Sol)</div>
+          </div>
+          <div class="p-2 rounded-xl border text-[10px]" style="background: var(--amber-soft); border-color: rgba(245,158,11,0.4);">
+            <div class="font-bold" style="color: var(--amber);">4 notes sous la tessiture</div>
+            <div class="mt-1.5 py-1 rounded-lg text-center font-extrabold text-[10px]" style="background: var(--accent); color: var(--accent-ink);">
+              +8va (Recommandé)
+            </div>
+          </div>
+          <div class="text-[10px] tnum text-center" style="color: var(--text-secondary);">
+            Clé Fa → Sol • +14 demi-tons
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       LOGIQUE INTERACTIVE DU PROTOTYPE
+       ======================================================================== -->
+  <script>
+    // ------------------------------------------------------------------------
+    // DONNÉES MÉTIER REALISTES OSTINA
+    // ------------------------------------------------------------------------
+    const SCORES = [
+      {
+        id: 'fanfare',
+        title: 'La Fanfare en Marche',
+        composer: 'A. Hory • Harmonie',
+        format: '.mscz',
+        voices: 4,
+        group: 'Fanfare',
+        bpm: 112,
+        measures: 12,
+        progressMeasure: 9,
+        totalMeasuresLabel: 32,
+        presets: ['Focus : Trompette', 'Sib +8va', 'Boucle A']
+      },
+      {
+        id: 'branle',
+        title: 'Branle de Bourgogne',
+        composer: 'Trad. XVIe siècle',
+        format: '.mscz',
+        voices: 3,
+        group: 'Médiéval',
+        bpm: 104,
+        measures: 12,
+        progressMeasure: 4,
+        totalMeasuresLabel: 16,
+        presets: ['Boucle B', 'Cornemuse']
+      },
+      {
+        id: 'bach',
+        title: 'Air sur la corde de Sol',
+        composer: 'J. S. Bach (BWV 1068)',
+        format: '.musicxml',
+        voices: 4,
+        group: 'Perso',
+        bpm: 64,
+        measures: 12,
+        progressMeasure: 1,
+        totalMeasuresLabel: 18,
+        presets: ['Ut Concert']
+      },
+      {
+        id: 'fanfare2',
+        title: 'Paso Doble du Sud',
+        composer: 'Arr. Brass Band',
+        format: '.musicxml',
+        voices: 6,
+        group: 'Fanfare',
+        bpm: 124,
+        measures: 12,
+        progressMeasure: 12,
+        totalMeasuresLabel: 48,
+        presets: ['Focus : Euphonium', '110%']
+      }
+    ];
+
+    const SETLISTS = [
+      {
+        id: 'sl1',
+        name: 'Répète Fanfare — Jeudi',
+        group: 'Fanfare',
+        count: 6,
+        duration: '24 min',
+        items: ['La Fanfare en Marche', 'Paso Doble du Sud', 'Marche des Cuivres']
+      },
+      {
+        id: 'sl2',
+        name: 'Répertoire Médiéval',
+        group: 'Médiéval',
+        count: 4,
+        duration: '15 min',
+        items: ['Branle de Bourgogne', 'Tourdion', 'Saltarello']
+      },
+      {
+        id: 'sl3',
+        name: 'Travail Technique Perso',
+        group: 'Perso',
+        count: 3,
+        duration: '12 min',
+        items: ['Air sur la corde de Sol', 'Gammes en Sib']
+      }
+    ];
+
+    const INSTRUMENTS = [
+      { id: 'tuba_c', name: 'Tuba en Ut (Clé de Fa)', short: 'Tuba Ut', clef: 'bass', offset: 0, fifthsDelta: 0, keyLabel: 'Sib (-2)', lowNotes: 0 },
+      { id: 'euph_bb', name: 'Euphonium en Sib (Clé de Sol)', short: 'Sib', clef: 'treble', offset: 14, fifthsDelta: 2, keyLabel: 'Do (0)', lowNotes: 4 },
+      { id: 'trp_bb', name: 'Trompette en Sib (Clé de Sol)', short: 'Sib', clef: 'treble', offset: 2, fifthsDelta: 2, keyLabel: 'Do (0)', lowNotes: 2 },
+      { id: 'clar_bb', name: 'Clarinette en Sib (Clé de Sol)', short: 'Sib', clef: 'treble', offset: 2, fifthsDelta: 2, keyLabel: 'Do (0)', lowNotes: 1 },
+      { id: 'sax_eb', name: 'Saxophone Alto en Mib (Clé de Sol)', short: 'Mib', clef: 'treble', offset: 9, fifthsDelta: 3, keyLabel: 'Sol (+1)', lowNotes: 0 },
+      { id: 'flute_sop', name: 'Flûte à bec Sopranino (Fa)', short: 'Fa', clef: 'treble', offset: -12, fifthsDelta: 1, keyLabel: 'Fa (-1)', lowNotes: 0 }
+    ];
+
+    const UX_ANNOTATIONS = {
+      library: {
+        badge: 'Accueil • Bibliothèque',
+        title: 'Accès immédiat aux partitions & reprise en 1 tap',
+        summary: 'Pensé pour la répétition : zéro surcharge, la dernière partition travaillée remonte en tête avec sa progression et ses réglages mémorisés.',
+        points: [
+          'Pastilles de presets (Focus, Transpo, Boucle) visibles avant même d’ouvrir la partition.',
+          'Filtres par Groupes locaux (Fanfare, Médiéval, Perso) sans compte cloud.',
+          'Navigation basse limitée à 3 onglets essentiels pour garder une ergonomie claire.'
+        ],
+        tip: 'Filtrez par groupe ou cliquez sur « La Fanfare en Marche » pour entrer dans le Lecteur Pupitre.'
+      },
+      setlists: {
+        badge: 'Playlists de travail',
+        title: 'Setlists ordonnées prêtes pour le pupitre',
+        summary: 'Enchaînez vos morceaux de répétition ou de concert sans retourner dans la bibliothèque entre deux pièces.',
+        points: [
+          'Compteur tabulaire du nombre de morceaux et durée estimée.',
+          'Bouton « Lancer sur pupitre » qui ouvre le premier morceau avec navigation précédent/suivant.',
+          'Partageable en 1 clic hors-ligne via Nearby (.ostina).'
+        ],
+        tip: 'Cliquez sur « Lancer sur pupitre » pour ouvrir directement la session de répétition.'
+      },
+      reader: {
+        badge: 'Cœur • Pupitre 80 %',
+        title: '80 % d’espace dédié à la gravure + dock au pouce',
+        summary: 'Toutes les commandes de répétition (Tempo, Boucle, Play, Mixer, Transpo) tiennent dans un dock bas accessible à une main.',
+        points: [
+          'Bascule Papier / Nuit strictement indépendante du thème UI pour lire dehors comme sur scène OLED.',
+          'Verrou anti-touche pour éviter tout zoom ou boucle accidentel en tournant une page.',
+          'Boucles A/B en 2 taps (ou 1 tap sur un repère [A]/[B]/[C]) avec surlignage Limetine.'
+        ],
+        tip: 'Appuyez sur Play, cliquez sur [A] ou [B] pour boucler, ou testez la bascule Papier / Nuit en haut à droite.'
+      },
+      mixer: {
+        badge: 'BottomSheet • Acoustique',
+        title: 'Focus 1 clic compensé en énergie (1/√N)',
+        summary: 'Le tiroir ne couvre que 58 % du bas pour garder la partition visible au-dessus. Un tap sur Focus met votre voix à 0 dB et équilibre automatiquement le fond.',
+        points: [
+          'Cycle tactile ultra-rapide : 1er tap = FOCUS (-14 dB compensé 1/√N), 2e tap = SOLO (-∞ dB), 3e tap = Normal.',
+          'Compensation réelle : plus il y a d’autres pistes actives, plus chacune baisse pour garder un fond constant.',
+          'Gestion des SoundFonts (.sf2) directement accessible sans quitter la partition.'
+        ],
+        tip: 'Cliquez 1, 2 puis 3 fois sur le bouton Focus d’une piste et observez le calcul dB en temps réel.'
+      },
+      transpose: {
+        badge: 'BottomSheet • Organologie',
+        title: 'Assistant Instrument & contrôle de tessiture',
+        summary: 'Fini les calculs mentaux entre Tuba en Ut clé de Fa et Euphonium en Sib clé de Sol : Ostina adapte la clé, l’armure et vérifie la tessiture.',
+        points: [
+          'Résumé clair avant/après (clé, demi-tons, armure enharmonique propre).',
+          'Jauge visuelle de tessiture signalant immédiatement les notes trop graves ou trop aiguës.',
+          'Bouton +8va en 1 clic qui recentre l’octave et met à jour la partition au-dessus.'
+        ],
+        tip: 'Cliquez sur « +8va (Recommandé) » pour voir la jauge passer au vert et la clé du lecteur s’adapter.'
+      },
+      nearby: {
+        badge: 'Social • 100 % Hors-Ligne',
+        title: 'Pupitre Partagé Local sans Internet ni serveur',
+        summary: 'Via Google Nearby Connections (P2P_STAR), partagez une partition ou une setlist complète à toute la fanfare en répétition, même dans une cave sans réseau.',
+        points: [
+          'PIN géant en chiffres tabulaires Limetine (Privé) ou mode Ouvert en 1 tap.',
+          'Droits maîtrisés : Chef (Lecture seule) vs Collaboratif (Écriture) + Synchro Pupitre.',
+          'Carnet local d’Amis de confiance mémorisé uniquement sur votre appareil.'
+        ],
+        tip: 'Basculez entre Privé/Ouvert, testez les droits Chef/Collaboratif ou cliquez sur « Partager la setlist ».'
+      }
+    };
+
+    // ------------------------------------------------------------------------
+    // ÉTAT GLOBAL DU PROTOTYPE
+    // ------------------------------------------------------------------------
+    const state = {
+      showcaseMode: 'proto', // 'proto' | 'board'
+      uiTheme: 'dark',       // 'dark' | 'light'
+      screen: 'library',     // 'library' | 'setlists' | 'reader' | 'nearby'
+      activeSheet: null,     // null | 'mixer' | 'transpose' | 'tempo'
+      searchQuery: '',
+      selectedGroup: 'Tous',
+      activeScore: SCORES[0],
+
+      // Lecteur Pupitre
+      sheetTheme: 'paper',   // 'paper' | 'night'
+      touchLocked: false,
+      isPlaying: false,
+      currentMeasure: 1,     // 1..12
+      beatProgress: 0.15,    // 0..1 within measure
+      tempoPercent: 100,     // 50..150
+      metronomeOn: false,
+      countInBars: 1,        // 0, 1, 2
+
+      // Boucles A/B
+      loopSelectMode: false,
+      loopStart: 1,          // null ou 1..12
+      loopEnd: 4,            // null ou 1..12
+      progressiveLoop: false,
+
+      // Mixer Acoustique
+      focusDuckDb: -14,
+      focusMode: 'focus',    // 'none' | 'focus' | 'solo'
+      focusTrackIdx: 0,
+      tracks: [
+        { name: 'Trompette 1 (Sib)', slider: 1.0, muted: false },
+        { name: 'Euphonium (Sib)', slider: 0.92, muted: false },
+        { name: 'Tuba (Ut)', slider: 0.90, muted: false },
+        { name: 'Percussions', slider: 0.82, muted: false }
+      ],
+
+      // Transposition Helper
+      transpoTab: 'helper',  // 'helper' | 'semitones'
+      sourceInstId: 'tuba_c',
+      targetInstId: 'euph_bb',
+      octaveShift: 0,        // -1, 0, +1
+      manualSemitones: 0,
+
+      // Nearby
+      nearbyMode: 'host',    // 'host' | 'join'
+      nearbyPrivate: true,
+      nearbyRights: 'conductor', // 'conductor' | 'collab'
+      nearbySyncStand: true
+    };
+
+    let playTimer = null;
+    let toastTimeout = null;
+
+    // ------------------------------------------------------------------------
+    // UTILITAIRES : TOAST, THÈME, MODE SHOWCASE
+    // ------------------------------------------------------------------------
+    function showToast(msg) {
+      const el = document.getElementById('phoneToast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function setShowcaseMode(mode) {
+      state.showcaseMode = mode;
+      const isProto = mode === 'proto';
+      document.getElementById('viewProto').classList.toggle('hidden', !isProto);
+      document.getElementById('viewBoard').classList.toggle('hidden', isProto);
+
+      const btnProto = document.getElementById('btnModeProto');
+      const btnBoard = document.getElementById('btnModeBoard');
+      btnProto.style.background = isProto ? 'var(--accent)' : 'transparent';
+      btnProto.style.color = isProto ? 'var(--accent-ink)' : 'var(--text-secondary)';
+      btnBoard.style.background = !isProto ? 'var(--accent)' : 'transparent';
+      btnBoard.style.color = !isProto ? 'var(--accent-ink)' : 'var(--text-secondary)';
+    }
+
+    function toggleUiTheme() {
+      state.uiTheme = state.uiTheme === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', state.uiTheme);
+      document.getElementById('themeIcon').textContent = state.uiTheme === 'dark' ? '☀️' : '🌙';
+      document.getElementById('themeLabel').textContent = state.uiTheme === 'dark' ? 'UI Clair' : 'UI Sombre';
+      renderAll();
+    }
+
+    function jumpFromBoard(screen, sheet = null) {
+      setShowcaseMode('proto');
+      openScreen(screen, sheet);
+    }
+
+    function openScreen(screen, sheet = null) {
+      if (screen !== 'reader') stopPlayback();
+      state.screen = screen;
+      state.activeSheet = sheet;
+      renderAll();
+    }
+
+    function openScore(scoreId) {
+      const found = SCORES.find(s => s.id === scoreId);
+      if (found) state.activeScore = found;
+      state.screen = 'reader';
+      state.activeSheet = null;
+      state.currentMeasure = 1;
+      state.beatProgress = 0.1;
+      renderAll();
+    }
+
+    // ------------------------------------------------------------------------
+    // MOTEUR DE LECTURE & CURSEUR ANIMÉ
+    // ------------------------------------------------------------------------
+    function togglePlay() {
+      if (state.isPlaying) {
+        stopPlayback();
+      } else {
+        startPlayback();
+      }
+      renderPhone();
+    }
+
+    function startPlayback() {
+      state.isPlaying = true;
+      if (state.loopStart && state.loopEnd && (state.currentMeasure < state.loopStart || state.currentMeasure > state.loopEnd)) {
+        state.currentMeasure = state.loopStart;
+        state.beatProgress = 0.05;
+      }
+      clearInterval(playTimer);
+      playTimer = setInterval(() => {
+        const bpm = state.activeScore.bpm * (state.tempoPercent / 100);
+        const measuresPerSec = bpm / 60 / 4; // 4/4
+        state.beatProgress += measuresPerSec * 0.05; // tick 50ms
+        if (state.beatProgress >= 1) {
+          state.beatProgress -= 1;
+          const endM = (state.loopStart && state.loopEnd) ? state.loopEnd : state.activeScore.measures;
+          const startM = (state.loopStart && state.loopEnd) ? state.loopStart : 1;
+          if (state.currentMeasure >= endM) {
+            state.currentMeasure = startM;
+            if (state.progressiveLoop && state.tempoPercent < 100) {
+              state.tempoPercent = Math.min(100, state.tempoPercent + 5);
+              showToast(`Boucle progressive : ${state.tempoPercent}%`);
+            }
+          } else {
+            state.currentMeasure += 1;
+          }
+        }
+        updateCursorDomOnly();
+      }, 50);
+    }
+
+    function stopPlayback() {
+      state.isPlaying = false;
+      clearInterval(playTimer);
+      playTimer = null;
+    }
+
+    // Mise à jour légère du curseur sans reconstruire le DOM (comme le 60fps natif)
+    function updateCursorDomOnly() {
+      const counter = document.getElementById('measureCounterText');
+      if (counter) counter.textContent = `Mes. ${state.currentMeasure} / ${state.activeScore.measures}`;
+      const cursor = document.getElementById('scoreCursor');
+      if (!cursor) return;
+      const pos = getCursorCoordinates(state.currentMeasure, state.beatProgress);
+      cursor.setAttribute('x1', pos.x.toFixed(1));
+      cursor.setAttribute('x2', pos.x.toFixed(1));
+      cursor.setAttribute('y1', pos.y1);
+      cursor.setAttribute('y2', pos.y2);
+    }
+
+    function getCursorCoordinates(measure, progress) {
+      const sysIdx = Math.floor((measure - 1) / 4); // 0, 1, 2
+      const colIdx = (measure - 1) % 4;            // 0..3
+      const mStart = colIdx === 0 ? 52 : 20 + colIdx * 82;
+      const mWidth = colIdx === 0 ? 50 : 82;
+      const x = mStart + progress * (mWidth - 6);
+      const yBase = 24 + sysIdx * 108;
+      return { x, y1: yBase - 6, y2: yBase + 54 };
+    }
+
+    // ------------------------------------------------------------------------
+    // INTERACTIONS BOUCLES, MIXER & TRANSPOSITION
+    // ------------------------------------------------------------------------
+    function handleMeasureTap(m) {
+      if (state.touchLocked) {
+        showToast('Pupitre verrouillé — déverrouillez en haut');
+        return;
+      }
+      if (state.loopSelectMode) {
+        if (!state.loopStart || (state.loopStart && state.loopEnd)) {
+          state.loopStart = m;
+          state.loopEnd = null;
+          showToast(`Début boucle : Mes. ${m} — tapez la fin`);
+        } else {
+          const a = Math.min(state.loopStart, m);
+          const b = Math.max(state.loopStart, m);
+          state.loopStart = a;
+          state.loopEnd = b;
+          state.loopSelectMode = false;
+          state.currentMeasure = a;
+          state.beatProgress = 0.08;
+          showToast(`Boucle active : Mes. ${a} → ${b}`);
+        }
+        renderPhone();
+      } else {
+        state.currentMeasure = m;
+        state.beatProgress = 0.08;
+        updateCursorDomOnly();
+        showToast(`Position : Mesure ${m}`);
+      }
+    }
+
+    function selectSectionLoop(start, end, label) {
+      if (state.touchLocked) {
+        showToast('Pupitre verrouillé');
+        return;
+      }
+      state.loopStart = start;
+      state.loopEnd = end;
+      state.loopSelectMode = false;
+      state.currentMeasure = start;
+      state.beatProgress = 0.08;
+      showToast(`Section [${label}] en boucle (Mes. ${start}–${end})`);
+      renderPhone();
+    }
+
+    function clearLoop() {
+      state.loopStart = null;
+      state.loopEnd = null;
+      state.loopSelectMode = false;
+      state.progressiveLoop = false;
+      renderPhone();
+    }
+
+    function toggleLoopSelectMode() {
+      if (state.touchLocked) {
+        showToast('Pupitre verrouillé');
+        return;
+      }
+      state.loopSelectMode = !state.loopSelectMode;
+      if (state.loopSelectMode) {
+        showToast('Tapez mesure de début puis mesure de fin');
+      }
+      renderPhone();
+    }
+
+    // Formule acoustique réelle : dB logarithmique + compensation énergie 1/sqrt(N)
+    function computeTrackDb(idx) {
+      const t = state.tracks[idx];
+      if (t.muted || t.slider <= 0.01) return { label: '-∞ dB', isMuted: true };
+      const userDb = -48 * (1 - t.slider);
+      if (state.focusMode === 'solo') {
+        return idx === state.focusTrackIdx
+          ? { label: '0.0 dB', isMuted: false }
+          : { label: '-∞ dB', isMuted: true };
+      }
+      if (state.focusMode === 'focus') {
+        if (idx === state.focusTrackIdx) {
+          return { label: '0.0 dB', isMuted: false };
+        }
+        const activeBgCount = state.tracks.filter((tr, i) => i !== state.focusTrackIdx && !tr.muted && tr.slider > 0.01).length;
+        const n = Math.max(1, activeBgCount);
+        const bgDb = userDb + state.focusDuckDb - 10 * Math.log10(n);
+        return { label: `${bgDb.toFixed(1)} dB`, isMuted: false };
+      }
+      return { label: `${userDb.toFixed(1)} dB`, isMuted: false };
+    }
+
+    function cycleFocus(idx) {
+      if (state.focusTrackIdx !== idx || state.focusMode === 'none') {
+        state.focusTrackIdx = idx;
+        state.focusMode = 'focus';
+        state.tracks[idx].muted = false;
+      } else if (state.focusMode === 'focus') {
+        state.focusMode = 'solo';
+      } else {
+        state.focusMode = 'none';
+      }
+      renderPhone();
+    }
+
+    function toggleMute(idx) {
+      state.tracks[idx].muted = !state.tracks[idx].muted;
+      renderPhone();
+    }
+
+    function setTrackSlider(idx, val) {
+      state.tracks[idx].slider = parseFloat(val);
+      if (state.tracks[idx].slider > 0.02) state.tracks[idx].muted = false;
+      renderPhone();
+    }
+
+    function getTranspositionInfo() {
+      if (state.transpoTab === 'semitones') {
+        return {
+          clef: state.manualSemitones < -5 ? 'bass' : 'treble',
+          deltaSemi: state.manualSemitones,
+          badge: state.manualSemitones === 0 ? 'Ut' : (state.manualSemitones > 0 ? `+${state.manualSemitones}` : `${state.manualSemitones}`),
+          summary: `Décalage libre : ${state.manualSemitones >= 0 ? '+' : ''}${state.manualSemitones} demi-tons`,
+          lowNotes: 0,
+          isIdeal: true
+        };
+      }
+      const src = INSTRUMENTS.find(i => i.id === state.sourceInstId) || INSTRUMENTS[0];
+      const tgt = INSTRUMENTS.find(i => i.id === state.targetInstId) || INSTRUMENTS[1];
+      const deltaSemi = (tgt.offset - src.offset) + (state.octaveShift * 12);
+      const effectiveLow = Math.max(0, tgt.lowNotes - (state.octaveShift > 0 ? 4 : 0));
+      const clefArrow = src.clef === tgt.clef
+        ? (tgt.clef === 'bass' ? 'Clé Fa' : 'Clé Sol')
+        : `${src.clef === 'bass' ? 'Clé Fa' : 'Clé Sol'} → ${tgt.clef === 'bass' ? 'Sol' : 'Fa'}`;
+      return {
+        clef: tgt.clef,
+        deltaSemi,
+        badge: tgt.short + (state.octaveShift > 0 ? ' +8va' : state.octaveShift < 0 ? ' -8va' : ''),
+        summary: `${clefArrow} • ${deltaSemi >= 0 ? '+' : ''}${deltaSemi} demi-tons • Armure ${src.keyLabel} → ${tgt.keyLabel}`,
+        lowNotes: effectiveLow,
+        isIdeal: effectiveLow === 0
+      };
+    }
+
+    // ------------------------------------------------------------------------
+    // GÉNÉRATION DE LA PARTITION SVG VECTORIELLE (3 SYSTÈMES × 4 MESURES)
+    // ------------------------------------------------------------------------
+    function buildScoreSvg() {
+      const transpo = getTranspositionInfo();
+      const isNight = state.sheetTheme === 'night';
+      const ink = isNight ? '#ECEFF4' : '#111317';
+      const staffColor = isNight ? 'rgba(236,239,244,0.28)' : 'rgba(17,19,23,0.28)';
+      const sectionBg = isNight ? '#1B202B' : '#E7EAE3';
+
+      // Motif de notes crédible par mesure (hauteur relative y)
+      const notePatterns = [
+        [28, 22, 18, 22], [14, 18, 22, 26], [26, 22, 18, 14], [18, 22, 26, 26],
+        [22, 16, 12, 16], [12, 16, 22, 28], [24, 20, 16, 20], [16, 12, 16, 22],
+        [28, 24, 20, 16], [14, 10, 14, 18], [20, 24, 20, 16], [18, 22, 26, 28]
+      ];
+
+      let svg = `<svg viewBox="0 0 356 346" class="w-full h-auto select-none" role="img" aria-label="Partition musicale">`;
+
+      for (let sys = 0; sys < 3; sys++) {
+        const y0 = 24 + sys * 108;
+        const sectionLabel = ['A', 'B', 'C'][sys];
+        const secStart = sys * 4 + 1;
+        const secEnd = secStart + 3;
+
+        // 5 lignes de portée
+        for (let l = 0; l < 5; l++) {
+          const ly = y0 + l * 9;
+          svg += `<line x1="12" y1="${ly}" x2="346" y2="${ly}" stroke="${staffColor}" stroke-width="1" />`;
+        }
+
+        // Repère de section cliquable [A], [B], [C]
+        const isSecLooped = state.loopStart === secStart && state.loopEnd === secEnd;
+        svg += `
+          <g onclick="selectSectionLoop(${secStart}, ${secEnd}, '${sectionLabel}')" style="cursor:pointer;">
+            <rect x="12" y="${y0 - 20}" width="20" height="15" rx="4"
+                  fill="${isSecLooped ? '#B4E619' : sectionBg}" stroke="${isSecLooped ? '#B4E619' : staffColor}" stroke-width="1"/>
+            <text x="22" y="${y0 - 9.5}" text-anchor="middle" font-size="9" font-weight="800"
+                  fill="${isSecLooped ? '#0B0D10' : ink}">${sectionLabel}</text>
+          </g>
+        `;
+
+        // Clé dynamique (Sol ou Fa)
+        if (transpo.clef === 'bass') {
+          svg += `<text x="16" y="${y0 + 25}" font-size="28" fill="${ink}" font-family="serif">𝄢</text>`;
+        } else {
+          svg += `<text x="15" y="${y0 + 31}" font-size="34" fill="${ink}" font-family="serif">𝄞</text>`;
+        }
+
+        // Chiffrage 4/4 sur le 1er système
+        if (sys === 0) {
+          svg += `<text x="38" y="${y0 + 16}" font-size="13" font-weight="800" fill="${ink}">4</text>`;
+          svg += `<text x="38" y="${y0 + 33}" font-size="13" font-weight="800" fill="${ink}">4</text>`;
+        }
+
+        // 4 mesures par système
+        for (let col = 0; col < 4; col++) {
+          const m = sys * 4 + col + 1;
+          const xStart = col === 0 ? 50 : 20 + col * 82;
+          const width = col === 0 ? 52 : 82;
+          const xEnd = xStart + width;
+
+          const inLoop = state.loopStart && (
+            (state.loopEnd && m >= state.loopStart && m <= state.loopEnd) ||
+            (!state.loopEnd && m === state.loopStart)
+          );
+
+          // Zone cliquable de mesure + surlignage boucle Limetine
+          svg += `<g onclick="handleMeasureTap(${m})" style="cursor:pointer;">`;
+          if (inLoop) {
+            svg += `<rect x="${xStart}" y="${y0 - 6}" width="${width}" height="48" rx="3" fill="rgba(180,230,25,0.18)" />`;
+            svg += `<rect x="${xStart}" y="${y0 - 6}" width="${width}" height="2.5" fill="#B4E619" />`;
+          } else {
+            svg += `<rect x="${xStart}" y="${y0 - 6}" width="${width}" height="48" fill="transparent" />`;
+          }
+
+          // Numéro de mesure discret
+          svg += `<text x="${xStart + 3}" y="${y0 + 48}" font-size="8" font-weight="600" fill="${staffColor}" class="tnum">${m}</text>`;
+
+          // Barre de mesure droite
+          svg += `<line x1="${xEnd}" y1="${y0}" x2="${xEnd}" y2="${y0 + 36}" stroke="${staffColor}" stroke-width="${m === 12 ? 2.5 : 1}" />`;
+
+          // Notes + hampes + ligature sur les 2 dernières notes
+          const pat = notePatterns[m - 1];
+          const stepX = (width - 14) / 4;
+          const coords = [];
+          for (let n = 0; n < 4; n++) {
+            const nx = xStart + 9 + n * stepX;
+            const ny = y0 + pat[n];
+            coords.push({ x: nx, y: ny });
+            // Tête de note ovale inclinée
+            svg += `<ellipse cx="${nx}" cy="${ny}" rx="4.1" ry="3" transform="rotate(-18 ${nx} ${ny})" fill="${ink}" />`;
+            // Hampe
+            svg += `<line x1="${nx + 3.6}" y1="${ny}" x2="${nx + 3.6}" y2="${ny - 20}" stroke="${ink}" stroke-width="1.2" />`;
+          }
+          // Ligature (croches) entre note 2 et 3
+          svg += `<line x1="${coords[1].x + 3.6}" y1="${coords[1].y - 20}" x2="${coords[2].x + 3.6}" y2="${coords[2].y - 20}" stroke="${ink}" stroke-width="3" />`;
+          svg += `</g>`;
+        }
+      }
+
+      // Curseur vertical Limetine animé
+      const cPos = getCursorCoordinates(state.currentMeasure, state.beatProgress);
+      svg += `<line id="scoreCursor" x1="${cPos.x}" y1="${cPos.y1}" x2="${cPos.x}" y2="${cPos.y2}" stroke="#B4E619" stroke-width="2.6" stroke-linecap="round" />`;
+      svg += `</svg>`;
+      return svg;
+    }
+
+    // ------------------------------------------------------------------------
+    // RENDU DES 5 ÉCRANS DANS LE TÉLÉPHONE
+    // ------------------------------------------------------------------------
+    function renderBottomNav(active) {
+      const items = [
+        { id: 'library', label: 'Bibliothèque', icon: 'M4 6h16M4 12h16M4 18h10' },
+        { id: 'setlists', label: 'Setlists', icon: 'M4 6h12M4 11h12M4 16h8M17 14l4 2.5-4 2.5V14z' },
+        { id: 'nearby', label: 'Nearby', icon: 'M12 20h.01M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 14 0' }
+      ];
+      return `
+        <nav class="h-16 border-t px-3 flex items-center justify-around shrink-0"
+             style="background: var(--surface); border-color: var(--border);">
+          ${items.map(it => {
+            const isAct = active === it.id;
+            return `
+              <button onclick="openScreen('${it.id}')" class="flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl transition-all"
+                      style="color: ${isAct ? 'var(--accent-text)' : 'var(--text-secondary)'}; background: ${isAct ? 'var(--accent-soft)' : 'transparent'};">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="${it.icon}" />
+                </svg>
+                <span class="text-[10px] font-bold">${it.label}</span>
+              </button>
+            `;
+          }).join('')}
+        </nav>
+      `;
+    }
+
+    function renderLibraryScreen() {
+      const groups = ['Tous', 'Fanfare', 'Médiéval', 'Perso'];
+      const filtered = SCORES.filter(s => {
+        const matchGroup = state.selectedGroup === 'Tous' || s.group === state.selectedGroup;
+        const q = state.searchQuery.trim().toLowerCase();
+        const matchQ = !q || s.title.toLowerCase().includes(q) || s.composer.toLowerCase().includes(q);
+        return matchGroup && matchQ;
+      });
+
+      return `
+        <div class="flex-1 overflow-y-auto no-scrollbar px-4 pt-2 pb-20">
+          <!-- En-tête Bibliothèque -->
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <svg viewBox="0 0 108 108" class="w-6 h-6">
+                <path d="M 68 23 A 33 33 0 1 0 68 85 A 25 25 0 1 1 68 23 Z" fill="#B4E619" />
+                <path d="M 52 24 A 30 30 0 0 1 52 84 A 22 22 0 0 0 52 24 Z" fill="#6B788D" />
+                <circle cx="43" cy="46.5" r="3.8" fill="#B4E619" />
+                <circle cx="43" cy="61.5" r="3.8" fill="#B4E619" />
+              </svg>
+              <h1 class="text-lg font-extrabold tracking-tight">Bibliothèque</h1>
+            </div>
+            <span class="text-[11px] font-semibold tnum px-2 py-0.5 rounded-full"
+                  style="background: var(--surface-elevated); color: var(--text-secondary);">
+              ${SCORES.length} partitions
+            </span>
+          </div>
+
+          <!-- Barre de recherche -->
+          <div class="relative mb-3">
+            <input type="text" value="${state.searchQuery}"
+                   oninput="state.searchQuery = this.value; renderPhone();"
+                   placeholder="Rechercher un titre, compositeur…"
+                   class="w-full rounded-xl border px-3.5 py-2.5 text-xs outline-none"
+                   style="background: var(--surface); border-color: var(--border); color: var(--text-primary);" />
+          </div>
+
+          <!-- Puces de filtres par Groupes -->
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar mb-4">
+            ${groups.map(g => {
+              const act = state.selectedGroup === g;
+              return `
+                <button onclick="state.selectedGroup='${g}'; renderPhone();"
+                        class="px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 border transition-all"
+                        style="background: ${act ? 'var(--accent)' : 'var(--chip-bg)'};
+                               color: ${act ? 'var(--accent-ink)' : 'var(--text-secondary)'};
+                               border-color: ${act ? 'var(--accent)' : 'var(--border)'};">
+                  ${g}
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- Carte Reprendre -->
+          <div onclick="openScore('fanfare')" class="p-3.5 rounded-2xl border mb-4 cursor-pointer transition-all"
+               style="background: var(--surface); border-color: var(--accent-border);">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider" style="color: var(--accent-text);">
+                Reprendre la répétition
+              </span>
+              <span class="text-[11px] font-bold tnum" style="color: var(--text-secondary);">Mes. 9 / 32</span>
+            </div>
+            <div class="font-bold text-sm">La Fanfare en Marche</div>
+            <div class="text-[11px] mt-0.5" style="color: var(--text-secondary);">4 voix • Focus : Trompette • Sib +8va</div>
+            <div class="h-1.5 rounded-full mt-2.5 overflow-hidden" style="background: var(--track-bg);">
+              <div class="h-full rounded-full" style="width: 28%; background: var(--accent);"></div>
+            </div>
+          </div>
+
+          <!-- Liste des partitions -->
+          <div class="space-y-2.5">
+            ${filtered.map(s => `
+              <div onclick="openScore('${s.id}')" class="p-3 rounded-2xl border cursor-pointer transition-all"
+                   style="background: var(--surface); border-color: var(--border);">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="font-bold text-xs">${s.title}</div>
+                    <div class="text-[11px] mt-0.5" style="color: var(--text-secondary);">
+                      ${s.composer} • <span class="tnum">${s.voices} voix</span>
+                    </div>
+                  </div>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0"
+                        style="background: var(--surface-elevated); color: var(--text-secondary);">
+                    ${s.format}
+                  </span>
+                </div>
+                <div class="flex flex-wrap gap-1.5 mt-2">
+                  ${s.presets.map(p => `
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                          style="background: var(--accent-soft); color: var(--accent-text);">
+                      ${p}
+                    </span>
+                  `).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- Bouton flottant + Importer -->
+        <button onclick="showToast('Import SAF : .mscz, .musicxml, .mxl, .ostina')"
+                class="absolute right-4 bottom-20 px-4 py-2.5 rounded-full font-extrabold text-xs shadow-lg flex items-center gap-1.5"
+                style="background: var(--accent); color: var(--accent-ink);">
+          <span>＋</span><span>Importer</span>
+        </button>
+
+        ${renderBottomNav('library')}
+      `;
+    }
+
+    function renderSetlistsScreen() {
+      return `
+        <div class="flex-1 overflow-y-auto no-scrollbar px-4 pt-2 pb-6">
+          <div class="flex items-center justify-between mb-4">
+            <h1 class="text-lg font-extrabold tracking-tight">Setlists</h1>
+            <button onclick="showToast('Nouvelle setlist créée')"
+                    class="text-xs font-bold px-3 py-1.5 rounded-full"
+                    style="background: var(--accent); color: var(--accent-ink);">
+              ＋ Nouvelle
+            </button>
+          </div>
+
+          <div class="space-y-3">
+            ${SETLISTS.map(sl => `
+              <div class="p-3.5 rounded-2xl border" style="background: var(--surface); border-color: var(--border);">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                          style="background: var(--surface-elevated); color: var(--text-secondary);">
+                      ${sl.group}
+                    </span>
+                    <div class="font-bold text-sm mt-1.5">${sl.name}</div>
+                    <div class="text-[11px] tnum mt-0.5" style="color: var(--text-secondary);">
+                      ${sl.count} morceaux • ~${sl.duration}
+                    </div>
+                  </div>
+                </div>
+                <div class="mt-2.5 pt-2.5 border-t space-y-1 text-[11px]" style="border-color: var(--border); color: var(--text-secondary);">
+                  ${sl.items.map((it, i) => `<div class="tnum">${i + 1}. ${it}</div>`).join('')}
+                </div>
+                <button onclick="openScore('fanfare'); showToast('Setlist chargée sur pupitre');"
+                        class="w-full mt-3 py-2 rounded-xl font-extrabold text-xs"
+                        style="background: var(--accent); color: var(--accent-ink);">
+                  Lancer sur pupitre →
+                </button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+        ${renderBottomNav('setlists')}
+      `;
+    }
+
+    function renderReaderScreen() {
+      const transpo = getTranspositionInfo();
+      const bpmNow = Math.round(state.activeScore.bpm * (state.tempoPercent / 100));
+      const hasLoop = state.loopStart && state.loopEnd;
+      const hasFocus = state.focusMode !== 'none';
+
+      return `
+        <!-- Barre haute minimaliste du Lecteur -->
+        <div class="h-12 px-3 border-b flex items-center justify-between gap-2 shrink-0"
+             style="background: var(--surface); border-color: var(--border);">
+          <button onclick="openScreen('library')" class="w-8 h-8 rounded-lg flex items-center justify-center text-sm"
+                  style="background: var(--surface-elevated); color: var(--text-primary);" title="Retour">
+            ←
+          </button>
+          <div class="flex-1 min-w-0">
+            <div class="font-bold text-xs truncate">${state.activeScore.title}</div>
+            <div id="measureCounterText" class="text-[10px] tnum" style="color: var(--text-secondary);">
+              Mes. ${state.currentMeasure} / ${state.activeScore.measures}
+            </div>
+          </div>
+          <!-- Bascule indépendante Thème Partition (Papier / Nuit) -->
+          <button onclick="state.sheetTheme = state.sheetTheme === 'paper' ? 'night' : 'paper'; renderPhone();"
+                  class="px-2.5 py-1.5 rounded-lg border text-[10px] font-bold"
+                  style="background: var(--surface-elevated); border-color: var(--border); color: var(--text-primary);">
+            ${state.sheetTheme === 'paper' ? '📄 Papier' : '🌙 Nuit'}
+          </button>
+          <!-- Verrou anti-touche -->
+          <button onclick="state.touchLocked = !state.touchLocked; renderPhone();"
+                  class="w-8 h-8 rounded-lg border flex items-center justify-center text-xs"
+                  style="background: ${state.touchLocked ? 'var(--accent)' : 'var(--surface-elevated)'};
+                         color: ${state.touchLocked ? 'var(--accent-ink)' : 'var(--text-primary)'};
+                         border-color: ${state.touchLocked ? 'var(--accent)' : 'var(--border)'};"
+                  title="Verrou anti-touche">
+            ${state.touchLocked ? '🔒' : '🔓'}
+          </button>
+        </div>
+
+        ${state.touchLocked ? `
+          <div class="px-3 py-1 text-[10px] font-semibold text-center shrink-0"
+               style="background: var(--accent-soft); color: var(--accent-text);">
+            Pupitre verrouillé — zoom et sélection de boucle désactivés
+          </div>
+        ` : ''}
+
+        <!-- Zone Partition (~80 % de l'écran, thème indépendant) -->
+        <div class="flex-1 overflow-y-auto no-scrollbar p-2.5 transition-colors ${state.sheetTheme === 'paper' ? 'sheet-paper' : 'sheet-night'}">
+          ${state.loopSelectMode ? `
+            <div class="mb-2 px-3 py-1.5 rounded-lg text-[11px] font-bold text-center"
+                 style="background: #B4E619; color: #0B0D10;">
+              Mode Boucle : tapez une mesure de début puis de fin (ou [A]/[B]/[C])
+            </div>
+          ` : ''}
+          ${buildScoreSvg()}
+        </div>
+
+        <!-- Mini bandeau de boucle active au-dessus du dock -->
+        ${hasLoop ? `
+          <div class="px-3 py-1.5 border-t flex items-center justify-between gap-2 text-[11px] shrink-0"
+               style="background: var(--surface-elevated); border-color: var(--border);">
+            <div class="flex items-center gap-1.5 font-bold tnum" style="color: var(--accent-text);">
+              <span>🔁</span>
+              <span>Mes. ${state.loopStart} → ${state.loopEnd}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="state.progressiveLoop = !state.progressiveLoop; if(state.progressiveLoop && state.tempoPercent > 70) state.tempoPercent = 70; renderPhone();"
+                      class="px-2 py-0.5 rounded-full text-[10px] font-bold border tnum"
+                      style="background: ${state.progressiveLoop ? 'var(--accent)' : 'transparent'};
+                             color: ${state.progressiveLoop ? 'var(--accent-ink)' : 'var(--text-secondary)'};
+                             border-color: ${state.progressiveLoop ? 'var(--accent)' : 'var(--border)'};">
+                70% → 100%
+              </button>
+              <button onclick="clearLoop()" class="w-5 h-5 rounded-full flex items-center justify-center font-bold"
+                      style="background: var(--surface); color: var(--text-secondary);">×</button>
+            </div>
+          </div>
+        ` : ''}
+
+        <!-- Mini tiroir Tempo rapide si ouvert -->
+        ${state.activeSheet === 'tempo' ? `
+          <div class="px-4 py-3 border-t sheet-enter shrink-0" style="background: var(--surface); border-color: var(--border);">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold">Tempo &amp; Métronome</span>
+              <span class="text-xs font-extrabold tnum" style="color: var(--accent-text);">${state.tempoPercent}% • ${bpmNow} BPM</span>
+            </div>
+            <input type="range" min="50" max="150" step="5" value="${state.tempoPercent}"
+                   oninput="state.tempoPercent = parseInt(this.value, 10); renderPhone();"
+                   class="ostina-slider mb-3" />
+            <div class="flex items-center justify-between gap-2 text-[11px]">
+              <button onclick="state.metronomeOn = !state.metronomeOn; renderPhone();"
+                      class="px-3 py-1.5 rounded-lg border font-bold"
+                      style="background: ${state.metronomeOn ? 'var(--accent)' : 'var(--surface-elevated)'};
+                             color: ${state.metronomeOn ? 'var(--accent-ink)' : 'var(--text-primary)'};
+                             border-color: ${state.metronomeOn ? 'var(--accent)' : 'var(--border)'};">
+                Métronome ${state.metronomeOn ? 'ON' : 'OFF'}
+              </button>
+              <div class="flex items-center gap-1">
+                <span style="color: var(--text-secondary);">Décompte :</span>
+                ${[0, 1, 2].map(b => `
+                  <button onclick="state.countInBars=${b}; renderPhone();"
+                          class="w-7 h-7 rounded-lg font-bold tnum border"
+                          style="background: ${state.countInBars === b ? 'var(--accent)' : 'var(--surface-elevated)'};
+                                 color: ${state.countInBars === b ? 'var(--accent-ink)' : 'var(--text-primary)'};
+                                 border-color: ${state.countInBars === b ? 'var(--accent)' : 'var(--border)'};">
+                    ${b}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        ` : ''}
+
+        <!-- Dock inférieur à 1 main -->
+        <div class="h-18 px-2.5 py-2 border-t flex items-center justify-between gap-1 shrink-0"
+             style="background: var(--surface); border-color: var(--border);">
+          <button onclick="state.activeSheet = state.activeSheet === 'tempo' ? null : 'tempo'; renderPhone();"
+                  class="flex-1 py-1.5 rounded-xl flex flex-col items-center text-[10px] font-bold tnum"
+                  style="color: ${state.activeSheet === 'tempo' ? 'var(--accent-text)' : 'var(--text-primary)'};">
+            <span class="text-xs">${state.tempoPercent}%</span>
+            <span style="color: var(--text-secondary);">${bpmNow} BPM</span>
+          </button>
+
+          <button onclick="toggleLoopSelectMode()"
+                  class="flex-1 py-1.5 rounded-xl flex flex-col items-center text-[10px] font-bold"
+                  style="color: ${state.loopSelectMode || hasLoop ? 'var(--accent-text)' : 'var(--text-primary)'};">
+            <span class="text-sm">🔁</span>
+            <span>Boucle</span>
+          </button>
+
+          <button onclick="togglePlay()"
+                  class="w-12 h-12 rounded-full flex items-center justify-center text-base font-black shadow-md shrink-0"
+                  style="background: var(--accent); color: var(--accent-ink);" title="Lecture / Pause">
+            ${state.isPlaying ? '❚❚' : '▶'}
+          </button>
+
+          <button onclick="state.activeSheet = 'mixer'; renderPhone();"
+                  class="flex-1 py-1.5 rounded-xl flex flex-col items-center text-[10px] font-bold relative"
+                  style="color: ${state.activeSheet === 'mixer' ? 'var(--accent-text)' : 'var(--text-primary)'};">
+            ${hasFocus ? `<span class="w-2 h-2 rounded-full absolute top-1 right-3" style="background: var(--accent);"></span>` : ''}
+            <span class="text-sm">🎚</span>
+            <span>Mixer</span>
+          </button>
+
+          <button onclick="state.activeSheet = 'transpose'; renderPhone();"
+                  class="flex-1 py-1.5 rounded-xl flex flex-col items-center text-[10px] font-bold"
+                  style="color: ${state.activeSheet === 'transpose' ? 'var(--accent-text)' : 'var(--text-primary)'};">
+            <span class="text-xs font-extrabold tnum" style="color: var(--accent-text);">${transpo.badge}</span>
+            <span>Transpo</span>
+          </button>
+        </div>
+
+        <!-- SUPERPOSITION BOTTOMSHEETS (Mixer / Transposition) -->
+        ${state.activeSheet === 'mixer' ? renderMixerSheet() : ''}
+        ${state.activeSheet === 'transpose' ? renderTransposeSheet() : ''}
+      `;
+    }
+
+    function renderMixerSheet() {
+      return `
+        <div class="absolute inset-0 z-30 flex flex-col justify-end" style="background: var(--scrim);"
+             onclick="if(event.target===this){ state.activeSheet=null; renderPhone(); }">
+          <div class="rounded-t-3xl border-t px-4 pt-3 pb-4 sheet-enter max-h-[62%] flex flex-col"
+               style="background: var(--surface); border-color: var(--border);">
+            <div class="w-10 h-1 rounded-full mx-auto mb-3 opacity-30" style="background: var(--text-secondary);"></div>
+
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="font-extrabold text-sm">Mixer « Focus 1 Clic »</h3>
+                <span class="text-[10px] font-semibold tnum" style="color: var(--accent-text);">
+                  Fond compensé : ${state.focusDuckDb} dB (1/√N)
+                </span>
+              </div>
+              <button onclick="state.activeSheet=null; renderPhone();"
+                      class="w-7 h-7 rounded-full text-xs font-bold"
+                      style="background: var(--surface-elevated); color: var(--text-secondary);">×</button>
+            </div>
+
+            <!-- Liste des 4 pistes -->
+            <div class="space-y-2.5 overflow-y-auto no-scrollbar flex-1 pr-0.5">
+              ${state.tracks.map((t, idx) => {
+                const dbInfo = computeTrackDb(idx);
+                const isFocus = state.focusMode === 'focus' && state.focusTrackIdx === idx;
+                const isSolo = state.focusMode === 'solo' && state.focusTrackIdx === idx;
+                const focusLabel = isSolo ? 'SOLO' : (isFocus ? 'FOCUS' : 'Focus');
+                return `
+                  <div class="p-2.5 rounded-xl border transition-all"
+                       style="background: var(--bg); border-color: ${isFocus || isSolo ? 'var(--accent)' : 'var(--border)'};">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                      <div class="min-w-0">
+                        <div class="font-bold text-xs truncate">${t.name}</div>
+                        <div class="text-[10px] tnum" style="color: ${isFocus || isSolo ? 'var(--accent-text)' : 'var(--text-secondary)'};">
+                          ${dbInfo.label}
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <button onclick="cycleFocus(${idx})"
+                                class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold border transition-all"
+                                style="background: ${isFocus || isSolo ? 'var(--accent)' : 'var(--surface-elevated)'};
+                                       color: ${isFocus || isSolo ? 'var(--accent-ink)' : 'var(--text-primary)'};
+                                       border-color: ${isFocus || isSolo ? 'var(--accent)' : 'var(--border)'};">
+                          ${focusLabel}
+                        </button>
+                        <button onclick="toggleMute(${idx})"
+                                class="w-7 h-7 rounded-lg text-[10px] font-extrabold border"
+                                style="background: ${t.muted ? 'rgba(239,68,68,0.18)' : 'var(--surface-elevated)'};
+                                       color: ${t.muted ? 'var(--danger)' : 'var(--text-secondary)'};
+                                       border-color: ${t.muted ? 'var(--danger)' : 'var(--border)'};">
+                          M
+                        </button>
+                      </div>
+                    </div>
+                    <input type="range" min="0" max="1" step="0.02" value="${t.slider}"
+                           oninput="setTrackSlider(${idx}, this.value)" class="ostina-slider" />
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- Profondeur d'atténuation du fond + SoundFont -->
+            <div class="mt-3 pt-2.5 border-t space-y-2" style="border-color: var(--border);">
+              <div class="flex items-center justify-between text-[10px]">
+                <span style="color: var(--text-secondary);">Atténuation du fond (Focus)</span>
+                <span class="font-bold tnum">${state.focusDuckDb} dB</span>
+              </div>
+              <input type="range" min="-24" max="-6" step="1" value="${state.focusDuckDb}"
+                     oninput="state.focusDuckDb = parseInt(this.value, 10); renderPhone();" class="ostina-slider" />
+              <div class="flex items-center justify-between pt-1 text-[11px]">
+                <span style="color: var(--text-secondary);">SoundFont : <strong style="color: var(--text-primary);">TimGM6mb.sf2</strong></span>
+                <button onclick="showToast('Sélecteur SAF : Importer .sf2')" class="font-bold" style="color: var(--accent-text);">
+                  Importer .sf2
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTransposeSheet() {
+      const info = getTranspositionInfo();
+      return `
+        <div class="absolute inset-0 z-30 flex flex-col justify-end" style="background: var(--scrim);"
+             onclick="if(event.target===this){ state.activeSheet=null; renderPhone(); }">
+          <div class="rounded-t-3xl border-t px-4 pt-3 pb-4 sheet-enter max-h-[65%] overflow-y-auto no-scrollbar"
+               style="background: var(--surface); border-color: var(--border);">
+            <div class="w-10 h-1 rounded-full mx-auto mb-3 opacity-30" style="background: var(--text-secondary);"></div>
+
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-extrabold text-sm">Transposition &amp; Tessiture</h3>
+              <button onclick="state.activeSheet=null; renderPhone();"
+                      class="w-7 h-7 rounded-full text-xs font-bold"
+                      style="background: var(--surface-elevated); color: var(--text-secondary);">×</button>
+            </div>
+
+            <!-- Onglets compacts -->
+            <div class="grid grid-cols-2 p-1 rounded-xl border mb-3" style="background: var(--bg); border-color: var(--border);">
+              <button onclick="state.transpoTab='helper'; renderPhone();"
+                      class="py-1.5 rounded-lg text-[11px] font-bold"
+                      style="background: ${state.transpoTab === 'helper' ? 'var(--accent)' : 'transparent'};
+                             color: ${state.transpoTab === 'helper' ? 'var(--accent-ink)' : 'var(--text-secondary)'};">
+                Assistant Instrument
+              </button>
+              <button onclick="state.transpoTab='semitones'; renderPhone();"
+                      class="py-1.5 rounded-lg text-[11px] font-bold"
+                      style="background: ${state.transpoTab === 'semitones' ? 'var(--accent)' : 'transparent'};
+                             color: ${state.transpoTab === 'semitones' ? 'var(--accent-ink)' : 'var(--text-secondary)'};">
+                Demi-tons (±12)
+              </button>
+            </div>
+
+            ${state.transpoTab === 'helper' ? `
+              <div class="space-y-2.5">
+                <div>
+                  <label class="text-[10px] font-bold uppercase" style="color: var(--text-secondary);">Partition écrite pour</label>
+                  <select onchange="state.sourceInstId=this.value; state.octaveShift=0; renderPhone();"
+                          class="w-full mt-1 rounded-xl border px-3 py-2 text-xs font-semibold outline-none"
+                          style="background: var(--bg); border-color: var(--border); color: var(--text-primary);">
+                    ${INSTRUMENTS.map(i => `<option value="${i.id}" ${i.id === state.sourceInstId ? 'selected' : ''}>${i.name}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="text-[10px] font-bold uppercase" style="color: var(--text-secondary);">Je joue sur</label>
+                  <select onchange="state.targetInstId=this.value; state.octaveShift=0; renderPhone();"
+                          class="w-full mt-1 rounded-xl border px-3 py-2 text-xs font-semibold outline-none"
+                          style="background: var(--bg); border-color: var(--border); color: var(--text-primary);">
+                    ${INSTRUMENTS.map(i => `<option value="${i.id}" ${i.id === state.targetInstId ? 'selected' : ''}>${i.name}</option>`).join('')}
+                  </select>
+                </div>
+
+                <!-- Résumé instantané -->
+                <div class="p-2.5 rounded-xl border text-[11px] font-semibold tnum"
+                     style="background: var(--surface-elevated); border-color: var(--border);">
+                  ${info.summary}
+                </div>
+
+                <!-- Jauge visuelle de Tessiture -->
+                <div class="p-3 rounded-xl border"
+                     style="background: ${info.isIdeal ? 'var(--accent-soft)' : 'var(--amber-soft)'};
+                            border-color: ${info.isIdeal ? 'var(--accent-border)' : 'rgba(245,158,11,0.45)'};">
+                  <div class="flex items-center justify-between text-xs font-bold mb-2">
+                    <span style="color: ${info.isIdeal ? 'var(--accent-text)' : 'var(--amber)'};">
+                      ${info.isIdeal ? 'Tessiture idéale ✓' : `${info.lowNotes} notes sous la tessiture confortable`}
+                    </span>
+                    <span class="text-[10px] tnum" style="color: var(--text-secondary);">
+                      ${state.octaveShift > 0 ? '+8va' : state.octaveShift < 0 ? '-8va' : 'Octave 0'}
+                    </span>
+                  </div>
+                  <!-- Barre visuelle de tessiture -->
+                  <div class="h-2.5 rounded-full relative overflow-hidden mb-2.5" style="background: var(--track-bg);">
+                    <div class="absolute top-0 bottom-0 left-[22%] right-[18%] rounded-full" style="background: rgba(180,230,25,0.35);"></div>
+                    <div class="absolute top-0 bottom-0 rounded-full transition-all"
+                         style="left: ${info.isIdeal ? '28%' : '8%'}; width: 46%; background: ${info.isIdeal ? '#B4E619' : '#F59E0B'};"></div>
+                  </div>
+                  <div class="flex gap-2">
+                    ${!info.isIdeal ? `
+                      <button onclick="state.octaveShift = 1; showToast('Octave +8va appliquée'); renderPhone();"
+                              class="flex-1 py-2 rounded-xl font-extrabold text-xs"
+                              style="background: var(--accent); color: var(--accent-ink);">
+                        +8va (Recommandé)
+                      </button>
+                    ` : `
+                      <button onclick="state.octaveShift = 0; renderPhone();"
+                              class="flex-1 py-1.5 rounded-xl font-bold text-xs border"
+                              style="border-color: var(--border); color: var(--text-primary);">
+                        Réinitialiser octave
+                      </button>
+                    `}
+                  </div>
+                </div>
+              </div>
+            ` : `
+              <div class="py-3 space-y-4">
+                <div class="text-center">
+                  <div class="text-3xl font-extrabold tnum" style="color: var(--accent-text);">
+                    ${state.manualSemitones >= 0 ? '+' : ''}${state.manualSemitones}
+                  </div>
+                  <div class="text-xs mt-1" style="color: var(--text-secondary);">demi-tons</div>
+                </div>
+                <input type="range" min="-12" max="12" step="1" value="${state.manualSemitones}"
+                       oninput="state.manualSemitones = parseInt(this.value, 10); renderPhone();" class="ostina-slider" />
+                <div class="flex justify-center gap-2">
+                  <button onclick="state.manualSemitones=0; renderPhone();"
+                          class="px-3 py-1.5 rounded-lg border text-xs font-bold"
+                          style="border-color: var(--border);">Remettre à 0</button>
+                </div>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderNearbyScreen() {
+      const peers = [
+        { name: 'Rémi', inst: 'Cornemuse', trusted: true },
+        { name: 'Claire', inst: 'Trompette', trusted: true },
+        { name: 'Lucas', inst: 'Tuba', trusted: false }
+      ];
+
+      return `
+        <div class="flex-1 overflow-y-auto no-scrollbar px-4 pt-2 pb-6">
+          <div class="flex items-center justify-between mb-3">
+            <h1 class="text-lg font-extrabold tracking-tight">Pupitre Local</h1>
+            <span class="text-[10px] font-bold px-2.5 py-1 rounded-full"
+                  style="background: var(--accent-soft); color: var(--accent-text); border: 1px solid var(--accent-border);">
+              100 % Hors-ligne • Nearby P2P
+            </span>
+          </div>
+
+          <!-- Switch Créer / Rejoindre -->
+          <div class="grid grid-cols-2 p-1 rounded-xl border mb-4" style="background: var(--surface); border-color: var(--border);">
+            <button onclick="state.nearbyMode='host'; renderPhone();"
+                    class="py-2 rounded-lg text-xs font-bold"
+                    style="background: ${state.nearbyMode === 'host' ? 'var(--accent)' : 'transparent'};
+                           color: ${state.nearbyMode === 'host' ? 'var(--accent-ink)' : 'var(--text-secondary)'};">
+              Créer un pupitre
+            </button>
+            <button onclick="state.nearbyMode='join'; renderPhone();"
+                    class="py-2 rounded-lg text-xs font-bold"
+                    style="background: ${state.nearbyMode === 'join' ? 'var(--accent)' : 'transparent'};
+                           color: ${state.nearbyMode === 'join' ? 'var(--accent-ink)' : 'var(--text-secondary)'};">
+              Rejoindre
+            </button>
+          </div>
+
+          <!-- Carte PIN géant -->
+          <div class="p-4 rounded-2xl border mb-3 text-center" style="background: var(--surface); border-color: var(--border);">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[10px] font-bold uppercase" style="color: var(--text-secondary);">Code du pupitre</span>
+              <button onclick="state.nearbyPrivate = !state.nearbyPrivate; renderPhone();"
+                      class="text-[10px] font-bold px-2.5 py-1 rounded-full border"
+                      style="background: var(--surface-elevated); border-color: var(--border); color: var(--text-primary);">
+                ${state.nearbyPrivate ? '🔒 Privé (PIN)' : '🔓 Ouvert'}
+              </button>
+            </div>
+            <div class="text-3xl font-extrabold tracking-[0.28em] tnum py-1"
+                 style="color: ${state.nearbyPrivate ? 'var(--accent-text)' : 'var(--text-secondary)'};">
+              ${state.nearbyPrivate ? '4 8 2 1' : 'OUVERT'}
+            </div>
+          </div>
+
+          <!-- Droits & Synchro Pupitre -->
+          <div class="p-3.5 rounded-2xl border mb-3 space-y-3" style="background: var(--surface); border-color: var(--border);">
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="state.nearbyRights='conductor'; renderPhone();"
+                      class="py-2 px-2 rounded-xl border text-[11px] font-bold"
+                      style="background: ${state.nearbyRights === 'conductor' ? 'var(--accent-soft)' : 'var(--bg)'};
+                             border-color: ${state.nearbyRights === 'conductor' ? 'var(--accent)' : 'var(--border)'};
+                             color: ${state.nearbyRights === 'conductor' ? 'var(--accent-text)' : 'var(--text-secondary)'};">
+                Chef (Lecture seule)
+              </button>
+              <button onclick="state.nearbyRights='collab'; renderPhone();"
+                      class="py-2 px-2 rounded-xl border text-[11px] font-bold"
+                      style="background: ${state.nearbyRights === 'collab' ? 'var(--accent-soft)' : 'var(--bg)'};
+                             border-color: ${state.nearbyRights === 'collab' ? 'var(--accent)' : 'var(--border)'};
+                             color: ${state.nearbyRights === 'collab' ? 'var(--accent-text)' : 'var(--text-secondary)'};">
+                Collaboratif (Écriture)
+              </button>
+            </div>
+            <div class="flex items-center justify-between pt-1">
+              <div>
+                <div class="text-xs font-bold">Synchro Pupitre</div>
+                <div class="text-[10px]" style="color: var(--text-secondary);">Synchronise mesure active &amp; boucles</div>
+              </div>
+              <button onclick="state.nearbySyncStand = !state.nearbySyncStand; renderPhone();"
+                      class="w-11 h-6 rounded-full p-0.5 transition-all flex items-center"
+                      style="background: ${state.nearbySyncStand ? 'var(--accent)' : 'var(--track-bg)'};
+                             justify-content: ${state.nearbySyncStand ? 'flex-end' : 'flex-start'};">
+                <span class="w-5 h-5 rounded-full bg-white shadow"></span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Musiciens connectés -->
+          <div class="mb-4">
+            <div class="text-[11px] font-bold uppercase mb-2 px-1" style="color: var(--text-secondary);">
+              Musiciens connectés (3)
+            </div>
+            <div class="space-y-2">
+              ${peers.map(p => `
+                <div class="px-3 py-2.5 rounded-xl border flex items-center justify-between"
+                     style="background: var(--surface); border-color: var(--border);">
+                  <div>
+                    <div class="text-xs font-bold">${p.name} • ${p.inst}</div>
+                  </div>
+                  ${p.trusted ? `
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                          style="background: var(--accent-soft); color: var(--accent-text);">
+                      Ami de confiance ✓
+                    </span>
+                  ` : `
+                    <span class="text-[10px] font-semibold" style="color: var(--text-secondary);">Invité</span>
+                  `}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <button onclick="showToast('Setlist envoyée à 3 pupitres (.ostina)')"
+                  class="w-full py-3 rounded-xl font-extrabold text-xs shadow-md"
+                  style="background: var(--accent); color: var(--accent-ink);">
+            Partager la setlist (.ostina)
+          </button>
+        </div>
+        ${renderBottomNav('nearby')}
+      `;
+    }
+
+    // ------------------------------------------------------------------------
+    // RENDU GLOBAL & SYNCHRONISATION DES ANNOTATIONS UX
+    // ------------------------------------------------------------------------
+    function renderPhone() {
+      const container = document.getElementById('phoneContent');
+      if (!container) return;
+      if (state.screen === 'library') container.innerHTML = renderLibraryScreen();
+      else if (state.screen === 'setlists') container.innerHTML = renderSetlistsScreen();
+      else if (state.screen === 'reader') container.innerHTML = renderReaderScreen();
+      else if (state.screen === 'nearby') container.innerHTML = renderNearbyScreen();
+      renderUxPanel();
+      updateShortcuts();
+    }
+
+    function renderUxPanel() {
+      const key = state.activeSheet === 'mixer' ? 'mixer'
+        : state.activeSheet === 'transpose' ? 'transpose'
+        : state.screen;
+      const data = UX_ANNOTATIONS[key] || UX_ANNOTATIONS.library;
+      document.getElementById('uxBadge').textContent = data.badge;
+      document.getElementById('uxTitle').textContent = data.title;
+      document.getElementById('uxSummary').textContent = data.summary;
+      document.getElementById('uxTip').textContent = data.tip;
+      document.getElementById('uxPoints').innerHTML = data.points.map(pt => `
+        <li class="flex items-start gap-2">
+          <span class="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0" style="background: var(--accent);"></span>
+          <span style="color: var(--text-primary);">${pt}</span>
+        </li>
+      `).join('');
+    }
+
+    function updateShortcuts() {
+      const activeKey = state.activeSheet === 'mixer' ? 'mixer'
+        : state.activeSheet === 'transpose' ? 'transpose'
+        : state.screen;
+      document.querySelectorAll('.shortcut-btn').forEach(btn => {
+        const isAct = btn.getAttribute('data-shortcut') === activeKey;
+        btn.style.background = isAct ? 'var(--accent-soft)' : 'var(--surface)';
+        btn.style.borderColor = isAct ? 'var(--accent)' : 'var(--border)';
+        btn.style.color = isAct ? 'var(--accent-text)' : 'var(--text-primary)';
+      });
+    }
+
+    function renderAll() {
+      renderPhone();
+    }
+
+    // Initialisation propre
+    window.addEventListener('DOMContentLoaded', () => {
+      setShowcaseMode('proto');
+      renderAll();
+    });
+  </script>
+</body>
+</html>

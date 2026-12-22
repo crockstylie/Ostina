@@ -11,10 +11,12 @@
 | :--- | :--- | :--- |
 | [`AGENTS.md`](./AGENTS.md) | Règles globales, stack technique, skills, garde-fous, règle d'or d'architecture | Au début de chaque tâche |
 | [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) | Architecture Clean MVVM, 7 écrans, découplage `ScoreViewportEngine`/`ScoreAudioEngine`, Room, Nearby, ergonomie pupitre, cartographie des fichiers | Avant de créer/modifier une classe ou l'architecture |
+| [`docs/UI_UX_SPEC.md`](./docs/UI_UX_SPEC.md) | Référentiel Design System & UX/UI : tokens Obsidienne/Limetine + Clair WCAG AA, typographie `tnum`, navigation 3 onglets, spécifications écran par écran & BottomSheets | Avant d'implémenter ou retoucher tout écran Compose, thème, navigation ou asset Play Store |
+| [`docs/UI_UX_PROTOTYPE.html`](./docs/UI_UX_PROTOTYPE.html) | Prototype HTML interactif de référence validé (écrans, interactions 1 main, thème Papier/Nuit, Mixer Focus, Transpo/tessiture, Nearby PIN) | Pour vérifier visuellement un parcours, une hiérarchie ou une micro-interaction avant de coder l'UI |
 | [`docs/MUSIC_ENGINES_SPEC.md`](./docs/MUSIC_ENGINES_SPEC.md) | Spécification exhaustive des moteurs musicaux : parseurs MusicXML & `.mscz/.mscx` (v3/v4), table TPC, `InstrumentCatalog`, transposition & tessitures, mixer dB & $1/\sqrt{N}$, **Verovio** (SVG SMuFL + `timemap` 100 % offline), **TinySoundFont (`tsf.h`) + `tml.h` + AAudio C/C++ aligné 16 Ko**, format `.ostina` & protocole Nearby | Avant d'implémenter tout module musical, audio, transposition, boucle ou partage |
 | [`docs/CODING_STANDARDS.md`](./docs/CODING_STANDARDS.md) | Standards Kotlin/Compose/NDK, isolation `domain/`, audio C/C++ `sample-accurate` aligné 16 Ko, hôte Verovio isolé, Room, Nearby, batterie pupitre & R8 | Avant d'écrire ou refactoriser du code |
 | [`docs/ROADMAP.md`](./docs/ROADMAP.md) | Découpage strict en 6 lots V1 (+ annexes V2/V3), état d'avancement (`[x]` / `[/]` / `[ ]`) | Au début et à la fin de chaque fonctionnalité |
-| [`docs/DECISIONS.md`](./docs/DECISIONS.md) | Journal des décisions techniques (ADR-001 à ADR-015) | Lors d'un choix technique ou d'un arbitrage |
+| [`docs/DECISIONS.md`](./docs/DECISIONS.md) | Journal des décisions techniques (ADR-001 à ADR-017) | Lors d'un choix technique ou d'un arbitrage |
 | [`README.md`](./README.md) | Présentation générale d'Ostina, licence GNU GPLv3, fonctionnalités, stack et commandes Gradle | Lors d'un changement majeur de fonctionnalité ou de build |
 | [`CHANGELOG.md`](./CHANGELOG.md) | Historique des versions et nouveautés | À chaque livraison de version ou de lot |
 | [`PLAY_STORE.md`](./PLAY_STORE.md) | Textes Google Play Console traduits en 5 langues (`en`, `fr`, `de`, `es`, `pt`) + specs assets | Régénéré/vérifié avant chaque publication |

@@ -1,5 +1,7 @@
 package fr.antoinehory.ostina.domain.mixer
 
+import fr.antoinehory.ostina.domain.model.ScoreTrackInfo
+import fr.antoinehory.ostina.domain.playback.AudioTrackDescriptor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -110,5 +112,60 @@ class MixerGainCalculatorTest {
         assertEquals(1.0f, effective.getValue(1).linearGain, 0.0001f)
         assertTrue(effective.getValue(2).muted)
         assertEquals(0.0f, effective.getValue(2).linearGain, 0.0f)
+    }
+
+    @Test
+    fun resolveMixerTracks_expandsPianoGrandStaffToTwoIndexedTracks() {
+        val scoreTracks = listOf(
+            ScoreTrackInfo(partId = "P1", name = "Piano", shortName = "Pno", staffCount = 2)
+        )
+        val audioTracks = listOf(
+            AudioTrackDescriptor(trackIndex = 0, midiTrackName = "Piano RH"),
+            AudioTrackDescriptor(trackIndex = 1, midiTrackName = "Piano LH")
+        )
+
+        val resolved = MixerGainCalculator.resolveMixerTracks(scoreTracks, audioTracks)
+        assertEquals(2, resolved.size)
+        assertEquals("Piano (1)", resolved[0].name)
+        assertEquals("Piano (2)", resolved[1].name)
+    }
+
+    @Test
+    fun resolveMixerTracks_expandsPianoPlusViolinToThreeTracks() {
+        val scoreTracks = listOf(
+            ScoreTrackInfo(partId = "P1", name = "Piano", shortName = "Pno", staffCount = 2),
+            ScoreTrackInfo(partId = "P2", name = "Violin", shortName = "Vln", staffCount = 1)
+        )
+        val audioTracks = listOf(
+            AudioTrackDescriptor(trackIndex = 0),
+            AudioTrackDescriptor(trackIndex = 1),
+            AudioTrackDescriptor(trackIndex = 2)
+        )
+
+        val resolved = MixerGainCalculator.resolveMixerTracks(scoreTracks, audioTracks)
+        assertEquals(3, resolved.size)
+        assertEquals("Piano (1)", resolved[0].name)
+        assertEquals("Piano (2)", resolved[1].name)
+        assertEquals("Violin", resolved[2].name)
+    }
+
+    @Test
+    fun resolveMixerTracks_onMismatch_alignsStrictlyToActiveAudioTracks() {
+        val scoreTracks = listOf(
+            ScoreTrackInfo(partId = "P1", name = "Flute"),
+            ScoreTrackInfo(partId = "P2", name = "Oboe"),
+            ScoreTrackInfo(partId = "P3", name = "Drums", isPercussion = false)
+        )
+        val audioTracks = listOf(
+            AudioTrackDescriptor(trackIndex = 0, midiTrackName = "Flute"),
+            AudioTrackDescriptor(trackIndex = 1, midiTrackName = "Kit", isDrum = true)
+        )
+
+        val resolved = MixerGainCalculator.resolveMixerTracks(scoreTracks, audioTracks)
+        assertEquals(2, resolved.size)
+        assertEquals("Flute", resolved[0].name)
+        assertFalse(resolved[0].isPercussion)
+        assertEquals("Kit", resolved[1].name)
+        assertTrue(resolved[1].isPercussion)
     }
 }

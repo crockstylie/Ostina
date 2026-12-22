@@ -43,6 +43,8 @@ internal object TsfNativeBridge {
     external fun nativeGetDurationMs(handle: Long): Long
     external fun nativeGetDurationTicks(handle: Long): Long
     external fun nativeGetTrackCount(handle: Long): Int
+    external fun nativeGetTrackNames(handle: Long): Array<String>
+    external fun nativeGetTrackIsDrum(handle: Long): BooleanArray
     external fun nativeConsumeMaxPeakBeforeLimiter(handle: Long): Float
     external fun nativeGetActiveVoices(handle: Long): Int
     external fun nativeGetXRunCount(handle: Long): Int

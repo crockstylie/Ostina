@@ -157,6 +157,9 @@ class MusicXmlParserTest {
             assertTrue("$fileName must have a non-empty title", doc.title.isNotBlank())
             assertTrue("$fileName must have at least 1 part", doc.parts.isNotEmpty())
             assertTrue("$fileName must have measures > 0", doc.measureCount > 0)
+            if (fileName == "03_complexe_joplin_elite_syncopations.xml") {
+                assertEquals("Joplin Piano must detect 2 staves", 2, doc.parts[0].info.staffCount)
+            }
         }
     }
 }

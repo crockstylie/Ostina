@@ -76,6 +76,20 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
   - **Jauge visuelle de tessiture** (plage confortable vs plage réelle) : encart Ambre (`#F59E0B`) avec nombre de notes trop graves/aiguës + bouton Limetine pleine largeur **`+8va (Recommandé)`** (ou `-8va`), ou encart Limetine doux **`Tessiture idéale ✓`** avec réinitialisation d'octave discrète
   - Indicateur Limetine actif dans le dock du lecteur dès qu'une transposition est appliquée, mise à jour instantanée du MusicXML dans `ScoreViewportEngine` et `ScoreAudioEngine` (avec mémorisation dans le `PracticePreset` en Lot 4)
 - [x] Tests unitaires JVM exhaustifs (`InstrumentCatalogTest`, `MusicXmlTransposerTest` incluant *Tuba Ut → Euphonium Sib Clé de Sol*, préservation des sons réels en mode piste, exclusion percussions, accords `<harmony>`, normalisation enharmonique `Si maj +2 → Réb maj` + `Auto/♯/♭`, altérations accidentelles par mesure et `TessituraReportTest` — **50/50 verts**, `:app:assembleRelease` R8 vert)
+- [x] Surlignage boucle `#loop-overlay` (fond Limetine pâle + bordure gauche sur mesure A / droite sur mesure B), recalcul géométrie sur `resize` & continuité audio/WebView Portrait ↔ Landscape (`configChanges` + `!isChangingConfigurations`)
+
+### Itération UX Lecteur (Pré-Lot 4 — Planifiée)
+- [ ] **Affichage sélectif des voix / pistes** (ex. afficher 1 voix sur 4) :
+  - Filtrage DOM MusicXML *in-place* par `<part>` (et `<staff>` pour les partitions piano 2 portées) pour ne graver que les voix visibles dans Verovio
+  - Audio et `timemap` conservés sur la partition complète afin de garder le mode *Focus 1 clic* opérationnel
+  - Icône visibilité (`👁`) par piste dans `MixerSheet` (ou sélecteur rapide *Toutes / Voix affichée*)
+- [ ] **Adaptation Landscape sans coupure audio** :
+  - Re-gravure **SVG uniquement** (sans `loadMidi` ni coupure `AAudio`) lorsque la largeur de la `WebView` varie de `> 10 %` lors d'une rotation Portrait ↔ Landscape
+  - `scale` Verovio adapté au ratio paysage pour afficher davantage de mesures par système et éviter un défilement trop rapide, avec repositionnement auto du scroll/curseur sur la mesure en cours
+  - *(Optionnel)* Contrôle de zoom manuel compact dans le lecteur (`60 %..180 %`)
+- [ ] **Sélection tactile de boucle — Feedback immédiat & annulation** :
+  - Afficher le highlight `#loop-overlay` dès le **1er tap** sur la mesure A (en attente de B), avec bordure gauche sur la 1re mesure sélectionnée et bordure droite sur la dernière
+  - Permettre de **retaper sur la mesure A** (pendant la sélection) pour annuler immédiatement la sélection de la boucle
 
 ---
 
@@ -115,10 +129,13 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
 ---
 
 ## Lot 6 : Finition, i18n (5 Langues), `SettingsScreen`, `InfoScreen` & Générateur Play Store
-- [ ] `SettingsScreen` complet :
-  - Thème UI (`Sombre Obsidienne` / `Clair` / `Système`), thème partition par défaut (`Papier` / `Nuit`), gestion `.sf2` (import, sélection, suppression), niveau de ducking Focus par défaut (`-6..-24 dB`), décompte/métronome, `keepScreenOn` & dimming pupitre, mapping pédale Bluetooth, sélecteur de langue (`SYS | FR | EN | DE | ES | PT`)
-- [ ] `InfoScreen` (aligné standard développeur Antoine « Crock » Hory) :
-  - Liens `antoinehory.fr`, `contact@antoinehory.fr`, soutien PayPal (`paypal.me/kuroku`), notation 5 ⭐ Play Store (`fr.antoinehory.ostina`), catalogue `pub:Crock`, 6 icônes vectorielles XML réseaux sociaux, version dynamique, résumé confidentialité **100 % offline**, mention licence **GNU GPLv3** & crédits open source (Verovio LGPLv3, TinySoundFont MIT, TinyMidiLoader ZLIB, `TimGM6mb.sf2` GPLv2, Plus Jakarta Sans OFL)
+- [ ] `SettingsScreen` complet (DataStore Preferences) :
+  - **Affichage & Thèmes** : thème UI (`Sombre Obsidienne` / `Clair` / `Système`), thème partition par défaut (`Papier` / `Nuit`), zoom par défaut, auto-scroll anticipé ON/OFF
+  - **Pupitre & Batterie** : **garder l'écran allumé (`keepScreenOn`)** sur le lecteur, **Mode Éco Pupitre / économie de batterie** (dimming auto `screenBrightness = 0.15f` après `120 s` en pause + 1er tap non destructif, curseur à `0 FPS` au repos), verrou anti-touche
+  - **Audio & Travail** : gestion `.sf2` (import, sélection, suppression), niveau de ducking Focus par défaut (`-6..-24 dB`), décompte (`0 | 1 | 2` mesures) & volume métronome par défaut, préférence enharmonique par défaut (`Auto | ♯ | ♭`), mapping pédale Bluetooth HID
+  - **Langue** : sélecteur in-app (`SYS | FR | EN | DE | ES | PT`)
+- [ ] `InfoScreen` (même gabarit et standard que les autres applis d'Antoine « Crock » Hory, ex. **Green Bee Darts**) :
+  - Liens `antoinehory.fr`, `contact@antoinehory.fr`, soutien PayPal (`paypal.me/kuroku`), notation 5 ⭐ Play Store (`fr.antoinehory.ostina`), catalogue `pub:Crock`, 6 icônes vectorielles XML réseaux sociaux, version dynamique (`BuildConfig.VERSION_NAME`), résumé confidentialité **100 % offline**, mention licence **GNU GPLv3** & crédits open source (Verovio LGPLv3, TinySoundFont MIT, TinyMidiLoader ZLIB, `TimGM6mb.sf2` GPLv2, Plus Jakarta Sans OFL)
 - [ ] Traduction intégrale en **5 langues** : `values/` (EN défaut), `values-fr/`, `values-de/`, `values-es/`, `values-pt/` + `res/xml/locales_config.xml` + `LocaleHelper`
 - [ ] Suite JVM générateur Play Store `app/src/test/.../tools/` + tâche Gradle `./gradlew :app:generatePlayStoreAssets` (basée visuellement sur [`UI_UX_SPEC.md`](./UI_UX_SPEC.md) & [`UI_UX_PROTOTYPE.html`](./UI_UX_PROTOTYPE.html)) :
   - `PlayStoreGraphicsRenderer` : mode préservation des artworks HD + génération de l'icône `512×512`, bannière `1024×500`, **5 screenshots marketing `1080×1920` × 5 langues** (`en-US`, `fr-FR`, `de-DE`, `es-ES`, `pt-PT`) et 5 planches de revue

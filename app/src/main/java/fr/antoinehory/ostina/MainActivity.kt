@@ -55,7 +55,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        readerViewModel.onBackgrounded()
+        if (!isChangingConfigurations) {
+            readerViewModel.onBackgrounded()
+        }
     }
 
     private fun handleIncomingUri(uri: Uri) {

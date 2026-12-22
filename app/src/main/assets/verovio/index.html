@@ -95,6 +95,27 @@
     will-change: transform, opacity;
     z-index: 3;
   }
+  #loop-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .ostina-loop-box {
+    position: absolute;
+    background: rgba(180, 230, 25, 0.14);
+    pointer-events: none;
+    box-sizing: border-box;
+  }
+  body.theme-night .ostina-loop-box {
+    background: rgba(180, 230, 25, 0.18);
+  }
+  .ostina-loop-box.loop-start {
+    border-left: 3px solid var(--accent);
+  }
+  .ostina-loop-box.loop-end {
+    border-right: 3px solid var(--accent);
+  }
   #status {
     position: fixed;
     inset: 0;
@@ -112,6 +133,7 @@
 <body class="theme-paper">
   <div id="status">Loading Verovio...</div>
   <div id="score-root">
+    <div id="loop-overlay"></div>
     <div id="measure-highlight"></div>
     <div id="cursor-line"></div>
     <div id="pages"></div>
@@ -156,8 +178,11 @@
   var statusEl = document.getElementById("status");
   var pagesEl = document.getElementById("pages");
   var rootEl = document.getElementById("score-root");
+  var loopOverlayEl = document.getElementById("loop-overlay");
   var hlEl = document.getElementById("measure-highlight");
   var cursorEl = document.getElementById("cursor-line");
+  var currentLoopStart = -1;
+  var currentLoopEnd = -1;
 
   function stripRendSuffix(id) {
     return id ? String(id).replace(/-rend\d+$/, "") : "";
@@ -170,7 +195,16 @@
   window.addEventListener("touchmove", notifyUserScroll, { passive: true });
   window.addEventListener("wheel", notifyUserScroll, { passive: true });
   window.addEventListener("resize", function () {
+    for (var p = 1; p <= pageCount; p++) {
+      var el = pageElements[p - 1];
+      if (el && el.dataset.rendered === "1") {
+        cachePageGeometry(p, el);
+      }
+    }
     refreshPageOffsets();
+    renderLoopOverlays();
+    lastHighlightMeasureId = "";
+    lastScrolledSystemY = -1;
   }, { passive: true });
 
   function decodeBase64Utf8(b64) {
@@ -201,6 +235,36 @@
       pageOffsetTop[p] = el.offsetTop;
       pageOffsetLeft[p] = el.offsetLeft;
     }
+  }
+
+  function renderLoopOverlays() {
+    if (!loopOverlayEl) return;
+    loopOverlayEl.innerHTML = "";
+    if (currentLoopStart < 0 || currentLoopEnd < currentLoopStart || measureIndexToId.length === 0) {
+      return;
+    }
+    var frag = document.createDocumentFragment();
+    for (var i = currentLoopStart; i <= currentLoopEnd; i++) {
+      var mId = measureIndexToId[i];
+      var pNum = measurePageMap[i] || 1;
+      var geom = pageGeomCache[pNum];
+      if (!mId || !geom || !geom.measures) continue;
+      var mb = geom.measures[mId];
+      if (!mb) continue;
+      var pTop = pageOffsetTop[pNum] || 0;
+      var pLeft = pageOffsetLeft[pNum] || 0;
+      var div = document.createElement("div");
+      var cls = "ostina-loop-box";
+      if (i === currentLoopStart) cls += " loop-start";
+      if (i === currentLoopEnd) cls += " loop-end";
+      div.className = cls;
+      div.style.left = (pLeft + mb.left).toFixed(1) + "px";
+      div.style.top = (pTop + mb.top - 3).toFixed(1) + "px";
+      div.style.width = Math.max(4, mb.width).toFixed(1) + "px";
+      div.style.height = Math.max(12, mb.height + 6).toFixed(1) + "px";
+      frag.appendChild(div);
+    }
+    loopOverlayEl.appendChild(frag);
   }
 
   function cachePageGeometry(pageNum, pageEl) {
@@ -277,6 +341,7 @@
 
     cachePageGeometry(pageNum, pageEl);
     refreshPageOffsets();
+    renderLoopOverlays();
 
     var fallbackStart = 0;
     for (var i = 0; i < measurePageMap.length; i++) {
@@ -915,37 +980,19 @@
     },
     setLoopRange: function (startMeasureIndex, endMeasureIndex) {
       var styleEl = document.getElementById("ostina-loop-style");
-      if (!styleEl) return;
+      if (styleEl) styleEl.textContent = "";
+      lastHighlightMeasureId = "";
       if (startMeasureIndex < 0 || endMeasureIndex < startMeasureIndex || measureIndexToId.length === 0) {
-        styleEl.textContent = "";
-        return;
+        currentLoopStart = -1;
+        currentLoopEnd = -1;
+      } else {
+        currentLoopStart = Math.max(0, startMeasureIndex);
+        currentLoopEnd = Math.min(measureIndexToId.length - 1, endMeasureIndex);
+        // Assure que les pages des bornes de boucle sont rendues pour afficher les bordures
+        if (measurePageMap[currentLoopStart]) ensurePageRendered(measurePageMap[currentLoopStart]);
+        if (measurePageMap[currentLoopEnd]) ensurePageRendered(measurePageMap[currentLoopEnd]);
       }
-      var safeStart = Math.max(0, startMeasureIndex);
-      var safeEnd = Math.min(measureIndexToId.length - 1, endMeasureIndex);
-      var selectors = [];
-      for (var i = safeStart; i <= safeEnd; i++) {
-        var mId = measureIndexToId[i];
-        if (mId) {
-          selectors.push('.verovio-page svg g.measure[id="' + mId + '"] rect.ostina-loop-bg');
-          selectors.push('.verovio-page svg g.measure[id="' + mId + '"] > g.staff > path');
-        }
-      }
-      if (selectors.length === 0) {
-        styleEl.textContent = "";
-        return;
-      }
-      var rule = [];
-      for (var j = safeStart; j <= safeEnd; j++) {
-        var id = measureIndexToId[j];
-        if (id) {
-          rule.push('.verovio-page svg g.measure[id="' + id + '"]');
-        }
-      }
-      styleEl.textContent = rule.join(", ") + " { outline: 2px solid rgba(180, 230, 25, 0.55); filter: drop-shadow(0 0 0 rgba(180,230,25,0.22)); }\n" +
-        rule.map(function (s) { return s + " path, " + s + " use, " + s + " line"; }).join(", ") +
-        " { fill: #7DA300; stroke: #7DA300; }\n" +
-        "body.theme-night " + rule.map(function (s) { return s + " path, body.theme-night " + s + " use, body.theme-night " + s + " line"; }).join(", ") +
-        " { fill: #B4E619; stroke: #B4E619; }";
+      renderLoopOverlays();
     }
   };
 

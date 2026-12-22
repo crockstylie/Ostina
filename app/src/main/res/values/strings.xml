@@ -1,3 +1,15 @@
 <resources>
     <string name="app_name">Ostina</string>
+    <string name="import_score">Import score</string>
+    <string name="theme_paper">Paper</string>
+    <string name="theme_night">Night</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="stop">Stop</string>
+    <string name="empty_reader_title">No score loaded</string>
+    <string name="empty_reader_subtitle">Import a MusicXML (.musicxml, .xml, .mxl) or MuseScore (.mscz, .mscx) score to start practicing offline.</string>
+    <string name="import_warnings_title">Import warnings</string>
+    <string name="close">Close</string>
+    <string name="loading_score">Loading score…</string>
+    <string name="measure_label">M. %1$d</string>
 </resources>

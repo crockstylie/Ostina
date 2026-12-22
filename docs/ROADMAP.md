@@ -6,26 +6,29 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
 
 ---
 
-## Lot 1 : Socle, Domaine Pur (`ScoreDocument`), Import MusicXML / `.mscz` & Prototype AlphaTab
-- [ ] Initialisation du projet Android `fr.antoinehory.ostina` (`gradle/libs.versions.toml`, `app/build.gradle.kts`, `AndroidManifest.xml`, `OstinaApplication`, SDK 37, AGP 9.5.3, Kotlin 2.2.10, KSP 2.3.13, R8 global `ADR-010`, `app/src/main/keepRules/rules.keep`)
-- [ ] Direction Artistique & Assets de démarrage :
-  - `OstinaTheme` (**Obsidienne `#0B0D10` + Limetine `#B4E619`** en mode Sombre, **Papier `#F6F7F4` + Encre `#111317`** en mode Clair)
-  - Polices OFL embarquées **Plus Jakarta Sans** (`res/font/*.ttf`, support `tnum`)
-  - Icône adaptative XML (« O » boucle de reprise + points `:` en Limetine sur Obsidienne) & Splash Screen Android 12+ (`core-splashscreen`)
-- [ ] Implémentation du cœur domaine pur Kotlin (`domain/`, zéro `android.*`) :
-  - `ScoreDocument`, `ScoreTrackInfo`, `RehearsalSection`, `ImportWarning`
-  - `MusicXmlParser` (`.xml` / `.musicxml` partwise & timewise) + décompression `.mxl` (`ScoreArchiveExtractor`)
+## Lot 1 : Socle, Domaine Pur (`ScoreDocument`), Import MusicXML / `.mscz` & Moteurs Natifs Verovio + `tsf.h` (16 Ko)
+- [x] Initialisation du projet Android `fr.antoinehory.ostina` (`gradle/libs.versions.toml`, `app/build.gradle.kts`, `AndroidManifest.xml`, `OstinaApplication`, SDK 37, AGP 9.5.3, Kotlin 2.2.10, R8 global `ADR-010`, `app/src/main/keepRules/rules.keep`)
+- [x] Direction Artistique & Assets de démarrage :
+  - [x] `OstinaTheme` (**Obsidienne `#0B0D10` + Limetine `#B4E619`** en mode Sombre, **Papier `#F6F7F4` + Encre `#111317`** en mode Clair)
+  - [x] Polices OFL embarquées **Plus Jakarta Sans** (`res/font/*.ttf`, 4 graisses + support `tnum`)
+  - [x] Icône adaptative XML (« O » boucle de reprise + points `:` en Limetine sur Obsidienne) & Splash Screen Android 12+ (`core-splashscreen`)
+  - [x] SoundFont General MIDI libre embarquée **`TimGM6mb.sf2`** (`app/src/main/assets/soundfonts/TimGM6mb.sf2`, 5,9 Mo, GPLv2)
+- [x] Implémentation du cœur domaine pur Kotlin (`domain/`, zéro `android.*`) :
+  - `ScoreDocument`, `ScoreFormat`, `ScoreTrackInfo`, `RehearsalSection`, `ImportWarning`, `LoopRange`, `SheetThemeMode`, `ScoreDisplayOptions`
+  - `MusicXmlParser` (`.xml` / `.musicxml` partwise & timewise) + décompression `.mxl` sécurisée anti Zip Slip (`ScoreArchiveExtractor`)
   - `MuseScoreParser` (`.mscz` / `.mscx` MuseScore 3 & 4, table TPC complète, tempo noires/sec, silences de mesure, reprises, repères `RehearsalMark`, warnings non-bloquants)
   - `MusicXmlSerializer` (génération déterministe de MusicXML canonique depuis `ScoreDocument`)
-- [ ] Définition des interfaces découplées **`ScoreViewportEngine`** & **`ScoreAudioEngine`** (`domain/playback/`)
-- [ ] Implémentation V1 **`AlphaTabViewportEngine`** & **`AlphaSynthAudioEngine`** (`data/engine/alphatab/`) :
-  - Wrapping `AlphaTabView` dans un composable isolé `AlphaTabHostView` (zéro rechargement inutile à la recomposition)
-  - Horloge `sample-accurate` exposée via `AtomicLong` (curseur Compose `60 fps` uniquement pendant la lecture, `0 FPS` au repos)
-  - Embarquement d'une SoundFont GM libre légère (~3–6 Mo) dans `assets/soundfonts/default_gm.sf2`
-  - Support bonus direct des fichiers Guitar Pro (`.gp3/.gp4/.gp5/.gpx/.gp`)
-- [ ] `ScoreReaderScreen` V1 (import SAF, affichage partition, Play/Pause/Stop, curseur synchronisé, bascule Papier/Nuit)
-- [ ] Tests unitaires JVM exhaustifs (`MusicXmlParserTest`, `MuseScoreParserTest` MS3 & MS4, `PitchMathTpcTest`, `MusicXmlSerializerTest`)
-- [ ] **Jalon critique de validation** : test terrain sur 3 à 4 partitions réelles variées (multi-voix fanfare, polyphonie médiévale/classique, `.mscz` MuseScore 4) + vérification build Release R8 (`:app:assembleRelease`)
+- [x] Définition des interfaces découplées **`ScoreViewportEngine`** & **`ScoreAudioEngine`** (`domain/playback/ScoreEngines.kt`, incluant `ScoreRenderRequest`, `ScoreTimemapEntry`, `currentTimeMsAtomic` & `currentTickAtomic`)
+- [x] Implémentation V1 des moteurs de référence **`VerovioViewportEngine`** & **`TsfNativeAudioEngine`** (`ADR-015` — suite au rejet terrain du PoC AlphaTab) :
+  - [x] Purge complète d'AlphaTab/AlphaSynth et mise en place des squelettes découplés `VerovioViewportEngine`, `VerovioScoreHostView` et `TsfNativeAudioEngine`
+  - [x] Intégration **Verovio 100 % offline** (`assets/verovio/` + `WebViewAssetLoader` sans réseau) : gravure vectorielle SVG SMuFL (Papier / Nuit, zoom fluide), génération MIDI (`renderToMIDI`) + `timemap` exacte (`renderToTimemap`), curseur Limetine 60 fps, auto-scroll pupitre anticipé et Tap-to-Seek sur toute mesure
+  - [x] Intégration C/C++ NDK / CMake **`libostina_audio.so` alignée 16 Ko** (`-Wl,-z,max-page-size=16384`) : **TinySoundFont (`tsf.h`)** + **TinyMidiLoader (`tml.h`)** + **AAudio** basse latence + limiteur doux `tanhf` + horloge atomique sans verrou (`ADR-003`)
+- [x] `ScoreReaderScreen` V1 (import SAF, Play/Pause/Stop, `CursorTickBadge` isolé 0 recomposition, bascule Papier/Nuit, dialogue `ImportWarning`)
+- [x] Fiabilisation `domain/` & tests unitaires JVM (**16/16 verts**) : `<backup>` multi-voix dans `MusicXmlSerializer`, `MuseScoreParser` (`DIVISIONS = 480`, multi-portées `<Part>`, `<VBox>`, `<Tuplet>`, `<Spanner type="Tie">`, saut canal 10), `MusicXmlParser` (`divisions` propagées, clé stable, `timewise`, `<sound tempo>` direct, `<unpitched>`), `ScoreArchiveExtractorTest` (Zip Slip, `.mxl`, `.mscz` MS4), non-régression sur les 4 `sample_scores/*.xml` + `05_musescore4_piano_polyphony.mscz`
+- [x] Audio C++17 prêt Lot 2 & cycle de vie : `-O3` sans `-ffast-math`, 1 `MTrk` → 1 canal virtuel `tsf.h` (0-based, `MTrk 0` méta ignoré), headroom `-15 dB` / 64 voix, soft-clipper transparent (`0.75..0.98`), `AAUDIO_PERFORMANCE_MODE_NONE` (`burst × 4`), flux paresseux, `AudioFocus`, `ACTION_AUDIO_BECOMING_NOISY`, pause `ON_STOP`, télémétrie `OstinaAudioDiag` (`xRunCount = 0`)
+- [x] Pagination progressive Verovio (`IntersectionObserver` / `getPageWithElement`, éviction ±8 pages au-delà de 12 pages, normalisation IDs de reprises `-rend\d+`)
+- [x] Build Release R8 global (`:app:assembleRelease` `11,33 Mo` + `:app:bundleRelease` `11,65 Mo`) & vérification ELF 16 Ko (`0x4000`) sur tous les `.so` Release
+- [x] **Jalon critique de fin de Lot 1** : validation terrain `emulator-5554` (Clementi, Joplin `OstinaAudioDiag` `xRunCount = 0` & `maxPeakBeforeLimiter ≤ 0.221`, `.mscz` MuseScore 4)
 
 ---
 
@@ -99,7 +102,7 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
 - [ ] `SettingsScreen` complet :
   - Thème UI (`Sombre Obsidienne` / `Clair` / `Système`), thème partition par défaut (`Papier` / `Nuit`), gestion `.sf2` (import, sélection, suppression), niveau de ducking Focus par défaut (`-6..-24 dB`), décompte/métronome, `keepScreenOn` & dimming pupitre, mapping pédale Bluetooth, sélecteur de langue (`SYS | FR | EN | DE | ES | PT`)
 - [ ] `InfoScreen` (aligné standard développeur Antoine « Crock » Hory) :
-  - Liens `antoinehory.fr`, `contact@antoinehory.fr`, soutien PayPal (`paypal.me/kuroku`), notation 5 ⭐ Play Store (`fr.antoinehory.ostina`), catalogue `pub:Crock`, 6 icônes vectorielles XML réseaux sociaux, version dynamique, résumé confidentialité **100 % offline**, mention licence **GNU GPLv3** & crédits open source (AlphaTab, SoundFont GM, Plus Jakarta Sans)
+  - Liens `antoinehory.fr`, `contact@antoinehory.fr`, soutien PayPal (`paypal.me/kuroku`), notation 5 ⭐ Play Store (`fr.antoinehory.ostina`), catalogue `pub:Crock`, 6 icônes vectorielles XML réseaux sociaux, version dynamique, résumé confidentialité **100 % offline**, mention licence **GNU GPLv3** & crédits open source (Verovio LGPLv3, TinySoundFont MIT, TinyMidiLoader ZLIB, `TimGM6mb.sf2` GPLv2, Plus Jakarta Sans OFL)
 - [ ] Traduction intégrale en **5 langues** : `values/` (EN défaut), `values-fr/`, `values-de/`, `values-es/`, `values-pt/` + `res/xml/locales_config.xml` + `LocaleHelper`
 - [ ] Suite JVM générateur Play Store `app/src/test/.../tools/` + tâche Gradle `./gradlew :app:generatePlayStoreAssets` :
   - `PlayStoreGraphicsRenderer` : mode préservation des artworks HD + génération de l'icône `512×512`, bannière `1024×500`, **5 screenshots marketing `1080×1920` × 5 langues** (`en-US`, `fr-FR`, `de-DE`, `es-ES`, `pt-PT`) et 5 planches de revue
@@ -112,8 +115,7 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
 
 ## Annexes — Évolutions Post-V1 (Ne pas implémenter en V1)
 
-### V2 — Moteur Alternatif Verovio + `tsf.h` & Édition / Annotations Légères
-- [ ] Backend alternatif `VerovioViewportEngine` (C++/JNI + SVG SMuFL) & `TinySoundFontAudioEngine` (`tsf.h` + `AudioTrack` `512` échantillons @ `48 kHz` + métronome PCM Kotlin + limiteur `tanh`)
+### V2 — Annotations Pupitre & Édition Légère
 - [ ] Couche d'annotations pupitre (doigtés, respirations, coups d'archet, surlignages) sauvegardée dans `.ostina`
 - [ ] Éditeur léger de partitions directement sur `ScoreDocument` (correction de notes, ajout de mesures, export `.musicxml`)
 

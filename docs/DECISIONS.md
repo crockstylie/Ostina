@@ -12,9 +12,9 @@
 
 ## ADR-002 : Règle d'Or — Découplage Domaine Pur (`ScoreDocument`) vs Moteurs (`ScoreViewportEngine` / `ScoreAudioEngine`)
 - **Date** : 2026-12-21
-- **Contexte** : La gravure musicale et la synthèse audio sont les deux composants les plus complexes et les plus susceptibles d'évoluer (AlphaTab vs Verovio + TinySoundFont).
-- **Décision** : Isoler intégralement le modèle `ScoreDocument`, les parseurs MusicXML & `.mscz/.mscx`, la transposition organologique, le calcul de mix et la gestion de boucles dans `domain/` (Kotlin pur, zéro import moteur ou Android), et placer le rendu et l'audio derrière deux interfaces `ScoreViewportEngine` et `ScoreAudioEngine`. Choisir **AlphaTab + AlphaSynth** pour une V1 rapide, 100 % Kotlin/JVM sans friction NDK (avec support Guitar Pro en bonus), tout en laissant la porte grande ouverte à **Verovio + `tsf.h`** en V2.
-- **Conséquences** : Zéro verrouillage technologique, testabilité JVM à 100 % du cœur musical, et validation précoce de la gravure dès la fin du Lot 1.
+- **Contexte** : La gravure musicale et la synthèse audio sont les deux composants les plus complexes et les plus critiques d'un lecteur de partitions.
+- **Décision** : Isoler intégralement le modèle `ScoreDocument`, les parseurs MusicXML & `.mscz/.mscx`, la transposition organologique, le calcul de mix et la gestion de boucles dans `domain/` (Kotlin pur, zéro import moteur ou Android), et placer le rendu et l'audio derrière deux interfaces strictes `ScoreViewportEngine` et `ScoreAudioEngine`. *(Voir `ADR-015` : cette isolation a permis d'écarter sans aucune perte de code métier le prototype initial AlphaTab dès le jalon du Lot 1 au profit de Verovio + TinySoundFont `tsf.h` C/C++ natif).*
+- **Conséquences** : Zéro verrouillage technologique, testabilité JVM à 100 % du cœur musical et interchangeabilité totale des moteurs.
 
 ## ADR-003 : Horloge Audio `sample-accurate` Maître du Temps (`AtomicLong`)
 - **Date** : 2026-12-21
@@ -61,7 +61,7 @@
 ## ADR-010 : Optimisation R8 Globale sans `packageScope` Partiel
 - **Date** : 2026-12-21
 - **Contexte** : Sous AGP 9, restreindre l'optimisation R8 via un `packageScope` partiel provoque des crashs Release ART (`IllegalAccessError` sur `kotlin.sequences.*`).
-- **Décision** : Activer l'optimisation R8 globale (`optimization { enable = true }`) en Release sans restriction `packageScope`, conserver `EdgeToEdge.enable*` + règles `kotlinx.serialization` / `alphaTab` dans `app/src/main/keepRules/rules.keep`, et contraindre `androidx.fragment:fragment:1.9.1+`.
+- **Décision** : Activer l'optimisation R8 globale (`optimization { enable = true }`) en Release sans restriction `packageScope`, conserver `EdgeToEdge.enable*`, les méthodes JNI `native` et les règles `kotlinx.serialization` dans `app/src/main/keepRules/rules.keep`, et contraindre `androidx.fragment:fragment:1.9.1+`.
 - **Conséquences** : AAB/APK Release stable, compact et conforme aux contrôles Play Console API 35+.
 
 ## ADR-011 : Stratégie Batterie Pupitre & Support Natif Pédales Bluetooth HID
@@ -85,5 +85,16 @@
 ## ADR-014 : Protocole de Suggestions Pré-Lot & Alignement `InfoScreen` Développeur
 - **Date** : 2026-12-21
 - **Contexte** : Maintenir un pilotage collaboratif rigoureux lot par lot et une signature cohérente avec le catalogue développeur (`pub:Crock`).
-- **Décision** : Soumettre 3 à 5 suggestions ciblées avant de coder chaque Lot, et intégrer le modèle `InfoScreen` (Antoine « Crock » Hory, `antoinehory.fr`, `contact@antoinehory.fr`, `paypal.me/kuroku`, notation 5 ⭐, 6 icônes réseaux sociaux) enrichi de la mention de licence **GNU GPLv3** et des crédits open source (AlphaTab, SoundFont, Plus Jakarta Sans).
+- **Décision** : Soumettre 3 à 5 suggestions ciblées avant de coder chaque Lot, et intégrer le modèle `InfoScreen` (Antoine « Crock » Hory, `antoinehory.fr`, `contact@antoinehory.fr`, `paypal.me/kuroku`, notation 5 ⭐, 6 icônes réseaux sociaux) enrichi de la mention de licence **GNU GPLv3** et des crédits open source (Verovio, TinySoundFont, `TimGM6mb.sf2`, Plus Jakarta Sans).
 - **Conséquences** : Qualité homogène sur l'ensemble du catalogue et conformité open source transparente.
+
+## ADR-015 : Abandon d'AlphaTab dès le Lot 1 au Profit de la Stack de Référence Verovio (Offline SVG + Timemap) + TinySoundFont (`tsf.h` + `tml.h` + AAudio C/C++ Aligné 16 Ko)
+- **Date** : 2026-12-21
+- **Contexte** : Le test terrain du jalon critique du Lot 1 sur des partitions réelles (Bach *Air* à 4 cordes, Chopin piano double portée, Clementi, Joplin) avec `net.alphatab:alphaTab-android:1.3.0` a révélé trois blocages rédhibitoires :
+  1. **Désynchronisation musicale & dérives de tempo** : conçu historiquement pour la tablature Guitar Pro, l'importeur MusicXML d'AlphaTab `1.3.0` gère mal les constructions multi-voix classiques (`<backup>` / `<forward>`), les doubles portées piano et certains changements de tempo internes, décalant l'audio par rapport à la partition gravée après quelques mesures.
+  2. **Limites du synthétiseur JVM transpilé (`AlphaSynth`)** et bogues internes du wrapper Android d'AlphaTab (`AndroidAudioWorker` / `AndroidUiFacade`).
+  3. **Non-conformité Google Play 16 KB Page Size** : le binaire précompilé `libalphaskiajni.so` inclus dans l'AAR AlphaTab `1.3.0` n'a pas ses segments ELF `LOAD` alignés sur `16 Ko`, ce qui bloque toute soumission sur Google Play pour les appareils Android 15+ (`targetSdk = 37`).
+- **Décision** : Purger intégralement AlphaTab dès la fin du Lot 1 (zéro impact sur `domain/` et l'UI grâce à `ADR-002`) et adopter directement pour la V1 la stack open-source de référence :
+  1. **Gravure & Synchronisation (`VerovioViewportEngine`)** : **Verovio `6.5.0`** (LGPLv3, compatible GPLv3) embarqué à **100 % hors-ligne** dans `assets/verovio/` via `androidx.webkit:webkit:1.18.0` / `WebViewAssetLoader` (zéro réseau) avec **pagination progressive fenêtrée** (`IntersectionObserver` + `getPageWithElement`, éviction au-delà de ±8 pages sur les conducteurs > 12 pages). Verovio génère à la fois le **SVG vectoriel SMuFL** (Papier/Nuit, zoom infini), le **MIDI exact (`renderToMIDI`)** et la **`timemap` (`renderToTimemap`)** associant chaque mesure et chaque note SVG à sa milliseconde exacte — rendant toute désynchronisation image/son impossible.
+  2. **Synthèse Audio Temps Réel (`TsfNativeAudioEngine` / `libostina_audio.so`)** : **TinySoundFont (`tsf.h`, MIT)** + **TinyMidiLoader (`tml.h`, ZLIB)** + parseur SMF `MTrk` (`smf_track_parser.h`) + **AAudio** compilés en vrai C/C++17 natif (`-O3`, sans `-ffast-math`) via **Android NDK r28c (`28.2.13676358`) / CMake `3.31.6`** avec le flag obligatoire **`-Wl,-z,max-page-size=16384`** (100 % conforme Google Play 16 Ko), alimentés par la SoundFont libre **`TimGM6mb.sf2`** (GPLv2) ou toute `.sf2` utilisateur. Routage **1 piste musicale `MTrk` → 1 canal virtuel `tsf.h`** (0-based jusqu'à 64 pistes, en ignorant la piste méta/tempo `MTrk 0` sans notes), headroom `-15 dB`, `64` voix max, soft-clipper transparent à seuil (`0.75..0.98`), `AAUDIO_PERFORMANCE_MODE_NONE` (`burst × 4`), flux AAudio paresseux et gestion complète d'`AudioFocus` / `ACTION_AUDIO_BECOMING_NOISY`.
+- **Conséquences** : Gravure classique/ensemble irréprochable, synchronisation partition ↔ audio mathématiquement verrouillée, performances audio C++ natives propres sans écrêtage ni XRun, support natif des fanfares >16 voix, et conformité 16 Ko Google Play garantie de bout en bout.

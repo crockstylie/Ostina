@@ -1,0 +1,186 @@
+package fr.antoinehory.ostina.data.engine.verovio
+
+import fr.antoinehory.ostina.domain.model.LoopRange
+import fr.antoinehory.ostina.domain.model.ScoreDisplayOptions
+import fr.antoinehory.ostina.domain.model.SheetThemeMode
+import fr.antoinehory.ostina.domain.playback.MeasureHitBox
+import fr.antoinehory.ostina.domain.playback.ScoreRenderRequest
+import fr.antoinehory.ostina.domain.playback.ScoreTimemapEntry
+import fr.antoinehory.ostina.domain.playback.ScoreViewportEngine
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONArray
+
+/**
+ * Implémentation V1 de [ScoreViewportEngine] adossée à **Verovio** (LGPLv3, 100 % offline).
+ *
+ * Produit à partir du MusicXML canonique :
+ * 1. La gravure vectorielle SVG SMuFL (Bravura / Leipzig) adaptée à la largeur du pupitre.
+ * 2. Le flux MIDI standard (`renderToMIDI`) transmis à `TsfNativeAudioEngine`.
+ * 3. La table temporelle exacte (`renderToTimemap`) reliant chaque mesure et note SVG à sa milliseconde.
+ */
+class VerovioViewportEngine : ScoreViewportEngine {
+
+    private val _renderRequest = MutableStateFlow(ScoreRenderRequest())
+    override val renderRequest: StateFlow<ScoreRenderRequest> = _renderRequest.asStateFlow()
+
+    private val _layoutReady = MutableStateFlow(false)
+    override val layoutReady: StateFlow<Boolean> = _layoutReady.asStateFlow()
+
+    private val _measureBounds = MutableStateFlow<List<MeasureHitBox>>(emptyList())
+    override val measureBounds: StateFlow<List<MeasureHitBox>> = _measureBounds.asStateFlow()
+
+    private val _timemap = MutableStateFlow<List<ScoreTimemapEntry>>(emptyList())
+    val timemap: StateFlow<List<ScoreTimemapEntry>> = _timemap.asStateFlow()
+
+    /** Index ordonné des débuts de mesures en ms (pour interpolation curseur 60 fps & Tap-to-Seek). */
+    private val _measureStartTimesMs = MutableStateFlow<List<Double>>(emptyList())
+    val measureStartTimesMs: StateFlow<List<Double>> = _measureStartTimesMs.asStateFlow()
+
+    private val _timemapDurationMs = MutableStateFlow(0L)
+    val timemapDurationMs: StateFlow<Long> = _timemapDurationMs.asStateFlow()
+
+    private var revisionCounter = 0L
+
+    override fun loadMusicXml(xml: String, displayOptions: ScoreDisplayOptions) {
+        _layoutReady.value = false
+        _timemap.value = emptyList()
+        _measureStartTimesMs.value = emptyList()
+        _timemapDurationMs.value = 0L
+        _renderRequest.value = ScoreRenderRequest(
+            musicXml = xml,
+            displayOptions = displayOptions,
+            revision = ++revisionCounter
+        )
+    }
+
+    override fun setTheme(sheetTheme: SheetThemeMode, accentArgb: Int) {
+        val current = _renderRequest.value
+        if (current.displayOptions.sheetTheme == sheetTheme &&
+            current.displayOptions.accentArgb == accentArgb
+        ) return
+        _renderRequest.value = current.copy(
+            displayOptions = current.displayOptions.copy(
+                sheetTheme = sheetTheme,
+                accentArgb = accentArgb
+            ),
+            revision = ++revisionCounter
+        )
+    }
+
+    override fun setZoom(scale: Float) {
+        val clamped = scale.coerceIn(0.5f, 2.5f)
+        val current = _renderRequest.value
+        if (current.displayOptions.zoomScale == clamped) return
+        _renderRequest.value = current.copy(
+            displayOptions = current.displayOptions.copy(zoomScale = clamped),
+            revision = ++revisionCounter
+        )
+    }
+
+    override fun setHighlightedLoop(range: LoopRange?) {
+        _renderRequest.value = _renderRequest.value.copy(highlightedLoop = range)
+    }
+
+    override fun scrollToMeasure(measureIndex: Int, smooth: Boolean) {
+        // Exécuté directement par VerovioScoreHostView sur la WebView locale.
+    }
+
+    override fun updateCursorTick(tick: Long) {
+        // Le curseur 60 fps lit directement ScoreAudioEngine.currentTimeMsAtomic.
+    }
+
+    override fun markLayoutReady(bounds: List<MeasureHitBox>) {
+        _measureBounds.value = bounds
+        _layoutReady.value = true
+    }
+
+    fun updateTimemapFromJson(timemapJson: String) {
+        val parsed = parseTimemapJson(timemapJson)
+        _timemap.value = parsed.entries
+        _measureStartTimesMs.value = parsed.measureStartTimesMs
+        _timemapDurationMs.value = parsed.entries.maxOfOrNull { it.timeMs }?.toLong()?.coerceAtLeast(0L) ?: 0L
+    }
+
+    fun measureStartTimeMs(measureIndex: Int): Long {
+        val starts = _measureStartTimesMs.value
+        if (starts.isEmpty()) return 0L
+        val safeIdx = measureIndex.coerceIn(0, starts.lastIndex)
+        return starts[safeIdx].toLong().coerceAtLeast(0L)
+    }
+
+    /**
+     * Retourne `(measureIndex, progress01)` pour une position en millisecondes.
+     * Complexité O(log M) par recherche binaire pour garantir 60 fps fluides même sur de grandes partitions.
+     */
+    fun locateCursor(timeMs: Double, totalDurationMs: Double): Pair<Int, Float> {
+        val starts = _measureStartTimesMs.value
+        if (starts.isEmpty()) return -1 to 0f
+
+        var lo = 0
+        var hi = starts.lastIndex
+        var idx = 0
+        while (lo <= hi) {
+            val mid = (lo + hi) ushr 1
+            if (starts[mid] <= timeMs) {
+                idx = mid
+                lo = mid + 1
+            } else {
+                hi = mid - 1
+            }
+        }
+        val mStart = starts[idx]
+        val mEnd = if (idx < starts.lastIndex) {
+            starts[idx + 1]
+        } else {
+            maxOf(totalDurationMs, mStart + 2000.0)
+        }
+        val span = (mEnd - mStart).coerceAtLeast(1.0)
+        val progress = ((timeMs - mStart) / span).toFloat().coerceIn(0f, 1f)
+        return idx to progress
+    }
+
+    private data class ParsedTimemap(
+        val entries: List<ScoreTimemapEntry>,
+        val measureStartTimesMs: List<Double>
+    )
+
+    private fun parseTimemapJson(json: String): ParsedTimemap {
+        if (json.isBlank()) return ParsedTimemap(emptyList(), emptyList())
+        return runCatching {
+            val arr = JSONArray(json)
+            val entries = ArrayList<ScoreTimemapEntry>(arr.length())
+            val measureStarts = ArrayList<Double>()
+            var currentMeasureIdx = -1
+
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val tstamp = obj.optDouble("tstamp", 0.0)
+                val measureOn = obj.optString("measureOn", "")
+                if (measureOn.isNotEmpty()) {
+                    currentMeasureIdx++
+                    measureStarts.add(tstamp)
+                }
+                val activeIds = mutableListOf<String>()
+                val onArr = obj.optJSONArray("on")
+                if (onArr != null) {
+                    for (j in 0 until onArr.length()) {
+                        activeIds.add(onArr.optString(j))
+                    }
+                }
+                entries.add(
+                    ScoreTimemapEntry(
+                        timeMs = tstamp,
+                        tick = tstamp.toLong(),
+                        measureIndex = currentMeasureIdx.coerceAtLeast(0),
+                        activeElementIds = activeIds
+                    )
+                )
+            }
+            ParsedTimemap(entries, measureStarts)
+        }.getOrElse {
+            ParsedTimemap(emptyList(), emptyList())
+        }
+    }
+}

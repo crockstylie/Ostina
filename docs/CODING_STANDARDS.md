@@ -1,6 +1,6 @@
 # CODING_STANDARDS.md — Standards de Code & Best Practices (Ostina)
 
-> Conventions de code, idiomes Kotlin/Compose, découplage moteur musical, audio `sample-accurate`, performance `AndroidView`, batterie pupitre et règles de qualité obligatoires pour **Ostina**.
+> Conventions de code, idiomes Kotlin/Compose/NDK, découplage moteur musical, audio C++ `sample-accurate` aligné 16 Ko, hôte Verovio SVG isolé, batterie pupitre et règles de qualité obligatoires pour **Ostina**.
 
 ---
 
@@ -10,7 +10,7 @@
   - Identifiants (classes, fonctions, propriétés, colonnes SQL, clés JSON) en **anglais** clair (`ScoreDocument`, `MuseScoreParser`, `InstrumentCatalog`, `MusicXmlTransposer`, `MixerGainCalculator`, `LoopController`).
   - Documentation KDoc et commentaires explicatifs en **français**.
 - **Pureté absolue de `domain/`** :
-  - **Zéro import** `android.*`, `androidx.*`, `com.google.*` ou `alphaTab.*` dans `domain/`.
+  - **Zéro import** `android.*`, `androidx.*`, `com.google.*`, `webkit.*` ou JNI dans `domain/`.
   - Tous les parseurs (MusicXML, `.mscz/.mscx`), le transposeur, la table TPC, le calculateur de tessiture, le mixer logarithmique ($1/\sqrt{N}$) et la machine à états des boucles doivent tourner en quelques millisecondes sous `./gradlew :app:testDebugUnitTest`.
 - **Immuabilité & Null-safety** :
   - Privilégier `val` et collections immuables (`List`, `Set`, `Map`) dans tous les `UiState` et modèles `domain/`.
@@ -27,25 +27,26 @@
 
 - **Main Thread réservé à l'UI** :
   - Parsing XML/ZIP (`.mxl`, `.mscz`, `.ostina`), transposition MusicXML, chargement de SoundFonts `.sf2` (parfois 10 à 35 Mo !), opérations Room, DataStore et sérialisation Nearby s'exécutent **impérativement** sur `Dispatchers.IO` ou `Dispatchers.Default`.
-- **Règle d'or de l'horloge audio (`ADR-003`)** :
-  - Le thread/moteur audio est l'unique maître du temps et met à jour `currentTickAtomic: AtomicLong`.
-  - L'UI Compose observe le tick via un `LaunchedEffect(isPlaying)` calé sur `withFrameNanos` (`~60 fps` uniquement quand `isPlaying == true`, **0 FPS au repos**).
-  - Ne jamais bloquer un callback audio par un verrou partagé avec l'UI (`synchronized` interdit sur le chemin critique audio).
+- **Règle d'or de l'horloge audio (`ADR-003`) & Alignement NDK 16 Ko (`ADR-015`)** :
+  - Le callback audio temps réel C++ (`AAudio` + `tsf.h` + `tml.h` / `smf_track_parser.h`) est l'unique maître du temps et met à jour sans verrou `currentTimeMsAtomic` et `currentTickAtomic` (`std::atomic<int64_t>` / `AtomicLong`).
+  - Compiler avec `-O3` **sans `-ffast-math`** (stabilité DSP IEEE-754) et zéro allocation mémoire / zéro mutex bloquant dans `AAudioStream_dataCallback`.
+  - Tout binaire natif CMake (`libostina_audio.so`) doit impérativement lier avec `-Wl,-z,max-page-size=16384` pour une compatibilité totale avec les appareils Android 15+ à pages mémoire de **16 Ko** sur Google Play.
+  - L'UI observe l'horloge à `~60 fps` uniquement quand `isPlaying == true` (**0 FPS au repos**).
 - **Validation des SoundFonts `.sf2`** :
-  - Avant copie ou chargement, vérifier sur `Dispatchers.IO` la signature binaire RIFF (`bytes[0..3] == "RIFF"` et `bytes[8..11] == "sfbk"`) et une taille raisonnable pour éviter les OOM sur fichiers corrompus.
-- **Libération stricte des ressources audio** :
-  - Gérer l'`AudioFocus` Android (`AudioManager.AUDIOFOCUS_GAIN`) : pause automatique lors d'un appel téléphonique ou d'une interruption audio ; libération propre dans `onCleared()` / cycle de vie.
+  - Avant copie ou chargement JNI, vérifier sur `Dispatchers.IO` la signature binaire RIFF (`bytes[0..3] == "RIFF"` et `bytes[8..11] == "sfbk"`) et une taille raisonnable pour éviter les OOM sur fichiers corrompus.
+- **Libération stricte des ressources audio & déconnexion casque** :
+  - Gérer l'`AudioFocus` Android (`AudioManager.AUDIOFOCUS_GAIN`), `ACTION_AUDIO_BECOMING_NOISY`, la pause sur `ON_STOP`, le démarrage/arrêt paresseux du stream AAudio et le `errorCallback` d'`AAudio` (`AAUDIO_ERROR_DISCONNECTED`) ; libération propre dans `onCleared()`.
 
 ---
 
-## 3. Jetpack Compose, Wrapping AlphaTab & Ergonomie Pupitre
+## 3. Jetpack Compose, Isolation de l'Hôte Verovio SVG & Ergonomie Pupitre
 
 - **State Hoisting strict** :
   - Séparer `XxxRoute(viewModel)` (`collectAsStateWithLifecycle()`) et `XxxScreen(uiState, onEvent, modifier)`.
-- **Isolation de `AlphaTabView` dans Compose** :
-  - Encapsuler la vue native AlphaTab dans **un seul composable dédié** (`AlphaTabHostView.kt`) utilisant `AndroidView(factory = ..., update = ...)`.
-  - Ne jamais déclencher `loadMusicXml(...)` dans le bloc `update` à chaque recomposition : comparer explicitement le `renderKey` (hash du MusicXML transposé + thème partition + zoom) avant de recharger la gravure.
-  - Les événements de clic/sélection de mesure de la vue remontent vers le ViewModel via des callbacks stables (`rememberUpdatedState`).
+- **Isolation de `VerovioScoreHostView` dans Compose (100 % Offline)** :
+  - Encapsuler la `WebView` locale Verovio dans **un seul composable dédié** (`VerovioScoreHostView.kt`) utilisant `WebViewAssetLoader` sur `appassets.androidplatform.net` avec `blockNetworkLoads = true` et `allowFileAccess = false` (sécurité maximale & 100 % hors-ligne).
+  - Ne jamais recharger le MusicXML dans le bloc `update` à chaque recomposition : comparer explicitement `ScoreRenderRequest.renderKey` ; pour un simple changement de thème Papier/Nuit, basculer uniquement la classe CSS sans re-parser ni regénérer le MIDI.
+  - Piloter le curseur Limetine et l'auto-scroll vertical sans provoquer aucune recomposition de `ScoreReaderScreen`.
 - **Direction Artistique Obsidienne & Limetine** :
   - Palette sombre par défaut : fond `#0B0D10`, surface `#141820`, bordures subtiles `#222834`, accent Limetine `#B4E619` (texte sur Limetine toujours en Obsidienne `#0B0D10` pour un contraste optimal).
   - Palette claire : fond `#F6F7F4`, surface `#FFFFFF`, encre `#111317`, accent texte/icône Limetine foncé `#4D6600` (WCAG AA garanti) et badges remplis `#B4E619` avec encre `#0B0D10`.
@@ -80,5 +81,5 @@
   - Assertions JUnit obligatoires sur les quotas Google Play (`title ≤ 30`, `short ≤ 80`, `full ≤ 4000`, `releaseNotes ≤ 500` sur les 15 locales XML) et sur les dimensions exactes des PNG générés.
 - **Build Release R8 (`ADR-010`)** :
   - `optimization { enable = true }` global en Release (**jamais de `packageScope` partiel** sous AGP 9).
-  - Conserver `EdgeToEdge.enable*`, les classes `@Serializable` et les règles nécessaires à `alphaTab` dans `app/src/main/keepRules/rules.keep`.
-  - Contraindre `androidx.fragment:fragment:1.9.1+` pour la conformité Play Console API 35+.
+  - Conserver `EdgeToEdge.enable*`, les méthodes JNI `native`, `@android.webkit.JavascriptInterface` et les classes `@Serializable` dans `app/src/main/keepRules/rules.keep`.
+  - Contraindre `androidx.fragment:fragment:1.9.1+` et vérifier l'alignement ELF 16 Ko de `libostina_audio.so` pour la conformité Play Console API 35+.

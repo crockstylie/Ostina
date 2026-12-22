@@ -1,47 +1,67 @@
 package fr.antoinehory.ostina
 
+import android.net.Uri
 import android.os.Bundle
+import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import fr.antoinehory.ostina.data.engine.tsf.TsfNativeAudioEngine
+import fr.antoinehory.ostina.ui.reader.ScoreReaderRoute
+import fr.antoinehory.ostina.ui.reader.ScoreReaderViewModel
 import fr.antoinehory.ostina.ui.theme.OstinaTheme
 
 class MainActivity : ComponentActivity() {
+
+    private val readerViewModel: ScoreReaderViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        installSplashScreen()
         enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+
+        (readerViewModel.audioEngine as? TsfNativeAudioEngine)
+            ?.attachContext(applicationContext)
+
+        intent?.data?.let(::handleIncomingUri)
+
         setContent {
-            OstinaTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+            val importLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.OpenDocument()
+            ) { uri: Uri? ->
+                if (uri != null) handleIncomingUri(uri)
+            }
+
+            OstinaTheme(darkTheme = true) {
+                ScoreReaderRoute(
+                    viewModel = readerViewModel,
+                    onImportClick = { importLauncher.launch(arrayOf("*/*")) }
+                )
             }
         }
     }
-}
 
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
+    override fun onStop() {
+        super.onStop()
+        readerViewModel.onBackgrounded()
+    }
 
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    OstinaTheme {
-        Greeting("Android")
+    private fun handleIncomingUri(uri: Uri) {
+        val fileName = queryDisplayName(uri) ?: uri.lastPathSegment ?: "score.musicxml"
+        val bytes = runCatching {
+            contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        }.getOrNull() ?: return
+        readerViewModel.importFileBytes(fileName, bytes)
+    }
+
+    private fun queryDisplayName(uri: Uri): String? {
+        return contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
     }
 }

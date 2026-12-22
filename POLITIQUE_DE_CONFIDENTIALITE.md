@@ -10,7 +10,7 @@ L'Application applique un principe strict de **minimisation des données et de f
 
 ## 1. Données traitées localement sur votre appareil
 
-* **Partitions, Playlists (Setlists) et réglages de répétition :** Les fichiers importés (MusicXML, MuseScore `.mscz/.mscx`, Guitar Pro, paquets `.ostina`), vos banques sonores personnelles (`.sf2`), vos playlists, vos groupes, votre carnet local d'amis de confiance et vos réglages (mixage, Focus, transposition, boucles, thème, langue) sont stockés **exclusivement en local** dans l'espace privé de l'Application (stockage interne, AndroidX Room & DataStore).
+* **Partitions, Playlists (Setlists) et réglages de répétition :** Les fichiers importés (MusicXML, MuseScore `.mscz/.mscx`, paquets `.ostina`), vos banques sonores personnelles (`.sf2`), vos playlists, vos groupes, votre carnet local d'amis de confiance et vos réglages (mixage, Focus, transposition, boucles, thème, langue) sont stockés **exclusivement en local** dans l'espace privé de l'Application (stockage interne, AndroidX Room & DataStore).
 * **Accès aux fichiers (SAF) :** L'Application n'accède qu'aux fichiers explicitement sélectionnés par vous via le sélecteur système Android (Storage Access Framework) ou ouverts via « Ouvrir avec Ostina ». Elle ne scanne jamais votre stockage sans action explicite.
 
 ---

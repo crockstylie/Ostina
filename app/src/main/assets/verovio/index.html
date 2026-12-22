@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>Ostina Verovio Engine</title>
+<style>
+  :root {
+    --bg: #FAFBF8;
+    --ink: #111317;
+    --accent: #B4E619;
+    --measure-hl: rgba(180, 230, 25, 0.16);
+  }
+  body.theme-night {
+    --bg: #0B0D10;
+    --ink: #F0F2F5;
+    --accent: #B4E619;
+    --measure-hl: rgba(180, 230, 25, 0.18);
+  }
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    overflow-x: hidden;
+    overflow-y: auto;
+    font-family: sans-serif;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+  #score-root {
+    position: relative;
+    width: 100%;
+    padding: 8px 4px 120px 4px;
+  }
+  .verovio-page {
+    position: relative;
+    width: 100%;
+    margin-bottom: 12px;
+  }
+  .verovio-page svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    color: var(--ink);
+  }
+  /* Force SMuFL glyphs and notation strokes to follow theme ink instantly */
+  .verovio-page svg .definition-scale,
+  .verovio-page svg g.page-margin,
+  .verovio-page svg path,
+  .verovio-page svg rect,
+  .verovio-page svg polygon,
+  .verovio-page svg text,
+  .verovio-page svg use {
+    fill: var(--ink);
+  }
+  .verovio-page svg path[stroke],
+  .verovio-page svg line,
+  .verovio-page svg polyline {
+    stroke: var(--ink);
+  }
+  .verovio-page svg g.measure {
+    cursor: pointer;
+  }
+  #measure-highlight {
+    position: absolute;
+    pointer-events: none;
+    background: var(--measure-hl);
+    border-radius: 0;
+    opacity: 0;
+    left: 0;
+    top: 0;
+    width: 1px;
+    height: 1px;
+    transform-origin: 0 0;
+    will-change: transform, opacity;
+    z-index: 2;
+  }
+  #cursor-line {
+    position: absolute;
+    pointer-events: none;
+    background: var(--accent);
+    border-radius: 0;
+    width: 3px;
+    height: 1px;
+    left: 0;
+    top: 0;
+    opacity: 0;
+    transform-origin: 0 0;
+    will-change: transform, opacity;
+    z-index: 3;
+  }
+  #status {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink);
+    opacity: 0.7;
+    font-size: 14px;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body class="theme-paper">
+  <div id="status">Loading Verovio...</div>
+  <div id="score-root">
+    <div id="measure-highlight"></div>
+    <div id="cursor-line"></div>
+    <div id="pages"></div>
+  </div>
+
+<script src="verovio-toolkit-wasm.js"></script>
+<script>
+(function () {
+  var toolkit = null;
+  var pendingRequest = null;
+  var pageCount = 0;
+  var pageElements = [];
+  var pageGeomCache = {};       // pageNum -> { measures: {id:{left,top,width,height}}, elements: {id:{x,top,height}} }
+  var pageOffsetTop = [];       // 1-based offsetTop relative to #score-root
+  var pageOffsetLeft = [];      // 1-based offsetLeft relative to #score-root
+  var cursorEvents = [];        // sorted note/rest/measure events from renderToTimemap()
+  var measureIndexToId = [];
+  var measureIdToIndex = {};
+  var measurePageMap = [];
+  var measureStartTimeById = {};
+  var timemapDurationMs = 0;
+
+  var pageObserver = null;
+  var activePageNum = 1;
+  var userScrollPauseUntil = 0;
+  var currentZoom = 1.0;
+  var lastXml = null;
+  var lastTheme = "PAPER";
+  var estimatedPageHeightPx = 700;
+
+  // Cached cursor/highlight state to avoid redundant DOM writes & reflows
+  var lastHighlightMeasureId = "";
+  var lastScrolledSystemY = -1;
+  var lastDiag = {
+    timemapDurationMs: 0,
+    matchedEntryIndex: -1,
+    measureId: "",
+    cursorX: 0,
+    cursorY: 0
+  };
+
+  var statusEl = document.getElementById("status");
+  var pagesEl = document.getElementById("pages");
+  var rootEl = document.getElementById("score-root");
+  var hlEl = document.getElementById("measure-highlight");
+  var cursorEl = document.getElementById("cursor-line");
+
+  function stripRendSuffix(id) {
+    return id ? String(id).replace(/-rend\d+$/, "") : "";
+  }
+
+  function notifyUserScroll() {
+    userScrollPauseUntil = Date.now() + 2500;
+  }
+  window.addEventListener("touchstart", notifyUserScroll, { passive: true });
+  window.addEventListener("touchmove", notifyUserScroll, { passive: true });
+  window.addEventListener("wheel", notifyUserScroll, { passive: true });
+  window.addEventListener("resize", function () {
+    refreshPageOffsets();
+  }, { passive: true });
+
+  function decodeBase64Utf8(b64) {
+    var bin = atob(b64);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    return new TextDecoder("utf-8").decode(bytes);
+  }
+
+  function applyThemeCss(sheetTheme) {
+    lastTheme = sheetTheme;
+    if (sheetTheme === "NIGHT") {
+      document.body.classList.remove("theme-paper");
+      document.body.classList.add("theme-night");
+    } else {
+      document.body.classList.remove("theme-night");
+      document.body.classList.add("theme-paper");
+    }
+  }
+
+  function refreshPageOffsets() {
+    for (var p = 1; p <= pageCount; p++) {
+      var el = pageElements[p - 1];
+      if (!el) continue;
+      // offsetTop/offsetLeft relative to #score-root are 100% independent of window.scrollY
+      pageOffsetTop[p] = el.offsetTop;
+      pageOffsetLeft[p] = el.offsetLeft;
+    }
+  }
+
+  function cachePageGeometry(pageNum, pageEl) {
+    var pageRect = pageEl.getBoundingClientRect();
+    var measures = {};
+    var elements = {};
+
+    var measureNodes = pageEl.querySelectorAll("g.measure[id]");
+    for (var i = 0; i < measureNodes.length; i++) {
+      var mNode = measureNodes[i];
+      var mId = stripRendSuffix(mNode.getAttribute("id"));
+      var mr = mNode.getBoundingClientRect();
+      if (mId && mr.width > 0 && mr.height > 0) {
+        measures[mId] = {
+          left: mr.left - pageRect.left,
+          top: mr.top - pageRect.top,
+          width: mr.width,
+          height: mr.height
+        };
+      }
+    }
+
+    var noteNodes = pageEl.querySelectorAll("g.note[id], g.rest[id]");
+    for (var j = 0; j < noteNodes.length; j++) {
+      var nNode = noteNodes[j];
+      var nId = stripRendSuffix(nNode.getAttribute("id"));
+      var nr = nNode.getBoundingClientRect();
+      if (nId && nr.width > 0 && nr.height > 0) {
+        elements[nId] = {
+          x: (nr.left - pageRect.left) + Math.min(nr.width * 0.35, 8),
+          top: nr.top - pageRect.top,
+          height: nr.height
+        };
+      }
+    }
+
+    pageGeomCache[pageNum] = { measures: measures, elements: elements };
+  }
+
+  function bindMeasureClicks(pageEl, fallbackStartIdx) {
+    var nodes = pageEl.querySelectorAll("g.measure");
+    for (var i = 0; i < nodes.length; i++) {
+      var node = nodes[i];
+      var id = stripRendSuffix(node.getAttribute("id") || "");
+      var resolvedIdx = (id && Object.prototype.hasOwnProperty.call(measureIdToIndex, id))
+        ? measureIdToIndex[id]
+        : (fallbackStartIdx + i);
+      (function (idx) {
+        node.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          if (window.OstinaBridge && window.OstinaBridge.onMeasureTapped) {
+            window.OstinaBridge.onMeasureTapped(idx);
+          }
+        });
+      })(resolvedIdx);
+    }
+  }
+
+  function ensurePageRendered(pageNum) {
+    if (!toolkit || pageNum < 1 || pageNum > pageCount) return null;
+    var pageEl = pageElements[pageNum - 1];
+    if (!pageEl) return null;
+    if (pageEl.dataset.rendered === "1") return pageEl;
+
+    var svg = toolkit.renderToSVG(pageNum);
+    pageEl.innerHTML = svg;
+    pageEl.dataset.rendered = "1";
+
+    var measuredH = pageEl.getBoundingClientRect().height;
+    if (measuredH > 20) {
+      pageEl.style.minHeight = Math.ceil(measuredH) + "px";
+      estimatedPageHeightPx = Math.max(estimatedPageHeightPx, Math.ceil(measuredH));
+    }
+
+    cachePageGeometry(pageNum, pageEl);
+    refreshPageOffsets();
+
+    var fallbackStart = 0;
+    for (var i = 0; i < measurePageMap.length; i++) {
+      if (measurePageMap[i] === pageNum) {
+        fallbackStart = i;
+        break;
+      }
+    }
+    bindMeasureClicks(pageEl, fallbackStart);
+    return pageEl;
+  }
+
+  function evictDistantPages(centerPage) {
+    if (pageCount <= 12) return;
+    var changed = false;
+    for (var p = 1; p <= pageCount; p++) {
+      if (Math.abs(p - centerPage) > 8) {
+        var el = pageElements[p - 1];
+        if (el && el.dataset.rendered === "1") {
+          var h = el.getBoundingClientRect().height;
+          if (h > 20) el.style.minHeight = Math.ceil(h) + "px";
+          el.innerHTML = "";
+          el.dataset.rendered = "0";
+          delete pageGeomCache[p];
+          changed = true;
+        }
+      }
+    }
+    if (changed) {
+      refreshPageOffsets();
+    }
+  }
+
+  function resolveEventPosition(ev) {
+    var pageNum = ev.pageNum || 1;
+    var geom = pageGeomCache[pageNum];
+    if (!geom) return null;
+    var pTop = pageOffsetTop[pageNum] || 0;
+    var pLeft = pageOffsetLeft[pageNum] || 0;
+    var mBox = ev.measureId ? geom.measures[ev.measureId] : null;
+
+    var xSum = 0;
+    var xCount = 0;
+    var minX = Infinity;
+    for (var k = 0; k < ev.noteIds.length; k++) {
+      var nGeom = geom.elements[ev.noteIds[k]];
+      if (nGeom) {
+        xSum += nGeom.x;
+        if (nGeom.x < minX) minX = nGeom.x;
+        xCount++;
+      }
+    }
+
+    var localX;
+    if (xCount > 0) {
+      localX = minX;
+    } else if (mBox) {
+      localX = mBox.left + 8;
+    } else {
+      return null;
+    }
+
+    var localTop;
+    var height;
+    if (mBox) {
+      localTop = mBox.top;
+      height = mBox.height;
+    } else {
+      var firstEl = ev.noteIds.length > 0 ? geom.elements[ev.noteIds[0]] : null;
+      if (!firstEl) return null;
+      localTop = firstEl.top - 12;
+      height = Math.max(24, firstEl.height + 24);
+    }
+
+    return {
+      pageNum: pageNum,
+      x: pLeft + localX,
+      y: pTop + localTop,
+      height: Math.max(12, height),
+      measureBox: mBox ? {
+        left: pLeft + mBox.left,
+        top: pTop + mBox.top,
+        width: Math.max(4, mBox.width),
+        height: Math.max(12, mBox.height)
+      } : null
+    };
+  }
+
+  function findCursorEventIndex(timeMs) {
+    var n = cursorEvents.length;
+    if (n === 0) return -1;
+    var lo = 0;
+    var hi = n - 1;
+    var ans = 0;
+    while (lo <= hi) {
+      var mid = (lo + hi) >>> 1;
+      if (cursorEvents[mid].tstamp <= timeMs) {
+        ans = mid;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    return ans;
+  }
+
+  function teardownObserver() {
+    if (pageObserver) {
+      pageObserver.disconnect();
+      pageObserver = null;
+    }
+  }
+
+  function doRender(musicXml, sheetTheme, zoomScale) {
+    if (!toolkit) return;
+    lastXml = musicXml;
+    currentZoom = zoomScale || 1.0;
+    applyThemeCss(sheetTheme);
+    teardownObserver();
+    statusEl.style.display = "flex";
+    statusEl.textContent = "Engraving score...";
+
+    try {
+      var viewportWidth = Math.max(320, window.innerWidth || 400);
+      var viewportHeight = Math.max(480, window.innerHeight || 720);
+      var scale = Math.round(Math.max(22, Math.min(72, 36 * currentZoom)));
+      var pageWidthVerovio = Math.round((viewportWidth * 100) / scale);
+      var pageHeightVerovio = Math.round((viewportHeight * 1.35 * 100) / scale);
+      estimatedPageHeightPx = Math.round(viewportHeight * 1.15);
+
+      toolkit.setOptions({
+        pageWidth: pageWidthVerovio,
+        pageHeight: pageHeightVerovio,
+        scale: scale,
+        adjustPageHeight: true,
+        breaks: "auto",
+        header: "auto",
+        footer: "none",
+        svgViewBox: true,
+        condense: "none",
+        mnumInterval: 1,
+        font: "Bravura",
+        pageMarginTop: 20,
+        pageMarginBottom: 40,
+        pageMarginLeft: 20,
+        pageMarginRight: 20
+      });
+
+      var ok = toolkit.loadData(musicXml);
+      if (!ok) {
+        statusEl.textContent = "Verovio could not parse score";
+        if (window.OstinaBridge && window.OstinaBridge.onRenderError) {
+          window.OstinaBridge.onRenderError("Verovio loadData returned false");
+        }
+        return;
+      }
+
+      pageCount = toolkit.getPageCount();
+      activePageNum = 1;
+      pageGeomCache = {};
+      pageOffsetTop = new Array(pageCount + 1);
+      pageOffsetLeft = new Array(pageCount + 1);
+      lastHighlightMeasureId = "";
+      lastScrolledSystemY = -1;
+
+      // Extract MIDI & Timemap ONCE from the same Verovio instance (guaranteed zero desync)
+      var midiBase64 = toolkit.renderToMIDI();
+      var timemap = toolkit.renderToTimemap({ includeMeasures: true, includeRests: true }) || [];
+
+      timemapDurationMs = 0;
+      if (timemap.length > 0) {
+        timemapDurationMs = Math.round(Number(timemap[timemap.length - 1].tstamp) || 0);
+      }
+
+      // Build note-by-note cursorEvents + measure index mapping
+      cursorEvents = [];
+      measureIndexToId = [];
+      measureIdToIndex = {};
+      measurePageMap = [];
+      measureStartTimeById = {};
+      var currentMeasureId = "";
+      var currentMeasureIdx = -1;
+
+      for (var t = 0; t < timemap.length; t++) {
+        var entry = timemap[t];
+        if (!entry) continue;
+        var tstamp = Number(entry.tstamp) || 0;
+        if (tstamp > timemapDurationMs) timemapDurationMs = Math.round(tstamp);
+
+        if (entry.measureOn) {
+          var baseMeasureId = stripRendSuffix(entry.measureOn);
+          currentMeasureId = baseMeasureId;
+          currentMeasureIdx = measureIndexToId.length;
+          measureIndexToId.push(baseMeasureId);
+          if (!Object.prototype.hasOwnProperty.call(measureIdToIndex, baseMeasureId)) {
+            measureIdToIndex[baseMeasureId] = currentMeasureIdx;
+            measureStartTimeById[baseMeasureId] = tstamp;
+          }
+          var mp = toolkit.getPageWithElement(baseMeasureId);
+          if (!mp || mp < 1 || mp > pageCount) mp = 1;
+          measurePageMap.push(mp);
+        }
+
+        var rawIds = (entry.on && entry.on.length > 0)
+          ? entry.on
+          : ((entry.restsOn && entry.restsOn.length > 0) ? entry.restsOn : null);
+
+        if (rawIds || entry.measureOn) {
+          var noteIds = [];
+          if (rawIds) {
+            for (var r = 0; r < rawIds.length; r++) {
+              var nid = stripRendSuffix(rawIds[r]);
+              if (nid) noteIds.push(nid);
+            }
+          }
+          var lookupId = (noteIds.length > 0) ? noteIds[0] : currentMeasureId;
+          var pNum = lookupId ? toolkit.getPageWithElement(lookupId) : 1;
+          if (!pNum || pNum < 1 || pNum > pageCount) {
+            pNum = (currentMeasureIdx >= 0 && measurePageMap[currentMeasureIdx])
+              ? measurePageMap[currentMeasureIdx]
+              : 1;
+          }
+          cursorEvents.push({
+            tstamp: tstamp,
+            measureId: currentMeasureId,
+            measureIndex: Math.max(0, currentMeasureIdx),
+            noteIds: noteIds,
+            pageNum: pNum
+          });
+        }
+      }
+
+      lastDiag = {
+        timemapDurationMs: timemapDurationMs,
+        matchedEntryIndex: -1,
+        measureId: "",
+        cursorX: 0,
+        cursorY: 0
+      };
+
+      // Build lightweight page placeholders
+      pagesEl.innerHTML = "";
+      pageElements = [];
+      var frag = document.createDocumentFragment();
+      for (var p = 1; p <= pageCount; p++) {
+        var div = document.createElement("div");
+        div.className = "verovio-page";
+        div.dataset.page = String(p);
+        div.dataset.rendered = "0";
+        div.style.minHeight = estimatedPageHeightPx + "px";
+        pageElements.push(div);
+        frag.appendChild(div);
+      }
+      pagesEl.appendChild(frag);
+      refreshPageOffsets();
+
+      var initialPages = Math.min(2, pageCount);
+      for (var ip = 1; ip <= initialPages; ip++) {
+        ensurePageRendered(ip);
+      }
+
+      if (typeof IntersectionObserver !== "undefined") {
+        pageObserver = new IntersectionObserver(function (entries) {
+          for (var i = 0; i < entries.length; i++) {
+            if (entries[i].isIntersecting) {
+              var pn = parseInt(entries[i].target.dataset.page || "1", 10);
+              ensurePageRendered(pn);
+              evictDistantPages(pn);
+            }
+          }
+        }, { rootMargin: "900px 0px" });
+        for (var op = 0; op < pageElements.length; op++) {
+          pageObserver.observe(pageElements[op]);
+        }
+      }
+
+      statusEl.style.display = "none";
+      cursorEl.style.opacity = "0";
+      hlEl.style.opacity = "0";
+
+      if (window.OstinaBridge && window.OstinaBridge.onScoreRendered) {
+        window.OstinaBridge.onScoreRendered(
+          midiBase64 || "",
+          JSON.stringify(timemap),
+          "[]"
+        );
+      }
+    } catch (err) {
+      statusEl.textContent = "Error: " + (err && err.message ? err.message : err);
+      if (window.OstinaBridge && window.OstinaBridge.onRenderError) {
+        window.OstinaBridge.onRenderError(String(err && err.message ? err.message : err));
+      }
+    }
+  }
+
+  function initVerovio() {
+    try {
+      toolkit = new window.verovio.toolkit();
+      statusEl.textContent = "Ready";
+      if (pendingRequest) {
+        var req = pendingRequest;
+        pendingRequest = null;
+        doRender(req.xml, req.theme, req.zoom);
+      }
+      if (window.OstinaBridge && window.OstinaBridge.onEngineReady) {
+        window.OstinaBridge.onEngineReady();
+      }
+    } catch (err) {
+      statusEl.textContent = "Init failed: " + err;
+    }
+  }
+
+  window.OstinaVerovio = {
+    renderMusicXml: function (musicXmlBase64, sheetTheme, zoomScale) {
+      var xml = decodeBase64Utf8(musicXmlBase64);
+      if (!toolkit) {
+        pendingRequest = { xml: xml, theme: sheetTheme, zoom: zoomScale };
+        return;
+      }
+      doRender(xml, sheetTheme, zoomScale);
+    },
+    setTheme: function (sheetTheme) {
+      applyThemeCss(sheetTheme);
+    },
+    setZoom: function (zoomScale) {
+      if (lastXml && Math.abs((zoomScale || 1.0) - currentZoom) > 0.02) {
+        doRender(lastXml, lastTheme, zoomScale);
+      }
+    },
+    /** Note-by-note cursor placement synced on Verovio renderToTimemap() with zero DOM reflow. */
+    syncTime: function (timeMs, autoScroll) {
+      var idx = findCursorEventIndex(timeMs);
+      if (idx < 0) {
+        cursorEl.style.opacity = "0";
+        hlEl.style.opacity = "0";
+        return;
+      }
+
+      var ev = cursorEvents[idx];
+      activePageNum = ev.pageNum;
+      ensurePageRendered(ev.pageNum);
+      if (ev.pageNum + 1 <= pageCount) {
+        ensurePageRendered(ev.pageNum + 1);
+      }
+      evictDistantPages(ev.pageNum);
+
+      var pos0 = resolveEventPosition(ev);
+      if (!pos0) return;
+
+      var x = pos0.x;
+      var y = pos0.y;
+      var h = pos0.height;
+
+      // Interpolate smoothly toward next note on the same page & same system line
+      if (idx + 1 < cursorEvents.length) {
+        var evNext = cursorEvents[idx + 1];
+        var spanMs = Math.max(1, evNext.tstamp - ev.tstamp);
+        var frac = Math.max(0, Math.min(1, (timeMs - ev.tstamp) / spanMs));
+        if (evNext.pageNum === ev.pageNum) {
+          var pos1 = resolveEventPosition(evNext);
+          if (pos1 && Math.abs(pos1.y - pos0.y) < 16 && pos1.x >= pos0.x) {
+            x = pos0.x + (pos1.x - pos0.x) * frac;
+          } else if (pos0.measureBox) {
+            var mRight = pos0.measureBox.left + pos0.measureBox.width - 4;
+            x = pos0.x + Math.max(0, mRight - pos0.x) * frac * 0.85;
+          }
+        } else if (pos0.measureBox) {
+          var mEnd = pos0.measureBox.left + pos0.measureBox.width - 4;
+          x = pos0.x + Math.max(0, mEnd - pos0.x) * frac * 0.85;
+        }
+      }
+
+      // GPU-composited transforms only (zero layout/reflow)
+      cursorEl.style.transform =
+        "translate3d(" + x.toFixed(1) + "px, " + (y - 4).toFixed(1) + "px, 0) scaleY(" + (h + 8).toFixed(1) + ")";
+      cursorEl.style.opacity = "1";
+
+      if (ev.measureId !== lastHighlightMeasureId && pos0.measureBox) {
+        lastHighlightMeasureId = ev.measureId;
+        var mb = pos0.measureBox;
+        hlEl.style.transform =
+          "translate3d(" + mb.left.toFixed(1) + "px, " + mb.top.toFixed(1) + "px, 0) scale(" + mb.width.toFixed(1) + ", " + mb.height.toFixed(1) + ")";
+        hlEl.style.opacity = "1";
+      }
+
+      lastDiag.timemapDurationMs = timemapDurationMs;
+      lastDiag.matchedEntryIndex = idx;
+      lastDiag.measureId = ev.measureId;
+      lastDiag.cursorX = Math.round(x);
+      lastDiag.cursorY = Math.round(y);
+
+      if (autoScroll && Date.now() >= userScrollPauseUntil && Math.abs(y - lastScrolledSystemY) > 16) {
+        lastScrolledSystemY = y;
+        var targetY = Math.max(0, y - window.innerHeight * 0.22);
+        var currentY = window.scrollY || window.pageYOffset || 0;
+        if (Math.abs(targetY - currentY) > 24) {
+          window.scrollTo({ top: targetY, behavior: "smooth" });
+        }
+      }
+    },
+    getSyncDiag: function () {
+      return JSON.stringify(lastDiag);
+    },
+    scrollToMeasure: function (measureIndex, smooth) {
+      if (measureIndex < 0 || measureIndex >= measureIndexToId.length) return;
+      var mId = measureIndexToId[measureIndex];
+      var t = measureStartTimeById[mId];
+      if (typeof t === "number") {
+        window.OstinaVerovio.syncTime(t, true);
+      }
+    },
+    hideCursor: function () {
+      cursorEl.style.opacity = "0";
+      hlEl.style.opacity = "0";
+      lastHighlightMeasureId = "";
+      lastScrolledSystemY = -1;
+    }
+  };
+
+  if (window.verovio && window.verovio.module) {
+    if (window.verovio.module.calledRun) {
+      initVerovio();
+    } else {
+      window.verovio.module.onRuntimeInitialized = initVerovio;
+    }
+  } else {
+    statusEl.textContent = "Verovio bundle missing";
+  }
+})();
+</script>
+</body>
+</html>

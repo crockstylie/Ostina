@@ -4,7 +4,7 @@
 > 1. Import MusicXML & convertisseur MuseScore (`.mscz` / `.mscx` v3 & v4)
 > 2. Catalogue organologique (`InstrumentCatalog`), Transposition & Contrôle de Tessiture
 > 3. Mixer acoustique logarithmique & Focus 1 clic ($1/\sqrt{N}$)
-> 4. Contrat `ScoreViewportEngine` / `ScoreAudioEngine` (V1 AlphaTab + AlphaSynth, V2 Verovio + `tsf.h`)
+> 4. Contrat `ScoreViewportEngine` / `ScoreAudioEngine` (**Verovio** SVG SMuFL + `timemap` 100 % offline & **TinySoundFont `tsf.h` + `tml.h` + AAudio C/C++ aligné 16 Ko**)
 > 5. Paquets portables `.ostina` & Protocole Social Hors-Ligne Nearby (`P2P_STAR`)
 
 ---
@@ -19,7 +19,6 @@
 | `.mxl` | Archive ZIP MusicXML compressée | Lecture de `META-INF/container.xml` → extraction `.musicxml` → parse `ScoreDocument` |
 | `.mscx` | Projet XML MuseScore non compressé (v3 & v4) | Parseur `MuseScoreParser` (Kotlin pur) → `ScoreDocument` → export MusicXML canonique |
 | `.mscz` | Archive ZIP MuseScore (v3 & v4) | Extraction du fichier `*.mscx` interne → `MuseScoreParser` → `ScoreDocument` → MusicXML canonique |
-| `.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp` | Guitar Pro (bonus natif AlphaTab) | Stockage direct + lecture métadonnées/pistes via adaptateur AlphaTab |
 | `.ostina` | Paquet portable Ostina (ZIP) | Extraction de la partition + restauration `PracticePreset` (mix, focus, boucles, transposition) |
 
 ### 1.2. Spécificités Critiques du Convertisseur MuseScore (`MuseScoreParser.kt`)
@@ -151,47 +150,69 @@ En audio multi-pistes, $N$ sources non corrélées de même niveau somment leur 
 
 ```kotlin
 interface ScoreViewportEngine {
+    val renderRequest: StateFlow<ScoreRenderRequest>
     val layoutReady: StateFlow<Boolean>
     val measureBounds: StateFlow<List<MeasureHitBox>>
     fun loadMusicXml(xml: String, displayOptions: ScoreDisplayOptions)
-    fun loadRawFile(bytes: ByteArray, extension: String, displayOptions: ScoreDisplayOptions)
     fun setTheme(sheetTheme: SheetThemeMode, accentArgb: Int)
     fun setZoom(scale: Float)
     fun setHighlightedLoop(range: LoopRange?)
     fun scrollToMeasure(measureIndex: Int, smooth: Boolean = true)
     fun updateCursorTick(tick: Long)
+    fun markLayoutReady(bounds: List<MeasureHitBox> = emptyList())
 }
 
 interface ScoreAudioEngine {
-    /** Horloge maître sample-accurate lue à 60 fps par Compose sans bloquer l'audio. */
+    /** Horloge maître sample-accurate en ticks MIDI lue à 60 fps sans bloquer l'audio. */
     val currentTickAtomic: AtomicLong
+    /** Horloge maître sample-accurate en millisecondes (synchronisation directe timemap Verovio). */
+    val currentTimeMsAtomic: AtomicLong
     val playbackState: StateFlow<PlaybackStatus>
     val durationTicks: StateFlow<Long>
     fun loadSoundFont(sf2Bytes: ByteArray): Result<Unit>
+    fun loadMidi(midiBytes: ByteArray): Result<Unit>
     fun play()
     fun pause()
     fun stop()
     fun seekToTick(tick: Long)
+    fun seekToTimeMs(timeMs: Long)
     fun setTempoRatio(ratio: Float) // 0.25f .. 2.00f sans changement de hauteur
     fun setMetronomeVolume(volume01: Float)
     fun setCountInBars(bars: Int) // 0, 1 ou 2
     fun setLoopTicks(startTick: Long?, endTick: Long?)
+    /** Convention strictement 0-based : clé = trackIndex musicale [0, trackCount - 1]. */
     fun applyTrackGains(effectiveGains: Map<Int, TrackAudioCommand>)
     fun release()
 }
 ```
 
-### 4.2. Implémentation V1 (AlphaTab + AlphaSynth) & Stratégie SoundFont
+### 4.2. Implémentation V1 Gravure & Synchro : `VerovioViewportEngine` (100 % Offline)
 
-- **Dépendance** : `net.alphatab:alphaTab-android` (Maven Central, Kotlin/JVM pur, zéro C++/NDK).
-- **SoundFont par défaut** : embarquer une `.sf2` General MIDI libre légère (~3 à 6 Mo, ex. `TimGM6mb.sf2` ou équivalent libre vérifié licence) dans `app/src/main/assets/soundfonts/default_gm.sf2` → fonctionnement 100 % offline dès le premier lancement et APK < 15 Mo.
-- **Import `.sf2` utilisateur (V1)** : sélecteur SAF (`*/*` filtré sur extension `.sf2` + vérification en-tête RIFF `RIFF....sfbk` dans les 12 premiers octets !), copie asynchrone sur `Dispatchers.IO` dans `context.filesDir/soundfonts/`, sélection dans `SettingsScreen` et réinitialisation 1 clic vers la SoundFont embarquée.
+- **Moteur** : **Verovio `6.5.0`** (licence **LGPLv3**, compatible GNU GPLv3 — référence open-source RISM pour la notation classique, piano double portée, polyphonie multi-voix `<backup>`/`<forward>`, musique ancienne et ensembles).
+- **Exécution 100 % hors-ligne sans `.so` tiers non aligné** : bundle officiel `verovio-toolkit-wasm.js` + polices SMuFL (*Bravura* / *Leipzig*) embarqués localement dans `app/src/main/assets/verovio/` et servis via `androidx.webkit:webkit:1.18.0` (`WebViewAssetLoader` sur `https://appassets.androidplatform.net/assets/verovio/...`), **sans aucune permission `INTERNET`** (`webView.settings.blockNetworkLoads = true`).
+- **Pipeline unique Gravure + MIDI + Timemap + Pagination Progressive (zéro désynchro, gros conducteurs fluides)** :
+  1. `tk.loadData(musicXml)` avec hauteur de page réaliste (`pageHeight ≈ viewportHeight * 1.35`, `adjustPageHeight = true`, `breaks = "auto"`).
+  2. Extraction **unique** du flux MIDI exact (`tk.renderToMIDI()` décodé Base64 → `ByteArray`) envoyé à `TsfNativeAudioEngine.loadMidi(midiBytes)` et de la `timemap` (`tk.renderToTimemap({ includeMeasures: true, includeRests: true })`) + table `measurePageMap[measureIndex] = tk.getPageWithElement(measureOn)` (zéro DOM requis).
+  3. **Pagination progressive fenêtrée (`IntersectionObserver`)** : création de placeholders légers `data-page="1..pageCount"`, rendu immédiat des pages `1..2`, rendu paresseux (`rootMargin: "900px 0px"`) à l'approche du viewport, et éviction des pages éloignées (`|p - activePage| > 8` au-delà de 12 pages) en figeant leur `minHeight` réelle pour zéro saut de scroll.
+  4. Bascule **Papier classique (`#FAFBF8` / encre `#111317`)** ↔ **Nuit Obsidienne (`#0B0D10` / encre `#F0F2F5`)** instantanée en CSS sans re-parser ni regénérer le MIDI.
+  5. Curseur Limetine `#B4E619` interpolé à 60 fps en recherche binaire `O(log M)` sur `currentTimeMsAtomic.get()`, auto-scroll anticipé (pause de 2,5 s sur scroll manuel) et **Tap-to-Seek** sur n'importe quelle mesure.
 
-### 4.3. Chemin de Migration V2 (Verovio + TinySoundFont `tsf.h`)
+### 4.3. Implémentation V1 Audio Temps Réel C/C++ : `TsfNativeAudioEngine` (Aligné 16 Ko)
 
-Si les limites de gravure d'AlphaTab sont atteintes sur des répertoires complexes (polyphonie dense, reprises complexes, notation ancienne), la V2 n'implique qu'un nouveau dossier `data/engine/verovio/` :
-1. `VerovioViewportEngine` : compilation NDK de Verovio (LGPLv3) produisant SVG + `renderToTimemap()`, rendu avec police SMuFL *Leipzig*/*Bravura* et mapping direct vers `List<MeasureHitBox>`.
-2. `TinySoundFontAudioEngine` : `tsf.h` (MIT) + `AudioTrack` en mode streaming `512` échantillons à `48 kHz` (`10,67 ms/bloc`) + métronome PCM Kotlin + limiteur doux `tanh` en sortie master, exposant le même `AtomicLong currentTickAtomic`.
+- **Stack C/C++17 NDK r28c (`28.2.13676358`) / CMake `3.31.6` (`app/src/main/cpp/`, `libostina_audio.so`)** :
+  - **TinySoundFont (`tsf.h`, MIT)** : synthèse SoundFont2 polyphonique en virgule flottante C natif (`-O3`, **sans `-ffast-math`** pour garantir la stabilité DSP IEEE-754), headroom `-15.0 dB`, plafond **`64` voix**.
+  - **TinyMidiLoader (`tml.h`, ZLIB)** + parseur SMF `MTrk` (`smf_track_parser.h`) : conserve l'indice `MTrk` et mappe **1 piste musicale → 1 canal virtuel `tsf.h`** (0-based jusqu'à `64` pistes, en ignorant `MTrk 0` méta/tempo sans notes pour éviter toute piste fantôme au Mixer Lot 2), supporte le **tempo temps réel (`0.25x .. 2.0x`)**, le `seekToTimeMs` instantané (`tsf_note_off_all` + rattrapage silencieux des `ProgramChange`/`CC`/`PitchBend`/`SetTempo`) et les **boucles A/B `sample-accurate`**.
+  - **Sortie AAudio native** (`<aaudio/AAudio.h>`, `minSdk = 29`) en mode `AAUDIO_PERFORMANCE_MODE_NONE`, `AAUDIO_SHARING_MODE_SHARED`, buffer `min(framesPerBurst * 4, capacity)` anti-XRuns, **démarrage/arrêt paresseux** (`play()` / `pause()` / `stop()` / `ON_STOP`), `AudioFocus` (`AUDIOFOCUS_GAIN`), `ACTION_AUDIO_BECOMING_NOISY` (casque débranché) et reconnexion auto sur `AAUDIO_ERROR_DISCONNECTED`.
+  - **DSP temps réel intégré au callback C++ (sous-blocs 64 frames, zéro alloc/mutex)** :
+    - `memset` systématique du buffer de sortie en entrée de callback, avancée stéréo exacte `framesWritten * 2`.
+    - Gains et panoramique par piste musicale 0-based lissés (`one-pole smoothing` ~5 ms anti-clic) pilotés par `MixerGainCalculator` (`Focus 1 clic` `-14 dB` + $1/\sqrt{N}$, `Mute`, `Solo`, `Pan`, `programOverride`).
+    - Métronome PCM synthétisé à l'échantillon près (clic aigu sur temps fort, clic doux sur temps faibles).
+    - **Soft-clipper transparent à seuil** : 100 % linéaire tant que `|x| <= 0.75f`, compression douce `tanhf` uniquement entre `0.75f` et `0.98f`.
+    - Horloge atomique sans verrou (`std::atomic<int64_t> currentTimeMs` & `currentTick`) + télémétrie légère hors thread audio **`OstinaAudioDiag`** (1×/sec : `maxPeakBeforeLimiter`, `activeVoices`, `xRunCount`).
+  - **Conformité Google Play 16 KB Page Size (`ADR-015`)** : `CMakeLists.txt` impose `target_link_options(ostina_audio PRIVATE "-Wl,-z,max-page-size=16384")`, vérifié via `llvm-readelf -l` sur toutes les ABIs (`0x4000`).
+- **Stratégie SoundFont hybride (`ADR-005`)** :
+  - Banque libre **`TimGM6mb.sf2`** (5,9 Mo, GPLv2) embarquée dans `app/src/main/assets/soundfonts/TimGM6mb.sf2`.
+  - Import SAF dès la V1 de n'importe quelle `.sf2` utilisateur (validation RIFF `RIFF....sfbk` sur `Dispatchers.IO`, copie dans `context.filesDir/soundfonts/`).
 
 ---
 
@@ -201,7 +222,7 @@ Si les limites de gravure d'AlphaTab sont atteintes sur des répertoires complex
 
 Une archive `.ostina` (extension enregistrée dans l'`AndroidManifest.xml` pour ouverture directe) contient :
 - `manifest.json` (`schemaVersion = 1`, `type = "SCORE" | "PLAYLIST"`, métadonnées titre/compositeur/groupe, `PracticePreset` JSON incluant mix, focus, tempo, transposition et boucles nommées).
-- `scores/<uuid>.musicxml` (ou format source `.mscz` / `.gp*` original conservé en parallèle).
+- `scores/<uuid>.musicxml` (ainsi que le format source `.mscz` original conservé en parallèle s'il existe).
 
 ### 5.2. Protocole Nearby Connections (`fr.antoinehory.ostina.nearby.v1`)
 

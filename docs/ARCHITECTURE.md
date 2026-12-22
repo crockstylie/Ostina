@@ -8,7 +8,7 @@
 
 - **Acteur** : Musicien (fanfare, ensemble médiéval, orchestre, conservatoire ou autodidacte) souhaitant importer ses partitions MusicXML / MuseScore, organiser ses setlists de répétition, isoler sa voix en 1 clic, adapter la tonalité à son instrument, boucler des passages difficiles et partager ses partitions en répétition sans dépendre d'Internet.
 - **Parcours 1 — Import & Bibliothèque (`LibraryScreen` & `PlaylistsScreen`)** :
-  1. Import via sélecteur Android (SAF) ou intention « Ouvrir avec Ostina » de fichiers `.musicxml`, `.xml`, `.mxl`, `.mscz`, `.mscx`, `.gp3/.gp4/.gp5/.gpx/.gp` ou paquets `.ostina`.
+  1. Import via sélecteur Android (SAF) ou intention « Ouvrir avec Ostina » de fichiers `.musicxml`, `.xml`, `.mxl`, `.mscz`, `.mscx` ou paquets `.ostina`.
   2. Le parseur domaine convertit les `.mscz/.mscx` (MuseScore 3 & 4) en `ScoreDocument` + MusicXML canonique stocké localement dans l'espace privé de l'app (avec journalisation douce d'éventuels `ImportWarning` sans crash).
   3. Classement par **Groupes / Tags** (*Fanfare*, *Médiéval*, *Perso*…), recherche instantanée et création de **Playlists / Setlists** ordonnées avec mode d'enchaînement pupitre.
 - **Parcours 2 — Répétition sur Pupitre (`ScoreReaderScreen`)** :
@@ -40,14 +40,14 @@ flowchart LR
     UI["Compose UI (7 écrans Obsidienne & Limetine)"] -->|UiEvent| VM["ViewModels (Library / Playlists / Reader / Nearby / Settings)"]
     VM -->|StateFlow<UiState>| UI
     VM <--> Domain["domain/ (Kotlin Pur : ScoreDocument, .mscz/MusicXML, Transposer, InstrumentCatalog, MixerGainCalculator, LoopController)"]
-    VM <--> Viewport["ScoreViewportEngine (Interface) ──▶ AlphaTabViewportEngine (V1)"]
-    VM <--> Audio["ScoreAudioEngine (Interface) ──▶ AlphaSynthAudioEngine (V1) [AtomicLong tick]"]
+    VM <--> Viewport["ScoreViewportEngine (Interface) ──▶ VerovioViewportEngine (SVG SMuFL + Timemap 100% Offline)"]
+    VM <--> Audio["ScoreAudioEngine (Interface) ──▶ TsfNativeAudioEngine (C/C++ tsf.h + tml.h + AAudio 16 KB)"]
     VM <--> Repo["OstinaRepository (Room SSOT + Stockage privé partitions & .sf2)"]
     VM <--> Prefs["UserPreferencesRepository (DataStore)"]
     VM <--> Nearby["NearbyTransport (Play Services Nearby P2P_STAR)"]
 ```
 
-> **Règle d'or (`ADR-002`)** : Le domaine Kotlin pur produit le **MusicXML canonique déjà transposé** et les **gains acoustiques déjà calculés**. `ScoreViewportEngine` et `ScoreAudioEngine` sont des adaptateurs interchangeables : **AlphaTab + AlphaSynth** en V1, remplaçables ou complétables par **Verovio (C++/JNI + SVG) + TinySoundFont (`tsf.h`) + `AudioTrack`** en V2 sans modifier le domaine ni les écrans.
+> **Règle d'or (`ADR-002` & `ADR-015`)** : Le domaine Kotlin pur produit le **MusicXML canonique déjà transposé** et les **gains acoustiques déjà calculés**. `VerovioViewportEngine` grave la partition en SVG vectoriel SMuFL 100 % hors-ligne **et** génère simultanément le flux MIDI standard (`renderToMIDI`) + la `timemap` exacte (`renderToTimemap`) transmis à `TsfNativeAudioEngine` (`tsf.h` + `tml.h` + `AAudio` C/C++ aligné 16 Ko), garantissant une synchronisation note-par-note mathématiquement indéréglable.
 
 ---
 
@@ -66,7 +66,6 @@ fr.antoinehory.ostina/
 │   │   ├── LoopRange.kt                  # Boucle A/B + configuration Boucle Progressive (startRatio, stepRatio, maxRatio, repeatsPerStep)
 │   │   └── ImportWarning.kt              # Avertissements non-bloquants lors du parsing .mscz / MusicXML
 │   ├── parser/
-│   │   ├── ScoreFormat.kt                # MUSIC_XML, MXL, MSCX, MSCZ, GUITAR_PRO, OSTINA_PACKAGE
 │   │   ├── MusicXmlParser.kt             # Parseur MusicXML (partwise & timewise) -> ScoreDocument
 │   │   ├── MusicXmlSerializer.kt         # Sérialiseur déterministe ScoreDocument -> MusicXML canonique (UTF-8)
 │   │   ├── MuseScoreParser.kt            # Convertisseur .mscx (MuseScore 3 & 4, table TPC complète) -> ScoreDocument
@@ -91,10 +90,13 @@ fr.antoinehory.ostina/
 │       └── OstinaPackageManifest.kt      # Schéma JSON portable des archives .ostina (partition + presets + setlist)
 ├── data/
 │   ├── engine/
-│   │   └── alphatab/
-│   │       ├── AlphaTabViewportEngine.kt # Implémentation V1 ScoreViewportEngine (wrapping AlphaTabView isolé)
-│   │       ├── AlphaSynthAudioEngine.kt  # Implémentation V1 ScoreAudioEngine (AlphaSynth + AtomicLong tick + SoundFont)
-│   │       └── SoundFontStorage.kt       # Gestion .sf2 embarquée par défaut + import SAF dans filesDir/soundfonts/
+│   │   ├── verovio/
+│   │   │   ├── VerovioViewportEngine.kt      # Implémentation V1 ScoreViewportEngine (SVG SMuFL + MIDI + Timemap)
+│   │   │   └── VerovioScoreHostView.kt       # Hôte isolé WebViewAssetLoader 100% offline + curseur Limetine 60 fps
+│   │   └── tsf/
+│   │       ├── TsfNativeAudioEngine.kt       # Implémentation V1 ScoreAudioEngine (horloge atomique + commandes mix/boucle)
+│   │       ├── TsfNativeBridge.kt            # Pont JNI minimal vers libostina_audio.so (aligné 16 Ko)
+│   │       └── SoundFontStorage.kt           # Gestion TimGM6mb.sf2 embarquée + import SAF dans filesDir/soundfonts/
 │   ├── storage/
 │   │   ├── ScoreFileStorage.kt           # Stockage privé des originaux, MusicXML canoniques et export/import .ostina
 │   │   └── ScoreImportPipeline.kt        # Orchestration SAF -> détection format -> parsing -> sauvegarde Room & disque
@@ -127,7 +129,7 @@ fr.antoinehory.ostina/
     ├── navigation/                       # OstinaNavHost (LIBRARY, PLAYLISTS, READER, NEARBY, SETTINGS, INFO)
     ├── library/                          # LibraryViewModel, LibraryRoute, LibraryScreen (recherche, filtres Groupes, import SAF, reprise rapide)
     ├── playlists/                        # PlaylistsViewModel, PlaylistsRoute, PlaylistsScreen (Setlists, drag/reorder, mode enchaînement pupitre)
-    ├── reader/                           # ScoreReaderViewModel, ScoreReaderRoute, ScoreReaderScreen + AlphaTabHostView (AndroidView isolé)
+    ├── reader/                           # ScoreReaderViewModel, ScoreReaderRoute, ScoreReaderScreen + VerovioScoreHostView (hôte SVG isolé)
     │   ├── MixerSheet.kt                 # BottomSheet Mixer : Focus 1 clic Limetine, Solo/Mute, faders dB, pan, programme MIDI
     │   ├── TransposeSheet.kt             # BottomSheet Transposition : ±12, Instrument Helper, clé, alerte tessiture & ±8va
     │   └── LoopBarOverlay.kt             # Contrôleur boucles A/B, repères sections, boucle progressive & boucles sauvegardées
@@ -155,18 +157,46 @@ app/src/test/java/fr/antoinehory/ostina/
 | :--- | :--- | :--- |
 | `AGENTS.md` | Point d'entrée IA, index documentaire, skills, stack et garde-fous | Actif |
 | `docs/ARCHITECTURE.md` | Architecture complète, 7 écrans, découplage moteurs, Nearby et cartographie | Actif |
-| `docs/MUSIC_ENGINES_SPEC.md` | Spécifications techniques parseurs, transposition, mixer dB/$1/\sqrt{N}$, AlphaTab & Nearby | Actif |
-| `docs/CODING_STANDARDS.md` | Standards Kotlin/Compose, audio `sample-accurate`, wrapping AlphaTab, batterie & R8 | Actif |
+| `docs/MUSIC_ENGINES_SPEC.md` | Spécifications techniques parseurs, transposition, mixer dB/$1/\sqrt{N}$, Verovio, `tsf.h` 16 Ko & Nearby | Actif |
+| `docs/CODING_STANDARDS.md` | Standards Kotlin/Compose/NDK, audio C++ `sample-accurate` 16 Ko, hôte Verovio, batterie & R8 | Actif |
 | `docs/ROADMAP.md` | Suivi d'avancement en 6 lots V1 (+ annexes V2/V3) | Actif |
-| `docs/DECISIONS.md` | Journal des décisions d'architecture (ADR-001 à ADR-014) | Actif |
+| `docs/DECISIONS.md` | Journal des décisions d'architecture (ADR-001 à ADR-015) | Actif |
 | `README.md` | Présentation générale, licence GPLv3 et commandes Gradle | Actif |
 | `CHANGELOG.md` | Historique des versions | Actif |
 | `PLAY_STORE.md` | Fiche Play Store 5 langues (`en`, `fr`, `de`, `es`, `pt`) | Actif |
 | `docs/play_store_assets/RELEASE_NOTES_PLAY_CONSOLE.txt` | Notes de version multi-locales Play Console (15 balises) | Actif |
 | `POLITIQUE_DE_CONFIDENTIALITE.md` | Politique de confidentialité officielle (100 % offline) | Actif |
-| `app/build.gradle.kts` | Configuration `:app` (`fr.antoinehory.ostina`, SDK 37, R8 global, KSP, Room, DataStore, AlphaTab, Nearby) | À initialiser (Lot 1) |
-| `gradle/libs.versions.toml` | Catalogue des dépendances Version Catalog | À initialiser (Lot 1) |
-| `app/src/main/keepRules/rules.keep` | Règles R8/ProGuard AGP 9 (`EdgeToEdge.enable`, Serialization, AlphaTab) | À créer (Lot 1) |
+| `app/build.gradle.kts` | Configuration `:app` (`fr.antoinehory.ostina`, SDK 37, R8 global, NDK/CMake 16 Ko, Coroutines, SplashScreen) | Actif (Lot 1) |
+| `gradle/libs.versions.toml` | Catalogue des dépendances Version Catalog | Actif (Lot 1) |
+| `app/src/main/keepRules/rules.keep` | Règles R8/ProGuard AGP 9 (`EdgeToEdge.enable*`, méthodes `native`, `domain.**`) | Actif (Lot 1) |
+| `app/src/main/assets/soundfonts/TimGM6mb.sf2` | SoundFont General MIDI libre embarquée (5,9 Mo, GPLv2) | Actif (Lot 1) |
+| `app/src/main/assets/verovio/verovio-toolkit-wasm.js` | Bundle officiel Verovio 6.5.0 WASM/SMuFL 100 % hors-ligne (LGPLv3) | Actif (Lot 1) |
+| `app/src/main/assets/verovio/index.html` | Hôte local Verovio SVG/MIDI/Timemap avec pagination progressive (`IntersectionObserver` / `getPageWithElement`) servi via `WebViewAssetLoader` (zéro réseau) | Actif (Lot 1) |
+| `app/src/main/cpp/CMakeLists.txt` | Build CMake C++17 NDK r28c (`-O3`, sans `-ffast-math`, `-Wl,-z,max-page-size=16384`) | Actif (Lot 1) |
+| `app/src/main/cpp/third_party/tsf.h` | TinySoundFont (MIT) — synthèse SoundFont2 temps réel | Actif (Lot 1) |
+| `app/src/main/cpp/third_party/tml.h` | TinyMidiLoader (ZLIB) — constantes et référence MIDI | Actif (Lot 1) |
+| `app/src/main/cpp/smf_track_parser.h` | Parseur SMF Type 0/1 C++17 : mapping 1 `MTrk` → 1 canal virtuel `tsf.h` (0-based, ignore `MTrk 0` méta-seul) | Actif (Lot 1) |
+| `app/src/main/cpp/ostina_audio_engine.h` | Moteur audio temps réel C++17 (`AAudio` paresseux + `tsf.h` 64 canaux virtuels + soft-clip transparent + télémétrie) | Actif (Lot 1) |
+| `app/src/main/cpp/ostina_audio_engine.cpp` | Callback temps réel (`-15 dB`, 64 voix, `0.75..0.98` soft-clip, `burst × 4`, reconnexion casque, horloge atomique) | Actif (Lot 1) |
+| `app/src/main/cpp/jni_bridge.cpp` | Pont JNI minimal `libostina_audio.so` → `TsfNativeBridge` (mix 0-based & `OstinaAudioDiag`) | Actif (Lot 1) |
+| `app/src/main/java/fr/antoinehory/ostina/data/engine/tsf/TsfNativeBridge.kt` | Déclarations JNI `external fun` isolées pour `libostina_audio.so` | Actif (Lot 1) |
+| `app/src/main/java/fr/antoinehory/ostina/data/engine/verovio/VerovioViewportEngine.kt` | Adaptateur viewport Verovio (`ScoreRenderRequest`, `MeasureHitBox`, `timemap` O(log M)) | Actif (Lot 1) |
+| `app/src/main/java/fr/antoinehory/ostina/data/engine/verovio/VerovioScoreHostView.kt` | Hôte Compose isolé Verovio SVG offline + curseur Limetine 60 fps + Tap-to-Seek | Actif (Lot 1) |
+| `app/src/main/java/fr/antoinehory/ostina/data/engine/tsf/TsfNativeAudioEngine.kt` | Adaptateur audio natif `tsf.h` + `AAudio` 16 Ko (`AudioFocus`, noisy receiver, `OstinaAudioDiag`, `TimGM6mb.sf2`) | Actif (Lot 1) |
+| `app/src/main/java/fr/antoinehory/ostina/OstinaApplication.kt` | Classe Application 100 % hors-ligne | Actif (Lot 1) |
+| `app/src/main/java/fr/antoinehory/ostina/MainActivity.kt` | Edge-to-Edge, SplashScreen, préchargement `TimGM6mb.sf2`, import SAF & Intent `VIEW` | Actif (Lot 1) |
+| `app/src/main/java/fr/antoinehory/ostina/ui/theme/OstinaTheme.kt` | Direction Artistique Obsidienne & Limetine (Sombre/Clair) | Actif (Lot 1) |
+| `app/src/main/java/fr/antoinehory/ostina/ui/theme/Type.kt` | Typographie OFL Plus Jakarta Sans (4 graisses + `tnum`) | Actif (Lot 1) |
+| `app/src/main/java/fr/antoinehory/ostina/domain/model/ScoreDocument.kt` | Modèle domaine pur (`ScoreDocument`, `ScoreFormat`, `ImportWarning`, `LoopRange`, `SheetThemeMode`) | Actif (Lot 1) |
+| `app/src/main/java/fr/antoinehory/ostina/domain/parser/PitchMathTpc.kt` | Table officielle MuseScore TPC -> `(step, alter)` + octave | Actif (Lot 1) |
+| `app/src/main/java/fr/antoinehory/ostina/domain/parser/ScoreArchiveExtractor.kt` | Extraction ZIP `.mxl`/`.mscz` sécurisée (anti Zip Slip, `EntityResolver` offline) | Actif (Lot 1) |
+| `app/src/main/java/fr/antoinehory/ostina/domain/parser/XmlTextDecoder.kt` | Décodeur texte XML pur Kotlin (BOM UTF-8 / UTF-16 LE / UTF-16 BE) | Actif (Lot 1) |
+| `app/src/main/java/fr/antoinehory/ostina/domain/parser/MusicXmlParser.kt` | Parseur MusicXML pur Kotlin (partwise & timewise) | Actif (Lot 1) |
+| `app/src/main/java/fr/antoinehory/ostina/domain/parser/MuseScoreParser.kt` | Parseur MuseScore 3 & 4 (`.mscx`) vers `ScoreDocument` | Actif (Lot 1) |
+| `app/src/main/java/fr/antoinehory/ostina/domain/parser/MusicXmlSerializer.kt` | Sérialiseur MusicXML 3.1 canonique | Actif (Lot 1) |
+| `app/src/main/java/fr/antoinehory/ostina/domain/playback/ScoreEngines.kt` | Interfaces découplées `ScoreViewportEngine`, `ScoreAudioEngine`, `ScoreRenderRequest` & `ScoreTimemapEntry` | Actif (Lot 1) |
+| `app/src/main/java/fr/antoinehory/ostina/ui/reader/ScoreReaderViewModel.kt` | ViewModel lecteur 100 % découplé des moteurs | Actif (Lot 1) |
+| `app/src/main/java/fr/antoinehory/ostina/ui/reader/ScoreReaderScreen.kt` | Écran lecteur V1 (SAF, Play/Pause/Stop, Papier/Nuit, `CursorTickBadge` isolé, `ImportWarning`) | Actif (Lot 1) |
 
 ---
 
@@ -189,8 +219,7 @@ app/src/test/java/fr/antoinehory/ostina/
 ## 6. Perspectives Architecture V2 / V3 (Hors Périmètre V1)
 
 Ces évolutions sont préparées par l'architecture mais **ne doivent pas être implémentées en V1** :
-- **V2.1 — Backend Alternatif Verovio + TinySoundFont (`tsf.h`)** : implémentation alternative de `ScoreViewportEngine` (Verovio C++/JNI → SVG + `renderToTimemap()`) et `ScoreAudioEngine` (`tsf.h` + `AudioTrack` + métronome PCM Kotlin + limiteur doux `tanh`), sélectionnable par moteur ou en remplacement transparent si des limites de gravure AlphaTab apparaissent.
-- **V2.2 — Annotations & Édition légère** : couche d'annotations vectorielles (doigtés, nuances, respiration, coups d'archet/langue) sauvegardée dans le paquet `.ostina`, puis édition simple de notes/mesures directement sur `ScoreDocument`.
+- **V2 — Annotations Pupitre & Édition légère** : couche d'annotations vectorielles (doigtés, nuances, respirations, coups d'archet/langue) sauvegardée dans le paquet `.ostina`, puis édition simple de notes/mesures directement sur `ScoreDocument`.
 - **V3 — Générateur de Partition à l'Écoute (100 % Offline)** :
   - Phase 1 : capture micro / fichier audio monophonique via algorithme DSP pur Kotlin (autocorrélation YIN / pYIN + détection d'onsets + quantification rythmique → `ScoreDocument`).
   - Phase 2 : transcription polyphonique embarquée via modèle open source léger TFLite / ONNX Runtime (ex. *Basic Pitch*) exécuté localement sur l'appareil.

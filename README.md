@@ -7,7 +7,7 @@
 ## ✨ Fonctionnalités principales (V1)
 
 ### 🎼 Import Multi-Formats & Bibliothèque Organisée
-* **Import direct** de fichiers **MusicXML** (`.musicxml`, `.xml`, `.mxl`), **MuseScore 3 & 4** (`.mscz`, `.mscx`), **Guitar Pro** (`.gp3/.gp4/.gp5/.gpx/.gp`) et paquets portables **`.ostina`**.
+* **Import direct** de fichiers **MusicXML** (`.musicxml`, `.xml`, `.mxl`), **MuseScore 3 & 4** (`.mscz`, `.mscx`) et paquets portables **`.ostina`**.
 * **Bibliothèque & Setlists** : filtrage par **Groupes/Tags** (*Fanfare*, *Médiéval*, *Perso*…), création de **Playlists / Setlists** ordonnées et enchaînement rapide sur pupitre.
 * **Mémorisation par partition** : chaque partition conserve son propre mix, sa piste Focus, son tempo, ses boucles nommées et sa transposition.
 
@@ -33,10 +33,10 @@
 
 * **Package / Application ID** : `fr.antoinehory.ostina`
 * **Licence** : GNU General Public License v3.0 (`GNU GPLv3`)
-* **Langage** : Kotlin `2.2.10` (`jvmTarget = 11`)
+* **Langage & Natif** : Kotlin `2.2.10` (`jvmTarget = 11`) + C/C++17 (Android NDK / CMake aligné 16 Ko `-Wl,-z,max-page-size=16384`)
 * **UI** : Jetpack Compose (Material 3, BOM `2026.02.01`), Edge-to-Edge, `core-splashscreen`, police *Plus Jakarta Sans*.
 * **Architecture** : Clean Architecture + MVVM (`domain` Kotlin pur découplé des moteurs `ScoreViewportEngine` & `ScoreAudioEngine`)
-* **Moteur V1** : AlphaTab + AlphaSynth (prêt pour backend alternatif Verovio + TinySoundFont en V2)
+* **Moteurs V1** : **Verovio** (LGPLv3, gravure vectorielle SVG SMuFL + MIDI + `timemap` 100 % hors-ligne) + **TinySoundFont (`tsf.h`) / TinyMidiLoader (`tml.h`) / AAudio** en C/C++ natif aligné 16 Ko + SoundFont libre **`TimGM6mb.sf2`** (GPLv2).
 * **Persistance** : Room (`2.8.5`, KSP `2.3.13`) + DataStore (`1.3.0`)
 * **Proximité locale (optionnel)** : Google Nearby Connections (`P2P_STAR`, zéro Internet).
 

@@ -1,0 +1,303 @@
+package fr.antoinehory.ostina.data.engine.verovio
+
+import android.annotation.SuppressLint
+import android.graphics.Color
+import android.util.Base64
+import android.util.Log
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.webkit.WebViewAssetLoader
+import fr.antoinehory.ostina.data.engine.tsf.TsfNativeAudioEngine
+import fr.antoinehory.ostina.domain.model.SheetThemeMode
+import fr.antoinehory.ostina.domain.playback.MeasureHitBox
+import fr.antoinehory.ostina.domain.playback.PlaybackStatus
+import fr.antoinehory.ostina.domain.playback.ScoreAudioEngine
+import fr.antoinehory.ostina.domain.playback.ScoreRenderRequest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.time.Duration.Companion.milliseconds
+
+private const val TAG = "OstinaVerovio"
+private const val SYNC_DIAG_TAG = "OstinaSyncDiag"
+private const val VEROVIO_LOCAL_URL = "https://appassets.androidplatform.net/assets/verovio/index.html"
+
+/**
+ * Hôte Compose isolé dédié au rendu vectoriel SVG SMuFL **Verovio** (100 % hors-ligne)
+ * via [WebViewAssetLoader] (`blockNetworkLoads = true`, zéro permission `INTERNET`).
+ *
+ * Compare explicitement le contenu XML, le zoom et le thème pour :
+ * - basculer Papier ↔ Nuit instantanément en CSS sans re-parser ni regénérer le MIDI ;
+ * - ne jamais recharger lors des recompositions Compose ;
+ * - interpoler le curseur Limetine à 60 fps (`0 FPS` au repos) sur [ScoreAudioEngine.currentTimeMsAtomic].
+ */
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun VerovioScoreHostView(
+    renderRequest: ScoreRenderRequest,
+    onLayoutReady: () -> Unit,
+    modifier: Modifier = Modifier,
+    audioEngine: ScoreAudioEngine? = null,
+    viewportEngine: VerovioViewportEngine? = null
+) {
+    val scope = rememberCoroutineScope()
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var pageReady by remember { mutableStateOf(false) }
+
+    var lastRenderedXmlHash by remember { mutableStateOf(0) }
+    var lastRenderedZoom by remember { mutableStateOf(1.0f) }
+    var lastAppliedTheme by remember { mutableStateOf<SheetThemeMode?>(null) }
+
+    val playbackState = audioEngine?.playbackState?.collectAsStateWithLifecycle()?.value
+        ?: PlaybackStatus.IDLE
+
+    // 1. Trigger Verovio engraving only when XML or zoom actually changes
+    LaunchedEffect(pageReady, renderRequest.musicXml, renderRequest.displayOptions.zoomScale) {
+        val wv = webViewRef ?: return@LaunchedEffect
+        val xml = renderRequest.musicXml ?: return@LaunchedEffect
+        if (!pageReady) return@LaunchedEffect
+
+        val xmlHash = xml.hashCode()
+        val zoom = renderRequest.displayOptions.zoomScale
+        val themeStr = if (renderRequest.displayOptions.sheetTheme == SheetThemeMode.NIGHT) "NIGHT" else "PAPER"
+
+        if (xmlHash != lastRenderedXmlHash || kotlin.math.abs(zoom - lastRenderedZoom) > 0.02f) {
+            lastRenderedXmlHash = xmlHash
+            lastRenderedZoom = zoom
+            lastAppliedTheme = renderRequest.displayOptions.sheetTheme
+            val b64 = Base64.encodeToString(xml.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+            wv.evaluateJavascript(
+                "window.OstinaVerovio && window.OstinaVerovio.renderMusicXml('$b64','$themeStr',$zoom);",
+                null
+            )
+        }
+    }
+
+    // 2. Instant CSS theme toggle without re-parsing or regenerating MIDI
+    LaunchedEffect(pageReady, renderRequest.displayOptions.sheetTheme) {
+        val wv = webViewRef ?: return@LaunchedEffect
+        if (!pageReady) return@LaunchedEffect
+        val theme = renderRequest.displayOptions.sheetTheme
+        val bg = if (theme == SheetThemeMode.NIGHT) Color.parseColor("#0B0D10") else Color.parseColor("#FAFBF8")
+        wv.setBackgroundColor(bg)
+        if (lastAppliedTheme != theme) {
+            lastAppliedTheme = theme
+            val themeStr = if (theme == SheetThemeMode.NIGHT) "NIGHT" else "PAPER"
+            wv.evaluateJavascript(
+                "window.OstinaVerovio && window.OstinaVerovio.setTheme('$themeStr');",
+                null
+            )
+        }
+    }
+
+    // 3. Note-by-note cursor sync throttled to ~40 Hz max (delta >= 16ms), ZERO calls when paused/stopped
+    LaunchedEffect(pageReady, playbackState) {
+        val wv = webViewRef ?: return@LaunchedEffect
+        val audio = audioEngine ?: return@LaunchedEffect
+        if (!pageReady) return@LaunchedEffect
+
+        if (playbackState == PlaybackStatus.PLAYING) {
+            var lastSentTimeMs = Long.MIN_VALUE
+            while (true) {
+                val timeMs = audio.currentTimeMsAtomic.get()
+                if (lastSentTimeMs == Long.MIN_VALUE || kotlin.math.abs(timeMs - lastSentTimeMs) >= 16L) {
+                    lastSentTimeMs = timeMs
+                    wv.evaluateJavascript(
+                        "window.OstinaVerovio && window.OstinaVerovio.syncTime($timeMs,true);",
+                        null
+                    )
+                }
+                delay(25.milliseconds)
+            }
+        } else if (playbackState == PlaybackStatus.READY && audio.currentTimeMsAtomic.get() == 0L) {
+            wv.evaluateJavascript("window.OstinaVerovio && window.OstinaVerovio.hideCursor();", null)
+        }
+    }
+
+    // 4. Temporary 1 Hz sync diagnostic log (OstinaSyncDiag) during playback only
+    LaunchedEffect(pageReady, playbackState) {
+        val wv = webViewRef ?: return@LaunchedEffect
+        val audio = audioEngine ?: return@LaunchedEffect
+        val viewport = viewportEngine ?: return@LaunchedEffect
+        if (!pageReady || playbackState != PlaybackStatus.PLAYING) return@LaunchedEffect
+
+        while (true) {
+            delay(1000.milliseconds)
+            val audioTimeMs = audio.currentTimeMsAtomic.get()
+            val tsf = audio as? TsfNativeAudioEngine
+            val midiDurMs = tsf?.durationMs?.value ?: 0L
+            val latencyMs = tsf?.outputLatencyMs ?: 0
+            val ktTimemapDurMs = viewport.timemapDurationMs.value
+            wv.evaluateJavascript("window.OstinaVerovio && window.OstinaVerovio.getSyncDiag();") { raw ->
+                val obj = runCatching {
+                    val unquoted = if (raw != null && raw.startsWith("\"") && raw.endsWith("\"")) {
+                        org.json.JSONTokener(raw).nextValue().toString()
+                    } else {
+                        raw.orEmpty()
+                    }
+                    JSONObject(unquoted)
+                }.getOrNull()
+                val tmDur = obj?.optLong("timemapDurationMs", ktTimemapDurMs) ?: ktTimemapDurMs
+                val idx = obj?.optInt("matchedEntryIndex", -1) ?: -1
+                val mId = obj?.optString("measureId", "").orEmpty()
+                val cx = obj?.optInt("cursorX", 0) ?: 0
+                val cy = obj?.optInt("cursorY", 0) ?: 0
+                Log.i(
+                    SYNC_DIAG_TAG,
+                    "audioTimeMs=$audioTimeMs midiDurationMs=$midiDurMs timemapDurationMs=$tmDur " +
+                        "latencyMs=$latencyMs matchedEntryIndex=$idx measureId=$mId cursorX=$cx cursorY=$cy"
+                )
+            }
+        }
+    }
+
+    AndroidView(
+        modifier = modifier,
+        factory = { context ->
+            val assetLoader = WebViewAssetLoader.Builder()
+                .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
+                .build()
+
+            WebView(context).apply {
+                setBackgroundColor(
+                    if (renderRequest.displayOptions.sheetTheme == SheetThemeMode.NIGHT) {
+                        Color.parseColor("#0B0D10")
+                    } else {
+                        Color.parseColor("#FAFBF8")
+                    }
+                )
+                settings.apply {
+                    javaScriptEnabled = true
+                    domStorageEnabled = false
+                    allowFileAccess = false
+                    allowContentAccess = false
+                    blockNetworkLoads = true
+                    cacheMode = WebSettings.LOAD_NO_CACHE
+                    mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                    setSupportZoom(false)
+                }
+
+                webViewClient = object : WebViewClient() {
+                    override fun shouldInterceptRequest(
+                        view: WebView,
+                        request: WebResourceRequest
+                    ): WebResourceResponse? {
+                        return assetLoader.shouldInterceptRequest(request.url)
+                    }
+
+                    override fun onPageFinished(view: WebView?, url: String?) {
+                        super.onPageFinished(view, url)
+                        pageReady = true
+                    }
+                }
+
+                addJavascriptInterface(
+                    object {
+                        @JavascriptInterface
+                        fun onEngineReady() {
+                            Log.i(TAG, "Verovio WASM engine initialized offline")
+                        }
+
+                        @JavascriptInterface
+                        fun onScoreRendered(
+                            midiBase64: String,
+                            timemapJson: String,
+                            measureBoxesJson: String
+                        ) {
+                            scope.launch(Dispatchers.Default) {
+                                // 1. Parse timemap & measure hitboxes
+                                viewportEngine?.updateTimemapFromJson(timemapJson)
+                                val boxes = parseMeasureBoxes(measureBoxesJson)
+                                viewportEngine?.markLayoutReady(boxes)
+
+                                // 2. Feed exact MIDI from the SAME Verovio instance to native TSF engine
+                                if (midiBase64.isNotBlank() && audioEngine != null) {
+                                    runCatching {
+                                        Base64.decode(midiBase64, Base64.DEFAULT)
+                                    }.onSuccess { midiBytes ->
+                                        audioEngine.loadMidi(midiBytes)
+                                            .onFailure { err ->
+                                                Log.e(TAG, "Native MIDI load failed", err)
+                                            }
+                                    }.onFailure { err ->
+                                        Log.e(TAG, "MIDI Base64 decode failed", err)
+                                    }
+                                }
+
+                                launch(Dispatchers.Main) {
+                                    onLayoutReady()
+                                }
+                            }
+                        }
+
+                        @JavascriptInterface
+                        fun onMeasureTapped(measureIndex: Int) {
+                            val viewport = viewportEngine ?: return
+                            val audio = audioEngine ?: return
+                            val targetMs = viewport.measureStartTimeMs(measureIndex)
+                            audio.seekToTimeMs(targetMs)
+                            post {
+                                evaluateJavascript(
+                                    "window.OstinaVerovio && window.OstinaVerovio.syncTime($targetMs,true);",
+                                    null
+                                )
+                            }
+                            Log.d(TAG, "Tap-to-Seek measure=$measureIndex -> ${targetMs}ms")
+                        }
+
+                        @JavascriptInterface
+                        fun onRenderError(message: String) {
+                            Log.e(TAG, "Verovio render error: $message")
+                        }
+                    },
+                    "OstinaBridge"
+                )
+
+                webViewRef = this
+                loadUrl(VEROVIO_LOCAL_URL)
+            }
+        },
+        update = {
+            // Intentionally minimal: all state transitions are driven by keyed LaunchedEffects above
+        },
+        onRelease = { wv ->
+            wv.removeJavascriptInterface("OstinaBridge")
+            wv.stopLoading()
+            wv.destroy()
+            webViewRef = null
+        }
+    )
+}
+
+private fun parseMeasureBoxes(json: String): List<MeasureHitBox> {
+    if (json.isBlank()) return emptyList()
+    return runCatching {
+        val arr = JSONArray(json)
+        List(arr.length()) { i ->
+            val o = arr.getJSONObject(i)
+            MeasureHitBox(
+                measureIndex = o.optInt("measureIndex", i),
+                left = o.optDouble("left", 0.0).toFloat(),
+                top = o.optDouble("top", 0.0).toFloat(),
+                right = o.optDouble("right", 0.0).toFloat(),
+                bottom = o.optDouble("bottom", 0.0).toFloat()
+            )
+        }
+    }.getOrElse { emptyList() }
+}

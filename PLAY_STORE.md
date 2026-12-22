@@ -39,7 +39,7 @@
 Practice smarter on your music stand with Ostina — an open-source (GNU GPLv3), 100% offline, ad-free sheet music player built for real rehearsals.
 
 🎼 IMPORT YOUR SCORES & BUILD SETLISTS
-• Open MusicXML (.musicxml, .xml, .mxl), MuseScore 3 & 4 (.mscz, .mscx), Guitar Pro (.gp*) and portable .ostina packages.
+• Open MusicXML (.musicxml, .xml, .mxl), MuseScore 3 & 4 (.mscz, .mscx) and portable .ostina packages with crisp vector SMuFL sheet music engraving.
 • Organize your library by groups/tags and build ordered practice playlists (setlists) for seamless transitions on stage or in rehearsal.
 • Every score remembers your personal mix, focus voice, tempo, saved loops and transposition.
 
@@ -71,7 +71,7 @@ Practice smarter on your music stand with Ostina — an open-source (GNU GPLv3),
 Répétez efficacement sur votre pupitre avec Ostina — un lecteur de partitions open source (GNU GPLv3), 100 % hors-ligne et sans publicité, pensé pour être simple, rapide et pratique au quotidien.
 
 🎼 IMPORTEZ VOS PARTITIONS & CRÉEZ VOS SETLISTS
-• Ouvrez vos fichiers MusicXML (.musicxml, .xml, .mxl), MuseScore 3 & 4 (.mscz, .mscx), Guitar Pro (.gp*) et paquets portables .ostina.
+• Ouvrez vos fichiers MusicXML (.musicxml, .xml, .mxl), MuseScore 3 & 4 (.mscz, .mscx) et paquets portables .ostina avec une gravure vectorielle nette à tout niveau de zoom.
 • Organisez votre bibliothèque par groupes (Fanfare, Médiéval, Perso…) et préparez vos playlists de travail pour enchaîner vos morceaux en 1 tap.
 • Chaque partition mémorise automatiquement votre mixage, votre voix Focus, votre tempo, vos boucles et votre transposition.
 
@@ -103,7 +103,7 @@ Répétez efficacement sur votre pupitre avec Ostina — un lecteur de partition
 Übe entspannter am Notenpult mit Ostina — dem Open-Source-Notenplayer (GNU GPLv3), 100 % offline, werbefrei und kompromisslos praxisnah.
 
 🎼 NOTEN IMPORTIEREN & SETLISTS VERWALTEN
-• Unterstützt MusicXML (.musicxml, .xml, .mxl), MuseScore 3 & 4 (.mscz, .mscx), Guitar Pro (.gp*) und portable .ostina-Pakete.
+• Unterstützt MusicXML (.musicxml, .xml, .mxl), MuseScore 3 & 4 (.mscz, .mscx) und portable .ostina-Pakete in gestochen scharfem Vektor-Notensatz.
 • Sortiere deine Bibliothek nach Gruppen und erstelle geordnete Übungs-Playlists (Setlists).
 • Jede Partitur speichert Mix, Fokus-Stimme, Tempo, Loops und Transposition automatisch.
 
@@ -135,7 +135,7 @@ Répétez efficacement sur votre pupitre avec Ostina — un lecteur de partition
 Ensaya con total comodidad con Ostina — un lector de partituras de código abierto (GNU GPLv3), 100 % sin conexión y sin anuncios, diseñado para el atril real.
 
 🎼 IMPORTA TUS PARTITURAS Y CREA SETLISTS
-• Compatible con MusicXML (.musicxml, .xml, .mxl), MuseScore 3 y 4 (.mscz, .mscx), Guitar Pro (.gp*) y paquetes portátiles .ostina.
+• Compatible con MusicXML (.musicxml, .xml, .mxl), MuseScore 3 y 4 (.mscz, .mscx) y paquetes portátiles .ostina con grabado vectorial nítido.
 • Organiza tu biblioteca por grupos y crea listas de ensayo ordenadas.
 • Cada partitura recuerda tu mezcla, voz destacada, tempo, bucles y transposición.
 
@@ -167,7 +167,7 @@ Ensaya con total comodidad con Ostina — un lector de partituras de código abi
 Ensaie com mais fluidez na estante com o Ostina — um leitor de partituras open source (GNU GPLv3), 100 % offline e sem anúncios, criado para ensaios reais.
 
 🎼 IMPORTE PARTITURAS E CRIE SETLISTS
-• Suporta MusicXML (.musicxml, .xml, .mxl), MuseScore 3 e 4 (.mscz, .mscx), Guitar Pro (.gp*) e pacotes portáteis .ostina.
+• Suporta MusicXML (.musicxml, .xml, .mxl), MuseScore 3 e 4 (.mscz, .mscx) e pacotes portáteis .ostina com gravura vetorial nítida.
 • Organize a biblioteca por grupos e monte playlists de ensaio ordenadas.
 • Cada partitura guarda automaticamente mistura, voz em foco, andamento, loops e transposição.
 

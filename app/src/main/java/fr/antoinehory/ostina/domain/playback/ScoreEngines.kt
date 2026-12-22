@@ -1,0 +1,108 @@
+package fr.antoinehory.ostina.domain.playback
+
+import fr.antoinehory.ostina.domain.model.LoopRange
+import fr.antoinehory.ostina.domain.model.ScoreDisplayOptions
+import fr.antoinehory.ostina.domain.model.SheetThemeMode
+import kotlinx.coroutines.flow.StateFlow
+import java.util.concurrent.atomic.AtomicLong
+
+/** Boîte englobante d'une mesure dans le viewport (pour curseur et sélection tactile de boucle). */
+data class MeasureHitBox(
+    val measureIndex: Int,
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float
+)
+
+/** Entrée de correspondance temporelle issue de la timemap Verovio (ms ↔ tick ↔ mesure). */
+data class ScoreTimemapEntry(
+    val timeMs: Double,
+    val tick: Long,
+    val measureIndex: Int,
+    val activeElementIds: List<String> = emptyList()
+)
+
+/**
+ * Requête immuable de gravure musicale consommée par le composant d'affichage.
+ * Sa clé déterministe [renderKey] évite tout rechargement parasite lors des recompositions Compose.
+ */
+data class ScoreRenderRequest(
+    val musicXml: String? = null,
+    val displayOptions: ScoreDisplayOptions = ScoreDisplayOptions(),
+    val highlightedLoop: LoopRange? = null,
+    val revision: Long = 0L
+) {
+    val renderKey: Int
+        get() {
+            var result = musicXml?.hashCode() ?: 0
+            result = 31 * result + displayOptions.sheetTheme.hashCode()
+            result = 31 * result + displayOptions.zoomScale.hashCode()
+            result = 31 * result + displayOptions.accentArgb
+            return result
+        }
+}
+
+/** État du moteur audio. */
+enum class PlaybackStatus {
+    IDLE,
+    READY,
+    PLAYING,
+    PAUSED,
+    ERROR
+}
+
+/** Commande de gain / mute / pan / programme MIDI appliquée à une piste. */
+data class TrackAudioCommand(
+    val linearGain: Float = 1.0f,
+    val muted: Boolean = false,
+    val pan: Float = 0.0f,
+    val midiProgramOverride: Int? = null
+)
+
+/**
+ * Interface abstraite du moteur de gravure musicale (Règle d'or ADR-002).
+ * Implémentation V1 : `VerovioViewportEngine` (gravure SVG SMuFL 100 % offline + génération MIDI & Timemap exactes).
+ */
+interface ScoreViewportEngine {
+    val renderRequest: StateFlow<ScoreRenderRequest>
+    val layoutReady: StateFlow<Boolean>
+    val measureBounds: StateFlow<List<MeasureHitBox>>
+    fun loadMusicXml(xml: String, displayOptions: ScoreDisplayOptions)
+    fun setTheme(sheetTheme: SheetThemeMode, accentArgb: Int)
+    fun setZoom(scale: Float)
+    fun setHighlightedLoop(range: LoopRange?)
+    fun scrollToMeasure(measureIndex: Int, smooth: Boolean = true)
+    fun updateCursorTick(tick: Long)
+    fun markLayoutReady(bounds: List<MeasureHitBox> = emptyList())
+}
+
+/**
+ * Interface abstraite du moteur audio temps réel (Règle d'or ADR-002 & horloge ADR-003).
+ * Implémentation V1 : `TsfNativeAudioEngine` (TinySoundFont `tsf.h` + `tml.h` en C/C++ natif NDK aligné 16 Ko + AAudio).
+ */
+interface ScoreAudioEngine {
+    /** Horloge maître sample-accurate en ticks MIDI lue à 60 fps sans bloquer l'audio. */
+    val currentTickAtomic: AtomicLong
+    /** Horloge maître sample-accurate en millisecondes (synchronisation directe `timemap` Verovio). */
+    val currentTimeMsAtomic: AtomicLong
+    val playbackState: StateFlow<PlaybackStatus>
+    val durationTicks: StateFlow<Long>
+    fun loadSoundFont(sf2Bytes: ByteArray): Result<Unit>
+    fun loadMidi(midiBytes: ByteArray): Result<Unit>
+    fun play()
+    fun pause()
+    fun stop()
+    fun seekToTick(tick: Long)
+    fun seekToTimeMs(timeMs: Long)
+    fun setTempoRatio(ratio: Float)
+    fun setMetronomeVolume(volume01: Float)
+    fun setCountInBars(bars: Int)
+    fun setLoopTicks(startTick: Long?, endTick: Long?)
+    /**
+     * Applique le mixage par piste musicale en **indexation strictement 0-based**
+     * (`trackIndex ∈ [0, trackCount - 1]`, hors pistes méta/tempo sans notes).
+     */
+    fun applyTrackGains(effectiveGains: Map<Int, TrackAudioCommand>)
+    fun release()
+}

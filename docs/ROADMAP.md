@@ -1,4 +1,4 @@
-# ROADMAP.md — Suivi d'Avancement du Projet (V1.0.0 — 6 Lots + Lot 7 v1.1.0 & Annexes V2/V3) — Ostina
+# ROADMAP.md — Suivi d'Avancement du Projet (V1.0.0 — 6 Lots + Lot 7 v1.1.0 + Lot 8 v1.2.0 & Annexes V2/V3) — Ostina
 
 > L'agent IA doit consulter ce fichier avant chaque session, proposer **3 à 5 suggestions** avant d'entamer un nouveau Lot, et ne jamais démarrer le Lot `N+1` avant validation complète des tests unitaires et de la checklist du Lot `N`.
 >
@@ -230,6 +230,72 @@ Légende : `[x]` Terminé | `[/]` En cours | `[ ]` À faire
 - [x] Ajouter les tests unitaires JVM dédiés (ties/slurs `.mscx` & `.musicxml`, grace notes cornemuse/trompette à `0` tick avec **invariant de somme `<duration>` == signature rythmique**, tuplets/triolets/descente clarinette `128th` & `<time-modification>`, ornements/glissandos, nuances/hairpins, préservation reprises/voltas/nuances/repères dans `MusicXmlPartFilter` quand seule la Trompette est affichée, régénération `cache_v2_`, catalogue/icônes d'instruments)
 - [ ] Valider visuellement sur appareil/émulateur ou Previews Compose : chargement progressif sans flash blanc, accordéon Mixer + Tout masquer/Tout afficher, rendu Verovio des liaisons/ornements/triolets et filtrage fanfare Trompette seule
 - [x] Monter en version **`1.1.0` (`versionCode = 2`)**, mettre à jour `CHANGELOG.md` et `ReleaseNotesCatalog.kt`, exécuter `./gradlew :app:generatePlayStoreAssets`, `:app:testDebugUnitTest`, `:app:assembleRelease` et `:app:bundleRelease` (R8 global)
+
+---
+
+## Lot 8 (v1.2.0) : Retours Terrain — Percussions Officielles, Grands Conducteurs (23+ voix), Synchro Audio/Bluetooth, Métronome Autonome & Ergonomie Pupitre
+
+### 8.1. Notation Officielle des Percussions (Verovio `<unpitched>` + `<midi-unpitched>` + `<notehead>` + Portées 1/3/5 lignes)
+- [ ] Étendre `ScoreDocument.kt` (`ScoreTrackInfo` : `staffLines: Int = 5`, table `drumInstruments` ; `ScoreNote` : champ optionnel `unpitched: UnpitchedSpec?` portant `displayStep`, `displayOctave`, `notehead`, `midiUnpitched`, `instrumentId`, `stemDirection`)
+- [ ] Mettre à jour `MuseScoreParser.kt` pour parser `<StaffType group="percussion"><lines>` (portées 1, 3 ou 5 lignes) et la table `<Instrument><Drum pitch="N">` (`<line>`, `<head>`, `<stemDirection>`, `<name>`), convertir `<line>` en position visuelle `<display-step>/<display-octave>` (au lieu de notes mélodiques `C2/D2/F#2` sous la portée) avec une **table de repli GM standard (`35..81`)** si `<Drum>` est absent, et mapper les têtes de notes (`cross` → `x`, `xcircle` → `circle-x`, `diamond`, `triangle`, `slash`, `normal`)
+- [ ] Mettre à jour `MusicXmlSerializer.kt` pour émettre `<score-instrument id="...">` + `<midi-instrument><midi-channel>10</midi-channel><midi-program>1</midi-program><midi-unpitched>{midi+1}</midi-unpitched></midi-instrument>` (vérifié sur Verovio `6.5.0` : 1-based `37` → MIDI canal 10 note `36`), `<staff-details><staff-lines>N</staff-lines></staff-details>` si `staffLines != 5`, omettre `<key>` sur les percussions et sérialiser `<unpitched>`, `<instrument id="..."/>`, `<notehead>` et `<stem>`
+- [ ] Corriger `MusicXmlParser.kt` : détecter `isPercussion` aussi depuis `<clef><sign>percussion</sign>` ou `<unpitched>`, préserver `UnpitchedSpec`, et **ne plus attribuer par défaut le canal 10 (`isPercussion = true`) à la 10e piste mélodique** lorsque `<midi-channel>` est absent
+- [ ] Versionner le cache disque MusicXML (`cache_v3_` dans `ScoreFileStorage.kt` / `LibraryRepository.kt`) pour régénérer automatiquement les `.mscz`/`.mscx` existants depuis le fichier source intact (zéro migration Room, zéro ré-import)
+
+### 8.2. Justesse & Polyphonie des Grands Conducteurs d'Harmonie (23+ pistes simultanées)
+- [ ] **Anacrouses, silences partiels & entrées mi-mesure dans `MuseScoreParser.kt`** : supporter `<Measure len="a/b">` (mesures d'anacrouse / incomplètes), `<Rest><duration>a/b</duration>` (MS4) et `<location><fractions>` / `<tick>` (voix secondaires) afin d'éliminer tout décalage rythmique entre les 23 pupitres dès la mesure 1
+- [ ] **Transpositions complexes & changements d'instrument en cours de morceau** :
+  - Parser dans `MuseScoreParser.kt` les clés octaviées (`G8va`, `G8vb`, `F8vb` → `<clef-octave-change>`), `<Spanner type="Ottava">` et vérifier `<KeySig>` concert vs écrit (MS3 `<accidental>` vs MS4 `<concertKey>`) + `<transposeChromatic>`/`<transposeDiatonic>`/`<tpc2>`
+  - Normaliser en pré-traitement MusicXML pur Kotlin les changements de `<attributes><transpose>` après la mesure 1 ainsi que `<sound transpose="..."/>` (vérifié sur Verovio `6.5.0` : Verovio ignore `<transpose>` au-delà de la mesure 1 et `<sound transpose/>`, générant jusqu'à 7 demi-tons d'écart)
+- [ ] **Fiabilisation canaux MIDI > 16 & drapeau batterie sur grands conducteurs** : empêcher qu'une piste mélodique d'un conducteur 23 pistes ne soit classée `trackIsDrum = true` dans `smf_track_parser.h` / `ostina_audio_engine.cpp` en cas de collision canal 10, et filtrer les CC/RPN parasites (`Bank Select` inexistant, tuning/pitch bend résiduels non réinitialisés) dans `applyMidiEvent`
+- [ ] **Polyphonie & Headroom C++ pour grands ensembles (`ostina_audio_engine.cpp`)** : porter `kMaxVoices` de `64` à **`128` (voire `160`)** pour supprimer le vol de voix sur 23 pistes tutti (presets multi-couches `TimGM6mb.sf2`), et adapter dynamiquement le headroom global selon `musicalTrackCount` (`-15 dB` ≤ 8 pistes, progressif jusqu'à `-20 dB` au-delà de 16 pistes) afin d'éviter toute saturation/intermodulation
+- [ ] **Diagnostic terrain `OstinaHarmonieDiag` (debug)** : journaliser au chargement (hors thread RT) un résumé concis par piste (nom, clé, `<transpose>`, canal MIDI, programme GM, `isDrum`, plage MIDI min/max) pour diagnostiquer instantanément tout conducteur atypique (`.mscz` ou `.musicxml`)
+
+### 8.3. Synchronisation Audio / Affichage Haute Précision (Fanfare Multi-Voix, Vue Filtrée & Latence Bluetooth)
+- [ ] **Compensation de latence Bluetooth A2DP (`ostina_audio_engine.cpp`)** : lever le plafond trop restrictif `maxInFlight = max(bufferCapacityFrames_ * 2, bufferSizeFrames_)` (~40–80 ms) jusqu'à `0.5 s` (`sampleRate_ * 0.5`) pour suivre réellement la latence Bluetooth (`150–300 ms`), et ajouter un **réglage fin d'offset audio/curseur (`-250 ms .. +250 ms`)** dans `SettingsScreen` / `OstinaPreferences`
+- [ ] **Synchro note-à-note préservée en vue filtrée (`assets/verovio/index.html`)** : dans `relayoutSvgOnly` (`isFiltered = true`), ne plus vider `ev.noteIds = []` (qui faisait basculer sur une interpolation linéaire par mesure) ; ré-associer les événements du `timemap` complet aux notes du SVG filtré par `(measureIndex, relQ)`
+- [ ] **Boucle curseur unifiée sans double polling (`VerovioScoreHostView.kt` & `TsfNativeAudioEngine.kt`)** : éliminer le cumul de latence des deux boucles `delay(20 ms)` + `delay(25 ms)` au profit d'un rafraîchissement cadencé `withFrameNanos` (throttlé ~30–40 Hz, `0 FPS` en pause) lisant directement l'horloge native
+- [ ] **Élimination des micro-gels de changement de page sur 15–23 voix (`assets/verovio/index.html`)** : pré-rendre la page `N+1` de manière anticipée/asynchrone dès la seconde moitié de la page `N` et limiter `cachePageGeometry()` aux seuls éléments référencés par `cursorEvents` (éviter 1 000+ reflows `getBoundingClientRect()` synchrones en plein jeu)
+
+### 8.4. Boucle A/B : Slider Unique à 2 Curseurs (`RangeSlider`) Limetine
+- [ ] Remplacer les deux `Slider` séparés (début / fin) dans `LoopSheet` (`ui/reader/LoopBarOverlay.kt`) par un **unique `RangeSlider` Material 3** (`value = startM.toFloat()..endM.toFloat()`, `valueRange = 0f..safeMaxMeasure.toFloat()`)
+- [ ] Appliquer les couleurs de piste explicites : **plage active entre les 2 curseurs en Limetine (`OstinaColors.Limetine`)**, zones hors boucle neutres (`MaterialTheme.colorScheme.outlineVariant`), poignées en Limetine
+- [ ] Conserver l'affichage tabulaire (`tnum`) `M.A – M.B` (+ nombre de mesures) et ajouter des micro-boutons `− / +` discrets pour ajuster à la mesure près sur les longs conducteurs (100+ mesures)
+
+### 8.5. Modale Complète Scrollable pour le Contenu d'une Setlist (`PlaylistsScreen.kt`)
+- [ ] Remplacer le `Toast` au tap sur une carte Setlist dans `PlaylistsScreen.kt` par une **`ModalBottomSheet` (`SetlistDetailSheet`)** thématisée Obsidienne/Limetine
+- [ ] Afficher l'en-tête de la setlist (badge groupe, titre, compteur tabulaire `X morceaux • ~Y min`, action rapide « Gérer / Réordonner »), puis la **liste complète et scrollable** (`LazyColumn`) de tous les morceaux numérotés (tap sur un titre = lancement direct sur pupitre à cet index via `openSetlist(setlist, startIndex = idx)`)
+- [ ] Fixer en bas de la modale (au-dessus des insets `navigationBarsPadding()`) le bouton CTA pleine largeur Limetine **« Lancer sur pupitre → »**
+
+### 8.6. Contrôles Écouteurs Bluetooth (`MediaSession` Play / Pause / Suivant / Précédent)
+- [ ] Créer `data/engine/OstinaMediaSessionController.kt` adossé à **`android.media.session.MediaSession`** (natif API 29+, zéro dépendance externe supplémentaire), isolé hors `domain/`
+- [ ] Activer la `MediaSession` tant que le lecteur est ouvert, synchroniser `PlaybackState` (`PLAYING` / `PAUSED` / `STOPPED`) et `MediaMetadata` (titre + compositeur de la partition active)
+- [ ] Router les commandes AVRCP des écouteurs Bluetooth :
+  - `onPlay()` / `onPause()` / `onStop()` / `KEYCODE_HEADSETHOOK` / `KEYCODE_MEDIA_PLAY_PAUSE` → lecture / pause / arrêt
+  - `onSkipToNext()` / `KEYCODE_MEDIA_NEXT` → **morceau suivant** dans la Setlist (si active, sinon repère de section suivant)
+  - `onSkipToPrevious()` / `KEYCODE_MEDIA_PREVIOUS` → retour début du morceau si > 3 s écoulées, sinon **morceau précédent** dans la Setlist
+- [ ] Compléter `PedalKeyHandler.kt` avec `KEYCODE_MEDIA_PLAY`, `KEYCODE_MEDIA_PAUSE`, `KEYCODE_MEDIA_NEXT`, `KEYCODE_MEDIA_PREVIOUS`, `KEYCODE_HEADSETHOOK`, ajouter un réglage d'activation (ON par défaut) dans `SettingsScreen` / `OstinaPreferences`, et libérer proprement la session à la fermeture du lecteur
+
+### 8.7. Métronome Autonome (Standalone) & Sons Batterie SoundFont (Temps 1 / Autres Temps)
+- [ ] **Domaine pur (`domain/playback/`)** : créer `MetronomeSoundCatalog.kt` (Clic synthétique classique par défaut + sélection musicale curatée de sons batterie GM — Woodblock aigu `76`/grave `77`, Rimshot `37`, Claves `75`, Cowbell `56`, Charley fermé `42`/pédale `44`, Shaker `69`, Triangle `80`, Caisse claire `38`, Grosse caisse `36`, Bongos `60`/`61` — + catalogue GM complet `35..81` dépliable) et `TapTempoCalculator.kt` (moyenne glissante 4–6 taps, reset auto après 2 s)
+- [ ] **Moteur C++ AAudio (`ostina_audio_engine.h/.cpp`, `jni_bridge.cpp`, `TsfNativeAudioEngine.kt`, `ScoreAudioEngine`)** :
+  - Pré-allouer hors thread RT un canal virtuel dédié `kMetronomeDrumChannel = kMaxVirtualTracks` (`flag_mididrums = 1`, banque 128 de la `.sf2` active — zéro sample WAV supplémentaire, 0 octet en plus dans l'APK)
+  - Supporter `setMetronomeSounds(accentKey: Int, beatKey: Int)` (`-1` = clic PCM synthétique, `35..81` = note batterie SoundFont GM) partagé entre le **métronome autonome**, le **métronome du lecteur** et le **décompte**, ainsi que `previewMetronomeSound(soundKey)` (pré-écoute au tap)
+  - Implémenter le mode **Métronome Autonome `sample-accurate`** (`startStandaloneMetronome(bpm, beatsPerBar, beatUnit, subdivision)`, `updateStandaloneMetronome(...)`, `stopStandaloneMetronome()`) publiant sans verrou `currentStandaloneBeatAtomic` (animation des pastilles à 60 fps)
+- [ ] **UI (`ui/metronome/MetronomeScreen.kt` + persistance `OstinaPreferences`)** :
+  - Accès en 1 tap depuis l'en-tête de `LibraryScreen` (icône Métronome aux côtés de Paramètres/Infos, sans surcharger la barre basse) et raccourci depuis `LoopSheet`
+  - Interface pupitre Obsidienne & Limetine : pastilles de temps animées (Temps 1 Limetine, tap sur une pastille pour basculer Accentué / Normal / Muet), BPM géant tabulaire (`tnum`) `30..260 BPM` + `−5 / −1 / +1 / +5` + **Tap Tempo**, chiffrages (`2/4`, `3/4`, `4/4`, `5/4`, `6/8`, `7/8`, `9/8`, `12/8`), subdivisions (noire / croche / triolet / double-croche), sélecteur indépendant **Son Temps 1** / **Son Autres temps** avec pré-écoute instantanée + nom de la SoundFont active, bouton rond central Limetine Démarrer/Arrêter, `keepScreenOn` actif en marche
+
+### 8.8. Bibliothèque : Recherche Dépliable sur Bouton Loupe & Placeholder Compact 1 Ligne (`LibraryScreen.kt`)
+- [ ] Retirer le champ `OutlinedTextField` permanent en haut de `LibraryScreen.kt` (gain d'espace vertical immédiat) et placer un **bouton icône Loupe (`Icons.Rounded.Search`)** dans l'en-tête (teinté Limetine si un filtre texte est actif)
+- [ ] Ouvrir/replier un champ de recherche compact (`AnimatedVisibility` + `FocusRequester` auto-focus au tap sur la loupe, fermeture/effacement au tap sur `×` ou retour arrière)
+- [ ] Raccourcir `library_search_hint` dans les 5 langues (`Rechercher…`, `Search…`, `Suchen…`, `Buscar…`, `Procurar…`) et forcer `maxLines = 1` + `overflow = TextOverflow.Ellipsis` sur le placeholder pour garantir **1 seule ligne** sans retour à la ligne en FR
+
+### 8.9. Finition, i18n (5 langues), Tests JVM, Build Release R8 & Assets Play Store (`1.2.0`)
+- [ ] Traduire toutes les nouvelles chaînes dans les 5 langues (`values/`, `values-fr/`, `values-de/`, `values-es/`, `values-pt/`)
+- [ ] Ajouter les tests unitaires JVM dédiés (percussions `<unpitched>` + `<midi-unpitched>` + `<notehead>` + portées 1/5 lignes, anacrouses `<Measure len>` & `<location>` dans `MuseScoreParser`, normalisation `<transpose>` multi-mesures & non-collision canal 10 sur 23 pistes, `MetronomeSoundCatalog`, `TapTempoCalculator`, mapping `PedalKeyHandler` media keys)
+- [ ] Valider sur appareil physique (avec écouteurs Bluetooth + conducteur 23 pistes + partition batterie/fanfare) : rendu percussions, justesse 23 pistes, synchro audio/affichage, `RangeSlider` Limetine, modale Setlist, recherche dépliable Bibliothèque, boutons BT Play/Pause/Suivant, métronome autonome & sons batterie `.sf2`
+- [ ] Mettre à jour `docs/ARCHITECTURE.md`, `docs/DECISIONS.md` (ADR-020+), `docs/MUSIC_ENGINES_SPEC.md`, `docs/UI_UX_SPEC.md`, `CHANGELOG.md`, `ReleaseNotesCatalog.kt`, monter en version **`1.2.0` (`versionCode = 3`)**, exécuter `./gradlew :app:generatePlayStoreAssets`, `:app:testDebugUnitTest`, `:app:assembleRelease` et `:app:bundleRelease` (R8 global + vérification ELF 16 Ko)
 
 ---
 

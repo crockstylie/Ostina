@@ -6,7 +6,9 @@ import fr.antoinehory.ostinati.domain.model.PracticeStatsTracker
 import fr.antoinehory.ostinati.domain.model.ScoreSummaryCalculator
 import fr.antoinehory.ostinati.domain.model.StaffLabelsMode
 import fr.antoinehory.ostinati.domain.music.MusicXmlPartFilter
+import fr.antoinehory.ostinati.domain.playback.LoopController
 import fr.antoinehory.ostinati.domain.theme.AccentContrast
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -171,5 +173,40 @@ class Lot9FeaturesTest {
         assertEquals("3× • <1 min", ScoreSummaryCalculator.formatPracticeStats(3, 45L))
         assertEquals("10× • 42 min", ScoreSummaryCalculator.formatPracticeStats(10, 42L * 60L))
         assertEquals("25× • 1h05", ScoreSummaryCalculator.formatPracticeStats(25, 65L * 60L))
+    }
+
+    @Test
+    fun verovioIndexHtml_disablesNativeSelectionAndRemapsFilteredMeasureIds() {
+        val htmlFile = File("src/main/assets/verovio/index.html").takeIf { it.exists() }
+            ?: File("app/src/main/assets/verovio/index.html")
+        assertTrue("Expected index.html at ${htmlFile.path}", htmlFile.exists())
+        val content = htmlFile.readText()
+        assertTrue(content.contains("-webkit-user-select: none"))
+        assertTrue(content.contains("user-select: none"))
+        assertTrue(content.contains("-webkit-touch-callout: none"))
+        assertTrue(content.contains("addEventListener(\"contextmenu\""))
+        assertTrue(content.contains("addEventListener(\"selectstart\""))
+        assertTrue(content.contains("addEventListener(\"dragstart\""))
+        assertTrue(content.contains("remapMeasureIdsFromCurrentToolkit"))
+    }
+
+    @Test
+    fun loopController_longPressSingleAndRangeSelection() {
+        val controller = LoopController()
+
+        val single = controller.setLoopMeasures(4, 4, totalMeasures = 12).activeLoop
+        assertNotNull(single)
+        assertEquals(4, single!!.startMeasureIndex)
+        assertEquals(4, single.endMeasureIndex)
+
+        val forward = controller.setLoopMeasures(2, 6, totalMeasures = 12).activeLoop
+        assertNotNull(forward)
+        assertEquals(2, forward!!.startMeasureIndex)
+        assertEquals(6, forward.endMeasureIndex)
+
+        val reversed = controller.setLoopMeasures(6, 2, totalMeasures = 12).activeLoop
+        assertNotNull(reversed)
+        assertEquals(2, reversed!!.startMeasureIndex)
+        assertEquals(6, reversed.endMeasureIndex)
     }
 }

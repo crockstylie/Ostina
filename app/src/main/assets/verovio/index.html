@@ -21,6 +21,10 @@
   * {
     box-sizing: border-box;
     -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-user-drag: none;
   }
   html, body {
     margin: 0;
@@ -31,6 +35,10 @@
     color: var(--ink);
     overflow-x: hidden;
     overflow-y: auto;
+    touch-action: pan-y;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
     font-family: sans-serif;
     transition: background-color 140ms ease, color 140ms ease;
   }
@@ -49,6 +57,12 @@
     width: 100%;
     height: auto;
     color: var(--ink);
+  }
+  .verovio-page svg,
+  .verovio-page svg * {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
   }
   /* Force SMuFL glyphs and notation strokes to follow theme ink instantly */
   .verovio-page svg .definition-scale,
@@ -234,6 +248,7 @@
   var EDGE_SCROLL_DWELL_MS = 180;
   var touchStartX = 0;
   var touchStartY = 0;
+  var touchStartScrollY = 0;
   var touchLastX = 0;
   var touchLastY = 0;
   var touchStartTime = 0;
@@ -667,15 +682,29 @@
     }
   }
 
+  function suppressNativeSelection(ev) {
+    if (ev && ev.cancelable) ev.preventDefault();
+    return false;
+  }
+  document.addEventListener("contextmenu", suppressNativeSelection, { passive: false });
+  document.addEventListener("selectstart", suppressNativeSelection, { passive: false });
+  document.addEventListener("dragstart", suppressNativeSelection, { passive: false });
+  window.addEventListener("scroll", function () {
+    if (!isLoopDragging) clearLongPressTimer();
+  }, { passive: true });
+
   if (rootEl) {
     rootEl.addEventListener("touchstart", function (ev) {
       if (touchLocked || !ev.touches || ev.touches.length !== 1) {
         clearLongPressTimer();
+        if (isLoopDragging) finishLoopDrag(false);
         return;
       }
+      if (isLoopDragging) finishLoopDrag(false);
       var t = ev.touches[0];
       touchStartX = t.clientX;
       touchStartY = t.clientY;
+      touchStartScrollY = window.scrollY || window.pageYOffset || 0;
       touchLastX = t.clientX;
       touchLastY = t.clientY;
       touchStartTime = Date.now();
@@ -684,7 +713,13 @@
 
       longPressTimer = setTimeout(function () {
         longPressTimer = null;
-        if (touchMovedTooFar || touchLocked) return;
+        var currentScrollY = window.scrollY || window.pageYOffset || 0;
+        if (touchMovedTooFar || touchLocked || Math.abs(currentScrollY - touchStartScrollY) > 2) return;
+
+        try {
+          var sel = window.getSelection && window.getSelection();
+          if (sel && sel.removeAllRanges) sel.removeAllRanges();
+        } catch (_e) {}
 
         // 1. Priorité : appui long sur nom d'instrument / marge gauche (Lot 9.4)
         var staffIdx = findVisibleStaffIndexAtPoint(touchStartX, touchStartY);
@@ -722,7 +757,10 @@
       if (!isLoopDragging) {
         var dx = t.clientX - touchStartX;
         var dy = t.clientY - touchStartY;
-        if (dx * dx + dy * dy > MOVE_CANCEL_PX * MOVE_CANCEL_PX) {
+        var currentScrollY = window.scrollY || window.pageYOffset || 0;
+        if (dx * dx + dy * dy > MOVE_CANCEL_PX * MOVE_CANCEL_PX ||
+            Math.abs(currentScrollY - touchStartScrollY) > 2 ||
+            ev.cancelable === false) {
           touchMovedTooFar = true;
           clearLongPressTimer();
         }
@@ -1133,6 +1171,97 @@
     });
   }
 
+  function remapMeasureIdsFromCurrentToolkit(isFiltered, onlyIfIdsChanged) {
+    var svgTimemap = toolkit.renderToTimemap({ includeMeasures: true, includeRests: false }) || [];
+    var svgMeasureIds = [];
+    var seenIds = {};
+    for (var st = 0; st < svgTimemap.length; st++) {
+      var se = svgTimemap[st];
+      if (!se || !se.measureOn) continue;
+      var baseId = stripRendSuffix(se.measureOn);
+      if (!Object.prototype.hasOwnProperty.call(seenIds, baseId)) {
+        seenIds[baseId] = svgMeasureIds.length;
+        svgMeasureIds.push(baseId);
+      }
+    }
+    if (svgMeasureIds.length === 0) return;
+
+    if (onlyIfIdsChanged && !isFiltered &&
+        measureIndexToId.length === svgMeasureIds.length &&
+        measureIndexToId[0] === svgMeasureIds[0]) {
+      measurePageMap = [];
+      for (var rmi = 0; rmi < measureIndexToId.length; rmi++) {
+        var rmId = measureIndexToId[rmi];
+        var rmp = toolkit.getPageWithElement(rmId);
+        if (!rmp || rmp < 1 || rmp > pageCount) rmp = 1;
+        measurePageMap.push(rmp);
+      }
+      for (var rci = 0; rci < cursorEvents.length; rci++) {
+        var rev = cursorEvents[rci];
+        rev.pageNum = measurePageMap[Math.max(0, Math.min(measurePageMap.length - 1, rev.measureIndex))] || 1;
+      }
+      return;
+    }
+
+    var prevMeasureStarts = {};
+    for (var pm = 0; pm < measureIndexToId.length; pm++) {
+      var prevId = measureIndexToId[pm];
+      if (typeof measureStartTimeById[prevId] === "number") {
+        prevMeasureStarts[pm] = measureStartTimeById[prevId];
+      }
+    }
+    measureIndexToId = svgMeasureIds;
+    measureIdToIndex = {};
+    measurePageMap = [];
+    measureStartTimeById = {};
+    for (var mi = 0; mi < svgMeasureIds.length; mi++) {
+      var mId = svgMeasureIds[mi];
+      measureIdToIndex[mId] = mi;
+      if (typeof prevMeasureStarts[mi] === "number") {
+        measureStartTimeById[mId] = prevMeasureStarts[mi];
+      }
+      var mp = toolkit.getPageWithElement(mId);
+      if (!mp || mp < 1 || mp > pageCount) mp = 1;
+      measurePageMap.push(mp);
+    }
+
+    // En vue filtrée, tente de ré-associer les notes du SVG filtré par qstamp
+    var filteredNotesByMeasure = null;
+    if (isFiltered && typeof toolkit.renderToTimemap === "function") {
+      try {
+        var ftm = toolkit.renderToTimemap({ includeMeasures: false, includeRests: true }) || [];
+        filteredNotesByMeasure = Object.create(null);
+        for (var fi = 0; fi < ftm.length; fi++) {
+          var fEntry = ftm[fi];
+          if (!fEntry || !fEntry.on || fEntry.on.length === 0) continue;
+          var fOn = [];
+          for (var fk = 0; fk < fEntry.on.length; fk++) {
+            fOn.push(stripRendSuffix(fEntry.on[fk]));
+          }
+          var fq = Math.round((fEntry.qstamp || 0) * 1000);
+          var fKey = String(fq);
+          filteredNotesByMeasure[fKey] = fOn;
+        }
+      } catch (_e) {
+        filteredNotesByMeasure = null;
+      }
+    }
+
+    // Remap existing full-score cursorEvents in O(M) using cached measurePageMap (Lot 9.1)
+    for (var ci = 0; ci < cursorEvents.length; ci++) {
+      var ev = cursorEvents[ci];
+      var targetIdx = Math.max(0, Math.min(svgMeasureIds.length - 1, ev.measureIndex));
+      ev.measureId = svgMeasureIds[targetIdx];
+      if (isFiltered) {
+        var qKey = (typeof ev.qstamp === "number") ? String(Math.round(ev.qstamp * 1000)) : "";
+        ev.noteIds = (filteredNotesByMeasure && qKey && filteredNotesByMeasure[qKey])
+          ? filteredNotesByMeasure[qKey]
+          : [];
+      }
+      ev.pageNum = measurePageMap[targetIdx] || 1;
+    }
+  }
+
   /**
    * Re-engrave ONLY the SVG layout (landscape rotation, manual zoom, or selective part/staff filter)
    * without calling renderToMIDI() or interrupting the native AAudio stream.
@@ -1179,79 +1308,8 @@
         lastHighlightMeasureId = "";
         lastScrolledSystemY = -1;
 
-        // Extract ordered printed measure IDs from the re-engraved SVG
-        var svgTimemap = toolkit.renderToTimemap({ includeMeasures: true, includeRests: false }) || [];
-        var svgMeasureIds = [];
-        var seenIds = {};
-        for (var st = 0; st < svgTimemap.length; st++) {
-          var se = svgTimemap[st];
-          if (!se || !se.measureOn) continue;
-          var baseId = stripRendSuffix(se.measureOn);
-          if (!Object.prototype.hasOwnProperty.call(seenIds, baseId)) {
-            seenIds[baseId] = svgMeasureIds.length;
-            svgMeasureIds.push(baseId);
-          }
-        }
-
-        if (svgMeasureIds.length > 0) {
-          var prevMeasureStarts = {};
-          for (var pm = 0; pm < measureIndexToId.length; pm++) {
-            var prevId = measureIndexToId[pm];
-            if (typeof measureStartTimeById[prevId] === "number") {
-              prevMeasureStarts[pm] = measureStartTimeById[prevId];
-            }
-          }
-          measureIndexToId = svgMeasureIds;
-          measureIdToIndex = {};
-          measurePageMap = [];
-          measureStartTimeById = {};
-          for (var mi = 0; mi < svgMeasureIds.length; mi++) {
-            var mId = svgMeasureIds[mi];
-            measureIdToIndex[mId] = mi;
-            if (typeof prevMeasureStarts[mi] === "number") {
-              measureStartTimeById[mId] = prevMeasureStarts[mi];
-            }
-            var mp = toolkit.getPageWithElement(mId);
-            if (!mp || mp < 1 || mp > pageCount) mp = 1;
-            measurePageMap.push(mp);
-          }
-
-          // En vue filtrée, tente de ré-associer les notes du SVG filtré par qstamp
-          var filteredNotesByMeasure = null;
-          if (isFiltered && typeof toolkit.renderToTimemap === "function") {
-            try {
-              var ftm = toolkit.renderToTimemap({ includeMeasures: false, includeRests: true }) || [];
-              filteredNotesByMeasure = Object.create(null);
-              for (var fi = 0; fi < ftm.length; fi++) {
-                var fEntry = ftm[fi];
-                if (!fEntry || !fEntry.on || fEntry.on.length === 0) continue;
-                var fOn = [];
-                for (var fk = 0; fk < fEntry.on.length; fk++) {
-                  fOn.push(stripRendSuffix(fEntry.on[fk]));
-                }
-                var fq = Math.round((fEntry.qstamp || 0) * 1000);
-                var fKey = String(fq);
-                filteredNotesByMeasure[fKey] = fOn;
-              }
-            } catch (_e) {
-              filteredNotesByMeasure = null;
-            }
-          }
-
-          // Remap existing full-score cursorEvents in O(M) using cached measurePageMap (Lot 9.1)
-          for (var ci = 0; ci < cursorEvents.length; ci++) {
-            var ev = cursorEvents[ci];
-            var targetIdx = Math.max(0, Math.min(svgMeasureIds.length - 1, ev.measureIndex));
-            ev.measureId = svgMeasureIds[targetIdx];
-            if (isFiltered) {
-              var qKey = (typeof ev.qstamp === "number") ? String(Math.round(ev.qstamp * 1000)) : "";
-              ev.noteIds = (filteredNotesByMeasure && qKey && filteredNotesByMeasure[qKey])
-                ? filteredNotesByMeasure[qKey]
-                : [];
-            }
-            ev.pageNum = measurePageMap[targetIdx] || 1;
-          }
-        }
+        // Extract and remap ordered printed measure IDs from the re-engraved SVG
+        remapMeasureIdsFromCurrentToolkit(isFiltered, false);
 
         var targetPage = 1;
         if (preserveCursor && lastCursorTimeMs >= 0) {
@@ -1570,18 +1628,10 @@
         if (toolkit.loadData(lastDisplayXml)) {
           lastXml = lastDisplayXml;
           pageCount = toolkit.getPageCount();
-          measurePageMap = [];
-          for (var dmi = 0; dmi < measureIndexToId.length; dmi++) {
-            var dmId = measureIndexToId[dmi];
-            var dmp = toolkit.getPageWithElement(dmId);
-            if (!dmp || dmp < 1 || dmp > pageCount) dmp = 1;
-            measurePageMap.push(dmp);
-          }
-          for (var dci = 0; dci < cursorEvents.length; dci++) {
-            var dev = cursorEvents[dci];
-            dev.pageNum = measurePageMap[Math.max(0, Math.min(measurePageMap.length - 1, dev.measureIndex))] || 1;
-          }
+          remapMeasureIdsFromCurrentToolkit(true, false);
         }
+      } else if (unfoldedResult && unfoldedResult.didUnfold) {
+        remapMeasureIdsFromCurrentToolkit(false, true);
       }
 
       // Render page 1 immediately; page 2 deferred in buildPagePlaceholders (Lot 9.1)

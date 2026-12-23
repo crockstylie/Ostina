@@ -1,9 +1,11 @@
 package fr.antoinehory.ostinati.data.engine.verovio
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.graphics.Color
 import android.util.Base64
 import android.util.Log
+import android.view.ActionMode
 import android.view.HapticFeedbackConstants
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
@@ -17,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -65,6 +68,10 @@ fun VerovioScoreHostView(
     onTrackHeaderLongPressed: ((Int) -> Unit)? = null
 ) {
     val scope = rememberCoroutineScope()
+    val currentOnLayoutReady by rememberUpdatedState(onLayoutReady)
+    val currentOnMeasureTapped by rememberUpdatedState(onMeasureTapped)
+    val currentOnLoopRangeSelected by rememberUpdatedState(onLoopRangeSelected)
+    val currentOnTrackHeaderLongPressed by rememberUpdatedState(onTrackHeaderLongPressed)
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var pageReady by remember { mutableStateOf(false) }
 
@@ -311,7 +318,11 @@ fun VerovioScoreHostView(
                 .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
                 .build()
 
-            WebView(context).apply {
+            ScoreWebView(context).apply {
+                setOnLongClickListener { true }
+                // Must stay AFTER setOnLongClickListener, which internally flips isLongClickable to true
+                isLongClickable = false
+                isHapticFeedbackEnabled = false
                 setBackgroundColor(
                     if (renderRequest.displayOptions.sheetTheme == SheetThemeMode.NIGHT) {
                         Color.parseColor("#0B0D10")
@@ -406,7 +417,7 @@ fun VerovioScoreHostView(
                                 viewportEngine?.markLayoutReady(boxes)
 
                                 launch(Dispatchers.Main) {
-                                    onLayoutReady()
+                                    currentOnLayoutReady()
                                 }
                             }
                         }
@@ -424,28 +435,34 @@ fun VerovioScoreHostView(
                         @JavascriptInterface
                         fun onHapticTick() {
                             post {
-                                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                performHapticFeedback(
+                                    HapticFeedbackConstants.LONG_PRESS,
+                                    HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING
+                                )
                             }
                         }
 
                         @JavascriptInterface
                         fun onLoopRangeSelected(startMeasureIndex: Int, endMeasureIndex: Int) {
-                            if (onLoopRangeSelected != null) {
-                                post { onLoopRangeSelected(startMeasureIndex, endMeasureIndex) }
+                            val cb = currentOnLoopRangeSelected
+                            if (cb != null) {
+                                post { cb(startMeasureIndex, endMeasureIndex) }
                             }
                         }
 
                         @JavascriptInterface
                         fun onTrackHeaderLongPressed(visibleStaffIndex: Int) {
-                            if (onTrackHeaderLongPressed != null) {
-                                post { onTrackHeaderLongPressed(visibleStaffIndex) }
+                            val cb = currentOnTrackHeaderLongPressed
+                            if (cb != null) {
+                                post { cb(visibleStaffIndex) }
                             }
                         }
 
                         @JavascriptInterface
                         fun onMeasureTapped(measureIndex: Int) {
-                            if (onMeasureTapped != null) {
-                                post { onMeasureTapped(measureIndex) }
+                            val cb = currentOnMeasureTapped
+                            if (cb != null) {
+                                post { cb(measureIndex) }
                                 return
                             }
                             val viewport = viewportEngine ?: return
@@ -508,4 +525,16 @@ private fun parseMeasureBoxes(json: String): List<MeasureHitBox> {
             )
         }
     }.getOrElse { emptyList() }
+}
+
+/**
+ * WebView dédiée au rendu SVG Verovio avec sélection de texte native et ActionMode désactivés
+ * afin que l'appui long (sélection de boucle / mixeur rapide piste) ne soit jamais intercepté
+ * par les chevrons de sélection Android ni annulé par un `touchcancel`.
+ */
+private class ScoreWebView(context: Context) : WebView(context) {
+    override fun startActionMode(callback: ActionMode.Callback?): ActionMode? = null
+    override fun startActionMode(callback: ActionMode.Callback?, type: Int): ActionMode? = null
+    override fun performLongClick(): Boolean = true
+    override fun performLongClick(x: Float, y: Float): Boolean = true
 }

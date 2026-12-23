@@ -1195,6 +1195,7 @@ class ScoreReaderViewModel(
 
     /** Valide directement une plage de boucle `[startMeasureIndex..endMeasureIndex]` depuis le geste tactile (Lot 9.3). */
     fun onLoopRangeSelected(startMeasureIndex: Int, endMeasureIndex: Int) {
+        if (_uiState.value.isTouchLocked) return
         val total = _uiState.value.scoreDocument?.measureCount ?: return
         val start = minOf(startMeasureIndex, endMeasureIndex).coerceIn(0, (total - 1).coerceAtLeast(0))
         val end = maxOf(startMeasureIndex, endMeasureIndex).coerceIn(start, (total - 1).coerceAtLeast(0))

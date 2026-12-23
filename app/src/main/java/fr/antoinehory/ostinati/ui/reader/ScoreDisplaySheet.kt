@@ -10,15 +10,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,6 +31,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import fr.antoinehory.ostinati.R
 import fr.antoinehory.ostinati.domain.model.StaffLabelsMode
+import fr.antoinehory.ostinati.ui.components.DestructiveConfirmDialog
 import kotlin.math.roundToInt
 
 /**
@@ -51,10 +58,13 @@ fun ScoreDisplaySheet(
     defaultStaffLabelsMode: StaffLabelsMode,
     onZoomCommitted: (Float) -> Unit,
     onStaffLabelsModeSelected: (StaffLabelsMode?) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    scoreTitle: String = "",
+    onResetScoreSettings: (() -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var draftZoom by remember(zoomScale) { mutableFloatStateOf(zoomScale) }
+    var showResetConfirm by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -179,6 +189,34 @@ fun ScoreDisplaySheet(
                     label = { Text(stringResource(R.string.staff_labels_hidden)) }
                 )
             }
+
+            if (onResetScoreSettings != null) {
+                HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
+                OutlinedButton(
+                    onClick = { showResetConfirm = true },
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Rounded.RestartAlt, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.score_reset_settings_action))
+                }
+            }
         }
+    }
+
+    if (showResetConfirm && onResetScoreSettings != null) {
+        DestructiveConfirmDialog(
+            title = stringResource(R.string.score_reset_settings_confirm_title),
+            message = stringResource(R.string.score_reset_settings_confirm_msg, scoreTitle),
+            confirmLabel = stringResource(R.string.score_reset_settings_confirm_btn),
+            onConfirm = {
+                showResetConfirm = false
+                onResetScoreSettings()
+            },
+            onDismiss = { showResetConfirm = false }
+        )
     }
 }

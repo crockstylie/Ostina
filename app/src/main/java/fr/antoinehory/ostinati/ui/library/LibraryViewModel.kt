@@ -205,6 +205,13 @@ class LibraryViewModel : ViewModel() {
         }
     }
 
+    fun resetScorePreset(scoreId: String) {
+        val repo = repository ?: return
+        viewModelScope.launch {
+            repo.resetScorePreset(scoreId)
+        }
+    }
+
     fun onPlaylistGroupSelected(groupTag: String?) {
         selectedPlaylistGroup.value = groupTag
     }

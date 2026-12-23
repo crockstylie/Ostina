@@ -9,18 +9,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -146,6 +150,7 @@ fun ScoreReaderRoute(
         onDismissDisplaySheet = { viewModel.setShowDisplaySheet(false) },
         onZoomCommitted = viewModel::setZoomScale,
         onStaffLabelsModeSelected = viewModel::setScoreStaffLabelsMode,
+        onResetScoreSettings = viewModel::resetAllScoreSettings,
         // Mixer & SoundFonts
         onOpenMixer = { viewModel.setShowMixerSheet(true) },
         onDismissMixer = { viewModel.setShowMixerSheet(false) },
@@ -216,6 +221,7 @@ fun ScoreReaderRoute(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ScoreReaderScreen(
     uiState: ScoreReaderUiState,
@@ -237,6 +243,7 @@ fun ScoreReaderScreen(
     onDismissDisplaySheet: () -> Unit = {},
     onZoomCommitted: (Float) -> Unit = {},
     onStaffLabelsModeSelected: (StaffLabelsMode?) -> Unit = {},
+    onResetScoreSettings: () -> Unit = {},
     onOpenMixer: () -> Unit,
     onDismissMixer: () -> Unit,
     onResetMixer: () -> Unit,
@@ -318,20 +325,22 @@ fun ScoreReaderScreen(
     }
     val context = LocalContext.current
     val view = LocalView.current
-    DisposableEffect(uiState.isFullscreen) {
-        val window = (context as? Activity)?.window
-        val controller = if (window != null) WindowCompat.getInsetsController(window, view) else null
-        if (controller != null) {
-            controller.systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            if (uiState.isFullscreen) {
-                controller.hide(WindowInsetsCompat.Type.systemBars())
-            } else {
-                controller.show(WindowInsetsCompat.Type.systemBars())
-            }
+    LaunchedEffect(uiState.isFullscreen) {
+        val window = (context as? Activity)?.window ?: return@LaunchedEffect
+        val controller = WindowCompat.getInsetsController(window, view)
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (uiState.isFullscreen) {
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
         }
+    }
+    DisposableEffect(Unit) {
         onDispose {
-            controller?.show(WindowInsetsCompat.Type.systemBars())
+            val window = (context as? Activity)?.window ?: return@onDispose
+            WindowCompat.getInsetsController(window, view)
+                .show(WindowInsetsCompat.Type.systemBars())
         }
     }
 
@@ -355,12 +364,15 @@ fun ScoreReaderScreen(
         }
     }
 
+    val horizontalBarInsets = WindowInsets.displayCutout
+        .only(WindowInsetsSides.Horizontal)
+        .union(WindowInsets.navigationBarsIgnoringVisibility.only(WindowInsetsSides.Horizontal))
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .then(if (keepScreenOnEnabled) Modifier.keepScreenOn() else Modifier)
-            .background(if (uiState.isFullscreen) sheetBg else MaterialTheme.colorScheme.background)
-            .then(if (uiState.isFullscreen) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing))
+            .background(sheetBg)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Barre supérieure minimaliste 48.dp (masquée en mode Plein Écran)
@@ -372,6 +384,9 @@ fun ScoreReaderScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .windowInsetsPadding(
+                            WindowInsets.statusBarsIgnoringVisibility.union(horizontalBarInsets)
+                        )
                         .height(48.dp)
                         .padding(horizontal = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -501,6 +516,7 @@ fun ScoreReaderScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .windowInsetsPadding(horizontalBarInsets)
                             .padding(horizontal = 8.dp, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -556,6 +572,7 @@ fun ScoreReaderScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .windowInsetsPadding(horizontalBarInsets)
                             .padding(horizontal = 12.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -595,6 +612,7 @@ fun ScoreReaderScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
             ) {
                 val showSideQueue = !uiState.isFullscreen && uiState.showSetlistPanel && maxWidth >= 600.dp && uiState.setlistQueue.isNotEmpty()
                 Row(modifier = Modifier.fillMaxSize()) {
@@ -851,6 +869,9 @@ fun ScoreReaderScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .windowInsetsPadding(
+                                WindowInsets.navigationBarsIgnoringVisibility.union(horizontalBarInsets)
+                            )
                             .padding(horizontal = 8.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceEvenly
@@ -941,7 +962,7 @@ fun ScoreReaderScreen(
                 color = OstinatiColors.Obsidian.copy(alpha = 0.72f),
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .statusBarsPadding()
+                    .windowInsetsPadding(WindowInsets.displayCutout)
                     .padding(10.dp)
                     .size(40.dp)
             ) {
@@ -963,7 +984,7 @@ fun ScoreReaderScreen(
                     color = OstinatiColors.Obsidian.copy(alpha = 0.72f),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
+                        .windowInsetsPadding(WindowInsets.displayCutout)
                         .padding(bottom = 16.dp)
                         .size(56.dp)
                 ) {
@@ -1018,7 +1039,9 @@ fun ScoreReaderScreen(
             defaultStaffLabelsMode = uiState.defaultStaffLabelsMode,
             onZoomCommitted = onZoomCommitted,
             onStaffLabelsModeSelected = onStaffLabelsModeSelected,
-            onDismiss = onDismissDisplaySheet
+            onDismiss = onDismissDisplaySheet,
+            scoreTitle = uiState.scoreDocument?.title.orEmpty(),
+            onResetScoreSettings = onResetScoreSettings
         )
     }
 
@@ -1097,7 +1120,8 @@ fun ScoreReaderScreen(
             onSaveActiveLoop = onSaveActiveLoop,
             onActivateNamedLoop = onActivateNamedLoop,
             onRemoveNamedLoop = onRemoveNamedLoop,
-            onConfigureSpeedTrainer = onConfigureSpeedTrainer
+            onConfigureSpeedTrainer = onConfigureSpeedTrainer,
+            currentMeasureIndex = uiState.currentMeasureIndex
         )
     }
 

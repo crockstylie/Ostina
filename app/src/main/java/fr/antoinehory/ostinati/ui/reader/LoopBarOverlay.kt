@@ -164,13 +164,15 @@ fun LoopSheet(
     onSaveActiveLoop: (String) -> Unit,
     onActivateNamedLoop: (String) -> Unit,
     onRemoveNamedLoop: (String) -> Unit,
-    onConfigureSpeedTrainer: (SpeedTrainerConfig) -> Unit
+    onConfigureSpeedTrainer: (SpeedTrainerConfig) -> Unit,
+    currentMeasureIndex: Int = 0
 ) {
     var saveName by remember { mutableStateOf("") }
     var loopPendingDelete by remember { mutableStateOf<fr.antoinehory.ostinati.domain.playback.NamedLoop?>(null) }
     val safeMaxMeasure = (totalMeasures - 1).coerceAtLeast(0)
-    val startM = loopState.activeLoop?.startMeasureIndex ?: 0
-    val endM = loopState.activeLoop?.endMeasureIndex ?: safeMaxMeasure
+    val defaultStartM = currentMeasureIndex.coerceIn(0, safeMaxMeasure)
+    val startM = loopState.activeLoop?.startMeasureIndex?.coerceIn(0, safeMaxMeasure) ?: defaultStartM
+    val endM = loopState.activeLoop?.endMeasureIndex?.coerceIn(startM, safeMaxMeasure) ?: safeMaxMeasure
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(

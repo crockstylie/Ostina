@@ -5,8 +5,10 @@ import fr.antoinehory.ostinati.domain.model.PracticePresetCodec
 import fr.antoinehory.ostinati.domain.model.PracticeStatsTracker
 import fr.antoinehory.ostinati.domain.model.ScoreSummaryCalculator
 import fr.antoinehory.ostinati.domain.model.StaffLabelsMode
+import fr.antoinehory.ostinati.domain.music.GmInstrumentCatalog
 import fr.antoinehory.ostinati.domain.music.MusicXmlPartFilter
 import fr.antoinehory.ostinati.domain.playback.LoopController
+import fr.antoinehory.ostinati.domain.playback.SpeedTrainerConfig
 import fr.antoinehory.ostinati.domain.theme.AccentContrast
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -208,5 +210,31 @@ class Lot9FeaturesTest {
         assertNotNull(reversed)
         assertEquals(2, reversed!!.startMeasureIndex)
         assertEquals(6, reversed.endMeasureIndex)
+    }
+
+    @Test
+    fun gmInstrumentCatalog_containsAll128AndSupportsGuitarQuickPickAndMultilingualSearch() {
+        assertEquals(128, GmInstrumentCatalog.names.size)
+        assertTrue(24 in GmInstrumentCatalog.quickPicks)
+        assertTrue(GmInstrumentCatalog.matchesQuery(24, "guitare"))
+        assertTrue(GmInstrumentCatalog.matchesQuery(24, "guitar"))
+        assertTrue(GmInstrumentCatalog.matchesQuery(40, "violon"))
+        assertTrue(GmInstrumentCatalog.matchesQuery(24, "24"))
+    }
+
+    @Test
+    fun loopController_resetAllClearsActiveNamedAndSpeedTrainer() {
+        val controller = LoopController()
+        controller.setLoopMeasures(2, 5, totalMeasures = 16)
+        controller.saveActiveLoop("l1", "Chorus")
+        controller.configureSpeedTrainer(
+            SpeedTrainerConfig(enabled = true, startRatio = 0.70f, targetRatio = 1.00f)
+        )
+
+        val reset = controller.resetAll()
+        assertNull(reset.activeLoop)
+        assertTrue(reset.namedLoops.isEmpty())
+        assertFalse(reset.speedTrainer.enabled)
+        assertEquals(1.0f, reset.currentTempoRatio, 0.0001f)
     }
 }

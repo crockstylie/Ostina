@@ -388,4 +388,9 @@
     <string name="confirm_remove_trusted_msg">„%1$s“ aus der Liste entfernen?</string>
     <string name="confirm_delete_loop_title">Loop löschen?</string>
     <string name="confirm_delete_loop_msg">Gespeicherten Loop „%1$s“ löschen?</string>
+    <string name="mixer_gm_search_hint">Suchen (z. B. Gitarre, Klavier, Akkordeon)…</string>
+    <string name="score_reset_settings_action">Einstellungen zurücksetzen</string>
+    <string name="score_reset_settings_confirm_title">Partitur zurücksetzen?</string>
+    <string name="score_reset_settings_confirm_msg">Loops, Mixer, Instrumente, Tempo, Transposition und Zoom für „%1$s“ zurücksetzen? Titel, Metadaten und Statistik bleiben erhalten.</string>
+    <string name="score_reset_settings_confirm_btn">Zurücksetzen</string>
 </resources>

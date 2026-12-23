@@ -429,6 +429,16 @@ class LibraryRepository(
         )
     }
 
+    /** Réinitialise les réglages de travail (preset + position) sans toucher aux métadonnées ni aux stats. */
+    suspend fun resetScorePreset(scoreId: String) {
+        scoreDao.updatePreset(
+            scoreId = scoreId,
+            presetJson = PracticePresetCodec.encode(PracticePreset()),
+            lastMeasureIndex = 0,
+            lastOpenedAt = clock()
+        )
+    }
+
     suspend fun updateScoreGroupTag(scoreId: String, groupTag: String) {
         scoreDao.updateGroupTag(scoreId, groupTag.trim())
     }

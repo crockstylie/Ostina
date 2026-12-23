@@ -388,4 +388,9 @@
     <string name="confirm_remove_trusted_msg">¿Quitar a «%1$s» de la lista de confianza?</string>
     <string name="confirm_delete_loop_title">¿Eliminar bucle?</string>
     <string name="confirm_delete_loop_msg">¿Eliminar el bucle «%1$s»?</string>
+    <string name="mixer_gm_search_hint">Buscar (ej. Guitarra, Piano, Acordeón)…</string>
+    <string name="score_reset_settings_action">Restablecer ajustes</string>
+    <string name="score_reset_settings_confirm_title">¿Restablecer partitura?</string>
+    <string name="score_reset_settings_confirm_msg">¿Restablecer bucles, mezclador, instrumentos, tempo, transposición y zoom de «%1$s»? El título, los metadatos y las estadísticas se conservan.</string>
+    <string name="score_reset_settings_confirm_btn">Restablecer</string>
 </resources>

@@ -83,6 +83,7 @@ import fr.antoinehory.ostinati.ui.components.resolveIconRes
 import fr.antoinehory.ostinati.ui.components.resolveIconResForGmProgram
 import fr.antoinehory.ostinati.ui.components.DestructiveConfirmDialog
 import fr.antoinehory.ostinati.ui.theme.OstinatiColors
+import fr.antoinehory.ostinati.ui.theme.OstinatiTheme
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -737,10 +738,13 @@ private fun TrackSettingsDialog(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                val headerIconRes = state.midiProgramOverride?.let {
+                    resolveIconResForGmProgram(it)
+                } ?: track.resolveIconRes()
                 Icon(
-                    painter = painterResource(track.resolveIconRes()),
+                    painter = painterResource(headerIconRes),
                     contentDescription = null,
-                    tint = OstinatiColors.Limetine,
+                    tint = OstinatiTheme.accent,
                     modifier = Modifier.size(26.dp)
                 )
                 Text(
@@ -857,7 +861,7 @@ private fun TrackSettingsDialog(
                         OutlinedTextField(
                             value = soundQuery,
                             onValueChange = { soundQuery = it },
-                            placeholder = { Text("Rechercher (ex. Accordion, Piano)…", maxLines = 1) },
+                            placeholder = { Text(stringResource(R.string.mixer_gm_search_hint), maxLines = 1) },
                             leadingIcon = { Icon(Icons.Rounded.Search, null, modifier = Modifier.size(18.dp)) },
                             trailingIcon = {
                                 if (soundQuery.isNotEmpty()) {
@@ -873,41 +877,47 @@ private fun TrackSettingsDialog(
                             if (soundQuery.isBlank()) {
                                 GmInstrumentCatalog.quickPicks + (0..127).filterNot { it in GmInstrumentCatalog.quickPicks }
                             } else {
-                                val q = soundQuery.trim().lowercase()
                                 (0..127).filter { prog ->
-                                    GmInstrumentCatalog.nameFor(prog).lowercase().contains(q) ||
-                                        prog.toString() == q
+                                    GmInstrumentCatalog.matchesQuery(prog, soundQuery)
                                 }
                             }
                         }
-                        Column(
+                        LazyColumn(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(max = 180.dp)
-                                .verticalScroll(rememberScrollState()),
+                                .height(220.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            candidates.take(24).forEach { prog ->
+                            items(items = candidates, key = { it }) { prog ->
                                 val isSelected = prog == effectiveProgram
                                 Surface(
                                     onClick = { onProgramChanged(if (prog == track.midiProgram) null else prog) },
                                     shape = RoundedCornerShape(8.dp),
                                     color = if (isSelected) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
-                                    border = if (isSelected) BorderStroke(1.dp, OstinatiColors.Limetine) else null,
+                                    border = if (isSelected) BorderStroke(1.dp, OstinatiTheme.accent) else null,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(horizontal = 10.dp, vertical = 8.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
+                                        Icon(
+                                            painter = painterResource(resolveIconResForGmProgram(prog)),
+                                            contentDescription = null,
+                                            tint = if (isSelected) OstinatiTheme.accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(20.dp)
+                                        )
                                         Text(
                                             text = GmInstrumentCatalog.nameFor(prog),
                                             style = MaterialTheme.typography.bodySmall,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (isSelected) OstinatiColors.Limetine else MaterialTheme.colorScheme.onSurface
+                                            color = if (isSelected) OstinatiTheme.accent else MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
                                         )
                                         Text(
                                             text = "#$prog",

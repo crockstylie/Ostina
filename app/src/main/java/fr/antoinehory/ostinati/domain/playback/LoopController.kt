@@ -138,6 +138,12 @@ class LoopController(
         return state
     }
 
+    /** Réinitialise intégralement les boucles actives, boucles nommées, *Speed Trainer* et ratio tempo. */
+    fun resetAll(): LoopState {
+        state = LoopState()
+        return state
+    }
+
     /** Enregistre la boucle active dans la liste des boucles nommées. */
     fun saveActiveLoop(id: String, name: String): LoopState {
         val active = state.activeLoop ?: return state

@@ -119,8 +119,11 @@ fun resolveIconResForGmProgram(midiProgram: Int): Int = when (midiProgram) {
     71 -> R.drawable.ic_inst_clarinet
     72, 73 -> R.drawable.ic_inst_flute
     in 74..79 -> R.drawable.ic_inst_recorder
-    105 -> R.drawable.ic_inst_guitar
+    in 104..107 -> R.drawable.ic_inst_guitar
+    108 -> R.drawable.ic_inst_percussion
     109 -> R.drawable.ic_inst_bagpipe
+    110 -> R.drawable.ic_inst_violin
+    111 -> R.drawable.ic_inst_oboe
     in 112..119 -> R.drawable.ic_inst_percussion
     else -> R.drawable.ic_inst_piano
 }

@@ -390,4 +390,9 @@
     <string name="confirm_remove_trusted_msg">Remove “%1$s” from your trusted list?</string>
     <string name="confirm_delete_loop_title">Delete saved loop?</string>
     <string name="confirm_delete_loop_msg">Delete loop “%1$s”?</string>
+    <string name="mixer_gm_search_hint">Search (e.g. Guitar, Piano, Accordion)…</string>
+    <string name="score_reset_settings_action">Reset score settings</string>
+    <string name="score_reset_settings_confirm_title">Reset score settings?</string>
+    <string name="score_reset_settings_confirm_msg">Reset loops, mixer, instruments, tempo, transposition, and zoom for “%1$s”? Title, metadata, and stats will be kept.</string>
+    <string name="score_reset_settings_confirm_btn">Reset</string>
 </resources>

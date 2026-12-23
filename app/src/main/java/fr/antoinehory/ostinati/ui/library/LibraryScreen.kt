@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Settings
@@ -132,12 +133,14 @@ fun LibraryScreen(
     onSearchExpandedChange: ((Boolean) -> Unit)? = null,
     onSortModeSelected: (LibrarySortMode) -> Unit = {},
     onUpdateScoreMetadata: (scoreId: String, title: String, composer: String, groupTag: String, instruments: String) -> Unit = { _, _, _, _, _ -> },
-    onResetScoreStats: (scoreId: String) -> Unit = {}
+    onResetScoreStats: (scoreId: String) -> Unit = {},
+    onResetScorePreset: (scoreId: String) -> Unit = {}
 ) {
     var editingGroupScore by remember { mutableStateOf<LibraryScore?>(null) }
     var editingMetadataScore by remember { mutableStateOf<LibraryScore?>(null) }
     var scorePendingDelete by remember { mutableStateOf<LibraryScore?>(null) }
     var scorePendingResetStats by remember { mutableStateOf<LibraryScore?>(null) }
+    var scorePendingResetPreset by remember { mutableStateOf<LibraryScore?>(null) }
     var renamingGroupTag by remember { mutableStateOf<String?>(null) }
     var addingToSetlistScore by remember { mutableStateOf<LibraryScore?>(null) }
     var showBatchGroupDialog by remember { mutableStateOf(false) }
@@ -559,6 +562,7 @@ fun LibraryScreen(
                         onExport = { onExportScore(score) },
                         onEditGroup = { editingGroupScore = score },
                         onEditMetadata = { editingMetadataScore = score },
+                        onResetPreset = { scorePendingResetPreset = score },
                         onAddToSetlist = { addingToSetlistScore = score },
                         onDelete = { scorePendingDelete = score }
                     )
@@ -905,6 +909,16 @@ fun LibraryScreen(
             onDismiss = { scorePendingResetStats = null }
         )
     }
+
+    scorePendingResetPreset?.let { score ->
+        DestructiveConfirmDialog(
+            title = stringResource(R.string.score_reset_settings_confirm_title),
+            message = stringResource(R.string.score_reset_settings_confirm_msg, score.title),
+            confirmLabel = stringResource(R.string.score_reset_settings_confirm_btn),
+            onConfirm = { onResetScorePreset(score.id) },
+            onDismiss = { scorePendingResetPreset = null }
+        )
+    }
 }
 
 @Composable
@@ -1007,6 +1021,7 @@ private fun ScoreLibraryCard(
     onExport: () -> Unit,
     onEditGroup: () -> Unit,
     onEditMetadata: () -> Unit = {},
+    onResetPreset: () -> Unit = {},
     onAddToSetlist: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -1130,6 +1145,14 @@ private fun ScoreLibraryCard(
                             onClick = {
                                 menuExpanded = false
                                 onExport()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.score_reset_settings_action)) },
+                            leadingIcon = { Icon(Icons.Rounded.RestartAlt, null) },
+                            onClick = {
+                                menuExpanded = false
+                                onResetPreset()
                             }
                         )
                         DropdownMenuItem(

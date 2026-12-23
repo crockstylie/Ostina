@@ -524,7 +524,8 @@ class MainActivity : ComponentActivity() {
                                     onSearchExpandedChange = { librarySearchExpanded = it },
                                     onSortModeSelected = libraryViewModel::onSortModeSelected,
                                     onUpdateScoreMetadata = libraryViewModel::updateScoreMetadata,
-                                    onResetScoreStats = libraryViewModel::resetScoreStats
+                                    onResetScoreStats = libraryViewModel::resetScoreStats,
+                                    onResetScorePreset = libraryViewModel::resetScorePreset
                                 )
 
                                 OstinatiTab.PLAYLISTS -> PlaylistsScreen(

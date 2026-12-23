@@ -388,4 +388,9 @@
     <string name="confirm_remove_trusted_msg">Remover «%1$s» da lista de confiança?</string>
     <string name="confirm_delete_loop_title">Eliminar loop?</string>
     <string name="confirm_delete_loop_msg">Eliminar o loop «%1$s»?</string>
+    <string name="mixer_gm_search_hint">Pesquisar (ex. Guitarra, Piano, Acordeão)…</string>
+    <string name="score_reset_settings_action">Repor definições</string>
+    <string name="score_reset_settings_confirm_title">Repor partitura?</string>
+    <string name="score_reset_settings_confirm_msg">Repor loops, misturador, instrumentos, tempo, transposição e zoom de «%1$s»? Título, metadados e estatísticas são mantidos.</string>
+    <string name="score_reset_settings_confirm_btn">Repor</string>
 </resources>

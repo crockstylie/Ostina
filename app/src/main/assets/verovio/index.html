@@ -309,6 +309,9 @@
         relayoutSvgOnly(lastDisplayXml || lastFullXml, lastTheme, currentZoom, true, true);
         return;
       }
+      if (lastEngravedWidth > 0 && Math.abs(newWidth - lastEngravedWidth) < 2) {
+        return;
+      }
       for (var p = 1; p <= pageCount; p++) {
         var el = pageElements[p - 1];
         if (el && el.dataset.rendered === "1") {

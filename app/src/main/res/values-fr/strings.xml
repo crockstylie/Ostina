@@ -390,4 +390,9 @@
     <string name="confirm_remove_trusted_msg">Retirer « %1$s » de votre carnet de confiance ?</string>
     <string name="confirm_delete_loop_title">Supprimer la boucle ?</string>
     <string name="confirm_delete_loop_msg">Supprimer la boucle nommée « %1$s » ?</string>
+    <string name="mixer_gm_search_hint">Rechercher (ex. Guitare, Piano, Accordéon)…</string>
+    <string name="score_reset_settings_action">Réinitialiser les réglages</string>
+    <string name="score_reset_settings_confirm_title">Réinitialiser la partition ?</string>
+    <string name="score_reset_settings_confirm_msg">Remettre à l\'origine les boucles, le mixeur, les instruments, le tempo, la transposition et le zoom de « %1$s » ? Le titre, les métadonnées et les stats sont conservés.</string>
+    <string name="score_reset_settings_confirm_btn">Réinitialiser</string>
 </resources>

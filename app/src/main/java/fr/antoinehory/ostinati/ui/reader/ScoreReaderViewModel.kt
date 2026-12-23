@@ -849,6 +849,7 @@ class ScoreReaderViewModel(
         when (_uiState.value.playbackStatus) {
             PlaybackStatus.PLAYING -> {
                 audioEngine.pause()
+                syncCurrentMeasureFromAudio()
                 _uiState.update { it.copy(playbackStatus = PlaybackStatus.PAUSED) }
             }
             PlaybackStatus.ENDED -> rewindToStart()
@@ -856,6 +857,21 @@ class ScoreReaderViewModel(
                 audioEngine.play()
                 _uiState.update { it.copy(playbackStatus = PlaybackStatus.PLAYING) }
             }
+        }
+    }
+
+    private fun syncCurrentMeasureFromAudio() {
+        val doc = _uiState.value.scoreDocument ?: return
+        val viewport = viewportEngine as? VerovioViewportEngine ?: return
+        val nowMs = audioEngine.currentTimeMsAtomic.get()
+        if (nowMs <= 0L) return
+        val locatedIdx = viewport.locateCursor(
+            timeMs = nowMs.toDouble(),
+            totalDurationMs = viewport.timemapDurationMs.value.toDouble()
+        ).first
+        if (locatedIdx >= 0) {
+            val clamped = locatedIdx.coerceIn(0, (doc.measureCount - 1).coerceAtLeast(0))
+            _uiState.update { it.copy(currentMeasureIndex = clamped) }
         }
     }
 
@@ -1148,6 +1164,96 @@ class ScoreReaderViewModel(
         pushMixerToAudio(reset, FocusModeState.None)
     }
 
+    /**
+     * Réinitialise tous les réglages de travail de la partition active (boucles, mixeur,
+     * instruments GM, visibilité, Focus/Solo, tempo, métronome, décompte, transposition,
+     * zoom, surcharge de labels, position → 0) sans toucher aux métadonnées ni aux stats.
+     */
+    fun resetAllScoreSettings() {
+        if (_uiState.value.scoreDocument == null) return
+        audioEngine.pause()
+        audioEngine.stop()
+        audioEngine.seekToTimeMs(0L)
+        viewportEngine.updateCursorTick(0L)
+
+        val resetTracks = _uiState.value.trackMixerStates.map {
+            it.copy(slider01 = 1.0f, muted = false, pan = 0.0f, midiProgramOverride = null)
+        }
+        val resetLoop = loopController.resetAll()
+
+        audioEngine.setTempoRatio(1.0f)
+        audioEngine.setMetronomeVolume(0.0f)
+        audioEngine.setCountInBars(0)
+        audioEngine.setLoopTimeMs(null, null)
+        pushMixerToAudio(resetTracks, FocusModeState.None)
+
+        val wasTransposed = _uiState.value.transposeState.isActive
+        val defaultLabels = _uiState.value.defaultStaffLabelsMode
+        val resetTranspose = _uiState.value.transposeState.copy(
+            targetInstrument = _uiState.value.transposeState.sourceInstrument,
+            octaveShift = 0,
+            globalSemitones = 0,
+            enharmonicPreference = EnharmonicPreference.AUTO,
+            isActive = false
+        )
+        val baseXml = baseCanonicalMusicXml
+        if (baseXml != null) {
+            activeFullMusicXml = baseXml
+            val defaultDisplayXml = if (defaultLabels != StaffLabelsMode.ALL_SYSTEMS) {
+                computeFilteredDisplayXml(baseXml, _uiState.value.tracks, emptySet(), defaultLabels)
+                    .takeIf { it != baseXml }
+            } else {
+                null
+            }
+            if (wasTransposed) {
+                val options = ScoreDisplayOptions(
+                    sheetTheme = _uiState.value.sheetTheme,
+                    accentArgb = _uiState.value.accentColorArgb,
+                    zoomScale = 1.0f,
+                    staffLabelsMode = defaultLabels
+                )
+                val vp = viewportEngine
+                if (vp is VerovioViewportEngine) {
+                    vp.loadMusicXml(baseXml, options, defaultDisplayXml)
+                } else {
+                    vp.loadMusicXml(baseXml, options)
+                }
+            } else {
+                viewportEngine.setZoom(1.0f)
+                (viewportEngine as? VerovioViewportEngine)?.setDisplayMusicXml(defaultDisplayXml)
+                viewportEngine.setHighlightedLoop(null)
+                viewportEngine.scrollToMeasure(0, smooth = false)
+            }
+        }
+
+        _uiState.update {
+            it.copy(
+                trackMixerStates = resetTracks,
+                focusMode = FocusModeState.None,
+                focusDuckDb = MixerGainCalculator.DEFAULT_FOCUS_DUCK_DB,
+                autoHideOtherTracksOnFocus = false,
+                hiddenTrackIndices = emptySet(),
+                zoomScale = 1.0f,
+                tempoRatio = 1.0f,
+                metronomeVolume = 0.0f,
+                countInBars = 0,
+                loopState = resetLoop,
+                isLoopSelectMode = false,
+                transposeState = resetTranspose,
+                currentMeasureIndex = 0,
+                staffLabelsModeOverride = null,
+                playbackStatus = PlaybackStatus.READY,
+                showDisplaySheet = false,
+                showMixerSheet = false,
+                showLoopSheet = false,
+                showTransposeSheet = false,
+                quickMixerTrackIndex = null
+            )
+        }
+        refreshTransposePreview(resetTranspose)
+        savePresetNow()
+    }
+
     private fun pushMixerToAudio(tracks: List<TrackMixerState>, focus: FocusModeState) {
         val effective = MixerGainCalculator.computeEffectiveGains(tracks, focus)
         audioEngine.applyTrackGains(effective)
@@ -1158,6 +1264,9 @@ class ScoreReaderViewModel(
     // -------------------------------------------------------------------------
 
     fun setShowLoopSheet(show: Boolean) {
+        if (show && _uiState.value.playbackStatus == PlaybackStatus.PLAYING) {
+            syncCurrentMeasureFromAudio()
+        }
         _uiState.update { it.copy(showLoopSheet = show) }
     }
 
@@ -1208,38 +1317,45 @@ class ScoreReaderViewModel(
         val total = _uiState.value.scoreDocument?.measureCount ?: return
         val next = loopController.setLoopMeasures(startMeasureIndex, endMeasureIndex, totalMeasures = total)
         applyLoopState(next)
+        schedulePresetSave()
     }
 
     fun selectLoopSection(section: RehearsalSection) {
         val total = _uiState.value.scoreDocument?.measureCount
         val next = loopController.selectSection(section, total)
         applyLoopState(next)
+        schedulePresetSave()
     }
 
     fun selectWholeScoreLoop() {
         val total = _uiState.value.scoreDocument?.measureCount ?: return
         val next = loopController.selectWholeScore(total)
         applyLoopState(next)
+        schedulePresetSave()
     }
 
     fun clearLoop() {
         val next = loopController.clearLoop()
         applyLoopState(next, disableSelectMode = true)
+        schedulePresetSave()
     }
 
     fun saveActiveLoop(name: String) {
         val next = loopController.saveActiveLoop(id = UUID.randomUUID().toString().take(8), name = name)
         _uiState.update { it.copy(loopState = next) }
+        schedulePresetSave()
     }
 
     fun activateNamedLoop(id: String) {
         val next = loopController.activateNamedLoop(id)
         applyLoopState(next)
+        schedulePresetSave()
     }
 
     fun removeNamedLoop(id: String) {
         val next = loopController.removeNamedLoop(id)
         _uiState.update { it.copy(loopState = next) }
+        schedulePresetSave()
     }
 
     fun configureSpeedTrainer(config: SpeedTrainerConfig) {

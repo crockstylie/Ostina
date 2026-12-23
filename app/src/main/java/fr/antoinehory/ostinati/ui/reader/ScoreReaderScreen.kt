@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Contrast
+import androidx.compose.material.icons.rounded.DisplaySettings
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
@@ -94,6 +96,7 @@ import fr.antoinehory.ostinati.data.engine.verovio.VerovioViewportEngine
 import fr.antoinehory.ostinati.domain.mixer.FocusModeState
 import fr.antoinehory.ostinati.domain.model.RehearsalSection
 import fr.antoinehory.ostinati.domain.model.SheetThemeMode
+import fr.antoinehory.ostinati.domain.model.StaffLabelsMode
 import fr.antoinehory.ostinati.domain.music.EnharmonicPreference
 import fr.antoinehory.ostinati.domain.music.InstrumentProfile
 import fr.antoinehory.ostinati.domain.playback.PlaybackStatus
@@ -101,6 +104,7 @@ import fr.antoinehory.ostinati.domain.playback.ScoreAudioEngine
 import fr.antoinehory.ostinati.domain.playback.ScoreRenderRequest
 import fr.antoinehory.ostinati.domain.playback.SpeedTrainerConfig
 import fr.antoinehory.ostinati.ui.theme.OstinatiColors
+import fr.antoinehory.ostinati.ui.theme.OstinatiTheme
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
@@ -135,6 +139,13 @@ fun ScoreReaderRoute(
         onDismissWarnings = { viewModel.setShowWarningsDialog(false) },
         onLayoutReady = viewModel::onViewportLayoutReady,
         onMeasureTapped = viewModel::onMeasureTapped,
+        onLoopRangeSelected = viewModel::onLoopRangeSelected,
+        onTrackHeaderLongPressed = viewModel::onTrackHeaderLongPressed,
+        onDismissQuickMixer = viewModel::dismissTrackQuickMixer,
+        onOpenDisplaySheet = { viewModel.setShowDisplaySheet(true) },
+        onDismissDisplaySheet = { viewModel.setShowDisplaySheet(false) },
+        onZoomCommitted = viewModel::setZoomScale,
+        onStaffLabelsModeSelected = viewModel::setScoreStaffLabelsMode,
         // Mixer & SoundFonts
         onOpenMixer = { viewModel.setShowMixerSheet(true) },
         onDismissMixer = { viewModel.setShowMixerSheet(false) },
@@ -219,6 +230,13 @@ fun ScoreReaderScreen(
     onDismissWarnings: () -> Unit,
     onLayoutReady: () -> Unit,
     onMeasureTapped: (Int) -> Unit,
+    onLoopRangeSelected: (Int, Int) -> Unit = { _, _ -> },
+    onTrackHeaderLongPressed: (Int) -> Unit = {},
+    onDismissQuickMixer: () -> Unit = {},
+    onOpenDisplaySheet: () -> Unit = {},
+    onDismissDisplaySheet: () -> Unit = {},
+    onZoomCommitted: (Float) -> Unit = {},
+    onStaffLabelsModeSelected: (StaffLabelsMode?) -> Unit = {},
     onOpenMixer: () -> Unit,
     onDismissMixer: () -> Unit,
     onResetMixer: () -> Unit,
@@ -396,7 +414,7 @@ fun ScoreReaderScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.WarningAmber,
                                     contentDescription = stringResource(R.string.import_warnings_title),
-                                    tint = OstinatiColors.Limetine
+                                    tint = OstinatiTheme.accent
                                 )
                                 Badge(modifier = Modifier.align(Alignment.TopEnd)) {
                                     Text(text = uiState.warnings.size.toString())
@@ -413,7 +431,24 @@ fun ScoreReaderScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
                                 contentDescription = stringResource(R.string.reader_setlist_queue),
-                                tint = if (uiState.showSetlistPanel) OstinatiColors.Limetine else MaterialTheme.colorScheme.onSurface
+                                tint = if (uiState.showSetlistPanel) OstinatiTheme.accent else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+
+                    // Affichage (zoom & noms d'instruments en modale — Lot 9.4)
+                    if (uiState.scoreDocument != null) {
+                        IconButton(
+                            onClick = onOpenDisplaySheet,
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.DisplaySettings,
+                                contentDescription = stringResource(R.string.display_sheet_title),
+                                tint = if (
+                                    kotlin.math.abs(uiState.zoomScale - 1.0f) >= 0.01f ||
+                                    uiState.staffLabelsModeOverride != null
+                                ) OstinatiTheme.accent else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -442,7 +477,7 @@ fun ScoreReaderScreen(
                         )
                     }
 
-                    // Verrou anti-touche (Limetine quand actif)
+                    // Verrou anti-touche (couleur accent quand actif)
                     IconButton(
                         onClick = onToggleTouchLock,
                         modifier = Modifier.size(38.dp)
@@ -450,7 +485,7 @@ fun ScoreReaderScreen(
                         Icon(
                             imageVector = if (uiState.isTouchLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
                             contentDescription = stringResource(R.string.reader_lock_touch),
-                            tint = if (uiState.isTouchLocked) OstinatiColors.Limetine else MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = if (uiState.isTouchLocked) OstinatiTheme.accent else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -514,7 +549,7 @@ fun ScoreReaderScreen(
                     color = if (isNearbySyncPaused) {
                         OstinatiColors.WarningAmber.copy(alpha = 0.16f)
                     } else {
-                        OstinatiColors.Limetine.copy(alpha = 0.14f)
+                        OstinatiTheme.accent.copy(alpha = 0.14f)
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -532,7 +567,7 @@ fun ScoreReaderScreen(
                                 stringResource(R.string.nearby_sync_pill, nearbySyncLeaderName)
                             },
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (isNearbySyncPaused) OstinatiColors.WarningAmber else OstinatiColors.Limetine,
+                            color = if (isNearbySyncPaused) OstinatiColors.WarningAmber else OstinatiTheme.accent,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -544,7 +579,7 @@ fun ScoreReaderScreen(
                             Text(
                                 text = stringResource(R.string.nearby_sync_rejoin),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = OstinatiColors.Limetine,
+                                color = OstinatiTheme.accent,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier
                                     .clickable { onRejoinNearbySync() }
@@ -631,20 +666,11 @@ fun ScoreReaderScreen(
                         modifier = Modifier.fillMaxSize(),
                         audioEngine = audioEngine,
                         viewportEngine = viewportEngine,
-                        onMeasureTapped = onMeasureTapped
+                        touchLocked = uiState.isTouchLocked,
+                        onMeasureTapped = onMeasureTapped,
+                        onLoopRangeSelected = onLoopRangeSelected,
+                        onTrackHeaderLongPressed = onTrackHeaderLongPressed
                     )
-                    // Contrôle de zoom manuel compact (60 %..180 %) sans interruption audio
-                    if (!uiState.isFullscreen && !uiState.isTouchLocked && !uiState.allTracksHidden) {
-                        CompactZoomPill(
-                            zoomScale = uiState.zoomScale,
-                            onZoomOut = onZoomOut,
-                            onResetZoom = onResetZoom,
-                            onZoomIn = onZoomIn,
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(8.dp)
-                        )
-                    }
 
                     // Lot 7.1 : État vide non destructif lorsque toutes les pistes sont masquées (audio préservé)
                     if (uiState.allTracksHidden) {
@@ -851,13 +877,13 @@ fun ScoreReaderScreen(
                             onClick = onOpenLoopSheet
                         )
 
-                        // 3. Play / Pause / Retour au début (en fin de partition) Limetine 48.dp
+                        // 3. Play / Pause / Retour au début (en fin de partition) 48.dp
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (hasScore) OstinatiColors.Limetine
+                                    if (hasScore) OstinatiTheme.accent
                                     else MaterialTheme.colorScheme.surfaceVariant
                                 )
                                 .clickable(enabled = hasScore, onClick = onTogglePlayPause),
@@ -874,7 +900,7 @@ fun ScoreReaderScreen(
                                     isEnded -> stringResource(R.string.reader_rewind_start)
                                     else -> stringResource(R.string.play)
                                 },
-                                tint = if (hasScore) OstinatiColors.Obsidian else MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = if (hasScore) OstinatiTheme.onAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(28.dp)
                             )
                         }
@@ -907,7 +933,7 @@ fun ScoreReaderScreen(
             }
         }
 
-        // Bouton discret flottant de sortie du mode Plein Écran (en haut à droite)
+        // Plein écran ultra-épuré (Lot 9.4) : uniquement Quitter en haut à droite + Play/Pause/Replay flottant en bas au centre
         if (uiState.isFullscreen) {
             Surface(
                 onClick = onToggleFullscreen,
@@ -923,9 +949,40 @@ fun ScoreReaderScreen(
                     Icon(
                         imageVector = Icons.Rounded.FullscreenExit,
                         contentDescription = stringResource(R.string.reader_fullscreen_exit),
-                        tint = OstinatiColors.Limetine,
+                        tint = OstinatiTheme.accent,
                         modifier = Modifier.size(22.dp)
                     )
+                }
+            }
+
+            if (uiState.scoreDocument != null) {
+                val isEndedFs = uiState.playbackStatus == PlaybackStatus.ENDED
+                Surface(
+                    onClick = onTogglePlayPause,
+                    shape = CircleShape,
+                    color = OstinatiColors.Obsidian.copy(alpha = 0.72f),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = 16.dp)
+                        .size(56.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = when {
+                                isPlaying -> Icons.Rounded.Pause
+                                isEndedFs -> Icons.Rounded.Replay
+                                else -> Icons.Rounded.PlayArrow
+                            },
+                            contentDescription = when {
+                                isPlaying -> stringResource(R.string.pause)
+                                isEndedFs -> stringResource(R.string.reader_rewind_start)
+                                else -> stringResource(R.string.play)
+                            },
+                            tint = OstinatiTheme.accent,
+                            modifier = Modifier.size(30.dp)
+                        )
+                    }
                 }
             }
         }
@@ -951,6 +1008,40 @@ fun ScoreReaderScreen(
                     )
                 }
             }
+        }
+    }
+
+    if (uiState.showDisplaySheet) {
+        ScoreDisplaySheet(
+            zoomScale = uiState.zoomScale,
+            staffLabelsModeOverride = uiState.staffLabelsModeOverride,
+            defaultStaffLabelsMode = uiState.defaultStaffLabelsMode,
+            onZoomCommitted = onZoomCommitted,
+            onStaffLabelsModeSelected = onStaffLabelsModeSelected,
+            onDismiss = onDismissDisplaySheet
+        )
+    }
+
+    val quickTrackIdx = uiState.quickMixerTrackIndex
+    if (quickTrackIdx != null) {
+        val track = uiState.tracks.getOrNull(quickTrackIdx)
+        val trackState = uiState.trackMixerStates.firstOrNull { it.trackIndex == quickTrackIdx }
+        if (track != null && trackState != null) {
+            val onlyThisVisible = uiState.tracks.indices.filter { it != quickTrackIdx }.toSet()
+            TrackQuickMixerSheet(
+                track = track,
+                trackState = trackState,
+                focusMode = uiState.focusMode,
+                isIsolated = uiState.hiddenTrackIndices == onlyThisVisible && uiState.tracks.size > 1,
+                onFocusToggle = { onTrackFocusTapped(quickTrackIdx) },
+                onSoloToggle = { onTrackSoloToggled(quickTrackIdx) },
+                onMuteToggle = { onTrackMuteToggled(quickTrackIdx) },
+                onIsolateVisible = { onIsolateTrackVisible(quickTrackIdx) },
+                onHideTrack = { onTrackVisibilityToggled(quickTrackIdx) },
+                onSliderChange = { onTrackSliderChanged(quickTrackIdx, it) },
+                onOpenFullMixer = onOpenMixer,
+                onDismiss = onDismissQuickMixer
+            )
         }
     }
 
@@ -1062,7 +1153,7 @@ private fun DockSlotButton(
 ) {
     val tint = when {
         !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-        active -> OstinatiColors.Limetine
+        active -> OstinatiTheme.accent
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     Column(
@@ -1085,7 +1176,7 @@ private fun DockSlotButton(
                     modifier = Modifier
                         .size(7.dp)
                         .clip(CircleShape)
-                        .background(OstinatiColors.Limetine)
+                        .background(OstinatiTheme.accent)
                         .align(Alignment.TopEnd)
                 )
             }
@@ -1099,64 +1190,5 @@ private fun DockSlotButton(
             color = tint,
             maxLines = 1
         )
-    }
-}
-
-@Composable
-private fun CompactZoomPill(
-    zoomScale: Float,
-    onZoomOut: () -> Unit,
-    onResetZoom: () -> Unit,
-    onZoomIn: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val pct = (zoomScale * 100f).roundToInt()
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(999.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-        tonalElevation = 2.dp,
-        shadowElevation = 2.dp
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)
-        ) {
-            IconButton(
-                onClick = onZoomOut,
-                enabled = zoomScale > ScoreReaderViewModel.MIN_ZOOM_SCALE + 0.01f,
-                modifier = Modifier.size(30.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Remove,
-                    contentDescription = stringResource(R.string.zoom_out),
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-            TextButton(
-                onClick = onResetZoom,
-                modifier = Modifier.height(30.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 0.dp)
-            ) {
-                Text(
-                    text = "$pct%",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = if (pct != 100) OstinatiColors.Limetine else MaterialTheme.colorScheme.onSurface
-                )
-            }
-            IconButton(
-                onClick = onZoomIn,
-                enabled = zoomScale < ScoreReaderViewModel.MAX_ZOOM_SCALE - 0.01f,
-                modifier = Modifier.size(30.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = stringResource(R.string.zoom_in),
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-        }
     }
 }

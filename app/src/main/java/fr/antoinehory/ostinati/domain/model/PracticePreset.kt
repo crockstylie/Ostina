@@ -32,7 +32,9 @@ data class PracticePreset(
     val transposeOctaveShift: Int = 0,
     val transposeGlobalSemitones: Int = 0,
     val transposeEnharmonic: EnharmonicPreference = EnharmonicPreference.AUTO,
-    val transposeActive: Boolean = false
+    val transposeActive: Boolean = false,
+    /** Surcharge par partition du mode d'affichage des noms d'instruments (`null` = réglage global). */
+    val staffLabelsMode: StaffLabelsMode? = null
 ) {
     /** Indique si la partition dispose de réglages non-triviaux à afficher en pastilles. */
     val hasFocus: Boolean get() = focusModeType == "FOCUS" || focusModeType == "SOLO"
@@ -66,6 +68,7 @@ object PracticePresetCodec {
             "transposeGlobalSemitones" to preset.transposeGlobalSemitones,
             "transposeEnharmonic" to preset.transposeEnharmonic.name,
             "transposeActive" to preset.transposeActive,
+            "staffLabelsMode" to preset.staffLabelsMode?.name,
             "tracks" to preset.trackMixerStates.map { t ->
                 linkedMapOf<String, Any?>(
                     "i" to t.trackIndex,
@@ -124,6 +127,10 @@ object PracticePresetCodec {
                 EnharmonicPreference.valueOf((map["transposeEnharmonic"] as? String) ?: "AUTO")
             }.getOrDefault(EnharmonicPreference.AUTO)
 
+            val staffLabelsMode = (map["staffLabelsMode"] as? String)?.let { raw ->
+                runCatching { StaffLabelsMode.valueOf(raw) }.getOrNull()
+            }
+
             PracticePreset(
                 trackMixerStates = tracks,
                 focusModeType = (map["focusModeType"] as? String) ?: "NONE",
@@ -147,7 +154,8 @@ object PracticePresetCodec {
                 transposeOctaveShift = ((map["transposeOctaveShift"] as? Number)?.toInt() ?: 0).coerceIn(-2, 2),
                 transposeGlobalSemitones = ((map["transposeGlobalSemitones"] as? Number)?.toInt() ?: 0).coerceIn(-12, 12),
                 transposeEnharmonic = enharmonic,
-                transposeActive = (map["transposeActive"] as? Boolean) ?: false
+                transposeActive = (map["transposeActive"] as? Boolean) ?: false,
+                staffLabelsMode = staffLabelsMode
             )
         }.getOrElse { PracticePreset() }
     }

@@ -51,11 +51,53 @@ class VerovioViewportEngine : ScoreViewportEngine {
         val nonce: Long
     )
 
+    data class CursorSyncCommand(
+        val timeMs: Long,
+        val autoScroll: Boolean,
+        val nonce: Long
+    )
+
     private val _scrollCommand = MutableStateFlow<ScrollCommand?>(null)
     val scrollCommand: StateFlow<ScrollCommand?> = _scrollCommand.asStateFlow()
     private var scrollNonce = 0L
 
+    private val _cursorSyncCommand = MutableStateFlow<CursorSyncCommand?>(null)
+    val cursorSyncCommand: StateFlow<CursorSyncCommand?> = _cursorSyncCommand.asStateFlow()
+    private var cursorSyncNonce = 0L
+
     private var revisionCounter = 0L
+    val currentRevision: Long get() = revisionCounter
+
+    override fun resetForLoading() {
+        _layoutReady.value = false
+        _loadingStage.value = ScoreLoadingStage.READING_FILE
+        _timemap.value = emptyList()
+        _measureStartTimesMs.value = emptyList()
+        _timemapDurationMs.value = 0L
+        _measureBounds.value = emptyList()
+        _cursorSyncCommand.value = null
+        _scrollCommand.value = null
+        _renderRequest.value = ScoreRenderRequest(
+            musicXml = null,
+            displayMusicXml = null,
+            displayOptions = _renderRequest.value.displayOptions,
+            highlightedLoop = null,
+            revision = ++revisionCounter
+        )
+    }
+
+    override fun beginRelayout() {
+        _layoutReady.value = false
+        _loadingStage.value = ScoreLoadingStage.ENGRAVING_PAGES
+    }
+
+    override fun syncCursorToTime(timeMs: Long, autoScroll: Boolean) {
+        _cursorSyncCommand.value = CursorSyncCommand(
+            timeMs = timeMs.coerceAtLeast(0L),
+            autoScroll = autoScroll,
+            nonce = ++cursorSyncNonce
+        )
+    }
 
     override fun loadMusicXml(xml: String, displayOptions: ScoreDisplayOptions) {
         _layoutReady.value = false
@@ -66,6 +108,24 @@ class VerovioViewportEngine : ScoreViewportEngine {
         _renderRequest.value = ScoreRenderRequest(
             musicXml = xml,
             displayMusicXml = null,
+            displayOptions = displayOptions,
+            revision = ++revisionCounter
+        )
+    }
+
+    /**
+     * Charge une nouvelle partition et son éventuel `displayMusicXml` filtré en une seule
+     * requête atomique (évite un double rendu SVG inutile au montage).
+     */
+    fun loadMusicXml(xml: String, displayOptions: ScoreDisplayOptions, displayMusicXml: String?) {
+        _layoutReady.value = false
+        _loadingStage.value = ScoreLoadingStage.INITIALIZING_ENGINE
+        _timemap.value = emptyList()
+        _measureStartTimesMs.value = emptyList()
+        _timemapDurationMs.value = 0L
+        _renderRequest.value = ScoreRenderRequest(
+            musicXml = xml,
+            displayMusicXml = displayMusicXml,
             displayOptions = displayOptions,
             revision = ++revisionCounter
         )

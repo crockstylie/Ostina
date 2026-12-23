@@ -16,7 +16,9 @@ import fr.antoinehory.ostinati.data.nearby.NearbyRoomMode
 import fr.antoinehory.ostinati.data.storage.SoundFontStorage
 import fr.antoinehory.ostinati.domain.mixer.MixerGainCalculator
 import fr.antoinehory.ostinati.domain.model.SheetThemeMode
+import fr.antoinehory.ostinati.domain.model.StaffLabelsMode
 import fr.antoinehory.ostinati.domain.music.EnharmonicPreference
+import fr.antoinehory.ostinati.domain.theme.AccentContrast
 import fr.antoinehory.ostinati.ui.reader.PedalAction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -65,7 +67,7 @@ data class AppSettings(
     val pedalCenterAction: PedalAction = PedalAction.TOGGLE_PLAY_PAUSE,
     val lastBackupEpochMs: Long = 0L,
     val languageTag: String = "",
-    val displayName: String = "Musicien",
+    val displayName: String = "",
     val instrumentLabel: String = "Instrument",
     // Lot 8.3 / 8.6 / 8.7
     val audioSyncOffsetMs: Int = 0,
@@ -73,7 +75,10 @@ data class AppSettings(
     val metronomeAccentSoundKey: Int = -1,
     val metronomeBeatSoundKey: Int = -1,
     val standaloneMetronomeBpm: Int = 120,
-    val standaloneMetronomeVolume: Float = 0.80f
+    val standaloneMetronomeVolume: Float = 0.80f,
+    // Lot 9.4 & 9.5
+    val defaultStaffLabelsMode: StaffLabelsMode = StaffLabelsMode.ALL_SYSTEMS,
+    val accentColorArgb: Int = AccentContrast.DEFAULT_LIMETINE_ARGB
 )
 
 /**
@@ -129,14 +134,20 @@ class OstinatiPreferences(context: Context) {
                 pedalCenterAction = enumOrDefault(prefs[Keys.PEDAL_CENTER_ACTION], PedalAction.TOGGLE_PLAY_PAUSE),
                 lastBackupEpochMs = prefs[Keys.LAST_BACKUP_EPOCH_MS] ?: 0L,
                 languageTag = prefs[Keys.LANGUAGE_TAG].orEmpty(),
-                displayName = prefs[Keys.NEARBY_DISPLAY_NAME].orEmpty().ifBlank { "Musicien" },
-                instrumentLabel = prefs[Keys.NEARBY_INSTRUMENT].orEmpty().ifBlank { "Instrument" },
+                displayName = prefs[Keys.NEARBY_DISPLAY_NAME].orEmpty(),
+                instrumentLabel = prefs[Keys.NEARBY_INSTRUMENT].orEmpty(),
                 audioSyncOffsetMs = (prefs[Keys.AUDIO_SYNC_OFFSET_MS] ?: 0).coerceIn(-250, 250),
                 bluetoothMediaControlsEnabled = prefs[Keys.BLUETOOTH_MEDIA_CONTROLS_ENABLED] ?: true,
                 metronomeAccentSoundKey = prefs[Keys.METRONOME_ACCENT_SOUND_KEY] ?: -1,
                 metronomeBeatSoundKey = prefs[Keys.METRONOME_BEAT_SOUND_KEY] ?: -1,
                 standaloneMetronomeBpm = (prefs[Keys.STANDALONE_METRONOME_BPM] ?: 120).coerceIn(30, 260),
-                standaloneMetronomeVolume = (prefs[Keys.STANDALONE_METRONOME_VOLUME] ?: 0.80f).coerceIn(0f, 1f)
+                standaloneMetronomeVolume = (prefs[Keys.STANDALONE_METRONOME_VOLUME] ?: 0.80f).coerceIn(0f, 1f),
+                defaultStaffLabelsMode = enumOrDefault(
+                    prefs[Keys.DEFAULT_STAFF_LABELS_MODE],
+                    StaffLabelsMode.ALL_SYSTEMS
+                ),
+                accentColorArgb = (prefs[Keys.ACCENT_COLOR_ARGB] ?: AccentContrast.DEFAULT_LIMETINE_ARGB)
+                    or (0xFF shl 24)
             )
         }
 
@@ -150,14 +161,14 @@ class OstinatiPreferences(context: Context) {
 
     suspend fun updateNearbyProfile(displayName: String, instrumentLabel: String) {
         dataStore.edit { prefs ->
-            prefs[Keys.NEARBY_DISPLAY_NAME] = displayName.trim().ifEmpty { "Musicien" }
+            prefs[Keys.NEARBY_DISPLAY_NAME] = displayName.trim()
             prefs[Keys.NEARBY_INSTRUMENT] = instrumentLabel.trim()
         }
     }
 
     suspend fun updateNearbyRoomName(roomName: String) {
         dataStore.edit { prefs ->
-            prefs[Keys.NEARBY_ROOM_NAME] = roomName.trim().ifEmpty { "Ostinati Pupitre" }
+            prefs[Keys.NEARBY_ROOM_NAME] = roomName.trim()
         }
     }
 
@@ -264,6 +275,14 @@ class OstinatiPreferences(context: Context) {
         dataStore.edit { it[Keys.STANDALONE_METRONOME_VOLUME] = volume.coerceIn(0f, 1f) }
     }
 
+    suspend fun updateDefaultStaffLabelsMode(mode: StaffLabelsMode) {
+        dataStore.edit { it[Keys.DEFAULT_STAFF_LABELS_MODE] = mode.name }
+    }
+
+    suspend fun updateAccentColorArgb(argb: Int) {
+        dataStore.edit { it[Keys.ACCENT_COLOR_ARGB] = argb or (0xFF shl 24) }
+    }
+
     /**
      * Réinitialise uniquement les réglages DataStore (préserve `NEARBY_PEER_ID` et ne touche jamais Room).
      */
@@ -313,5 +332,7 @@ class OstinatiPreferences(context: Context) {
         val METRONOME_BEAT_SOUND_KEY = intPreferencesKey("metronome_beat_sound_key")
         val STANDALONE_METRONOME_BPM = intPreferencesKey("standalone_metronome_bpm")
         val STANDALONE_METRONOME_VOLUME = floatPreferencesKey("standalone_metronome_volume")
+        val DEFAULT_STAFF_LABELS_MODE = stringPreferencesKey("default_staff_labels_mode")
+        val ACCENT_COLOR_ARGB = intPreferencesKey("accent_color_argb")
     }
 }

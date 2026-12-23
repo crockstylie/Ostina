@@ -7,7 +7,12 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
@@ -15,6 +20,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import fr.antoinehory.ostinati.domain.theme.AccentContrast
 
 /** Palette identitaire Ostinati : Obsidienne & Limetine. */
 object OstinatiColors {
@@ -32,11 +38,36 @@ object OstinatiColors {
     val WarningAmber = Color(0xFFF5A623)
 }
 
-private val OstinatiDarkColorScheme = darkColorScheme(
-    primary = OstinatiColors.Limetine,
-    onPrimary = OstinatiColors.Obsidian,
-    primaryContainer = Color(0xFF2A3608),
-    onPrimaryContainer = OstinatiColors.Limetine,
+/** Palette dynamique d'accent Ostinati (Lot 9.5, contraste WCAG calculé). */
+@Immutable
+data class OstinatiAccentPalette(
+    val accentArgb: Int = AccentContrast.DEFAULT_LIMETINE_ARGB,
+    val accent: Color = OstinatiColors.Limetine,
+    val onAccent: Color = OstinatiColors.Obsidian,
+    val accentTextOnLight: Color = OstinatiColors.LimetineTextOnLight,
+    val containerDark: Color = Color(0xFF2A3608)
+)
+
+val LocalOstinatiAccent = staticCompositionLocalOf { OstinatiAccentPalette() }
+
+object OstinatiTheme {
+    val accent: Color
+        @Composable @ReadOnlyComposable get() = LocalOstinatiAccent.current.accent
+    val onAccent: Color
+        @Composable @ReadOnlyComposable get() = LocalOstinatiAccent.current.onAccent
+    val accentTextOnLight: Color
+        @Composable @ReadOnlyComposable get() = LocalOstinatiAccent.current.accentTextOnLight
+    val accentArgb: Int
+        @Composable @ReadOnlyComposable get() = LocalOstinatiAccent.current.accentArgb
+    val accentPalette: OstinatiAccentPalette
+        @Composable @ReadOnlyComposable get() = LocalOstinatiAccent.current
+}
+
+private fun buildDarkColorScheme(palette: OstinatiAccentPalette) = darkColorScheme(
+    primary = palette.accent,
+    onPrimary = palette.onAccent,
+    primaryContainer = palette.containerDark,
+    onPrimaryContainer = palette.accent,
     secondary = Color(0xFF9AA5B4),
     onSecondary = OstinatiColors.Obsidian,
     background = OstinatiColors.Obsidian,
@@ -48,11 +79,11 @@ private val OstinatiDarkColorScheme = darkColorScheme(
     outline = OstinatiColors.OutlineDark
 )
 
-private val OstinatiLightColorScheme = lightColorScheme(
-    primary = OstinatiColors.LimetineTextOnLight,
+private fun buildLightColorScheme(palette: OstinatiAccentPalette) = lightColorScheme(
+    primary = palette.accentTextOnLight,
     onPrimary = Color.White,
-    primaryContainer = OstinatiColors.Limetine,
-    onPrimaryContainer = OstinatiColors.Obsidian,
+    primaryContainer = palette.accent,
+    onPrimaryContainer = palette.onAccent,
     secondary = Color(0xFF4E5663),
     onSecondary = Color.White,
     background = OstinatiColors.PaperLight,
@@ -96,9 +127,22 @@ val OstinatiTypography = Typography(
 @Composable
 fun OstinatiTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    accentColorArgb: Int = AccentContrast.DEFAULT_LIMETINE_ARGB,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) OstinatiDarkColorScheme else OstinatiLightColorScheme
+    val accentPalette = remember(accentColorArgb) {
+        val opaque = accentColorArgb or (0xFF shl 24)
+        OstinatiAccentPalette(
+            accentArgb = opaque,
+            accent = Color(opaque),
+            onAccent = Color(AccentContrast.bestOnAccentArgb(opaque)),
+            accentTextOnLight = Color(AccentContrast.accentTextOnLightArgb(opaque)),
+            containerDark = Color(AccentContrast.containerDarkArgb(opaque))
+        )
+    }
+    val colorScheme = remember(darkTheme, accentPalette) {
+        if (darkTheme) buildDarkColorScheme(accentPalette) else buildLightColorScheme(accentPalette)
+    }
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -108,9 +152,11 @@ fun OstinatiTheme(
             controller.isAppearanceLightNavigationBars = !darkTheme
         }
     }
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = OstinatiTypography,
-        content = content
-    )
+    CompositionLocalProvider(LocalOstinatiAccent provides accentPalette) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = OstinatiTypography,
+            content = content
+        )
+    }
 }

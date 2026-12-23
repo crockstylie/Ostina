@@ -18,6 +18,7 @@ import fr.antoinehory.ostinati.domain.model.ImportWarning
 import fr.antoinehory.ostinati.domain.model.LibraryScore
 import fr.antoinehory.ostinati.domain.model.LoopRange
 import fr.antoinehory.ostinati.domain.model.PracticePreset
+import fr.antoinehory.ostinati.domain.model.PracticeStatsTracker
 import fr.antoinehory.ostinati.domain.model.RehearsalSection
 import fr.antoinehory.ostinati.domain.model.ScoreDisplayOptions
 import fr.antoinehory.ostinati.domain.model.ScoreDocument
@@ -25,6 +26,8 @@ import fr.antoinehory.ostinati.domain.model.ScoreFormat
 import fr.antoinehory.ostinati.domain.model.ScoreTrackInfo
 import fr.antoinehory.ostinati.domain.model.Setlist
 import fr.antoinehory.ostinati.domain.model.SheetThemeMode
+import fr.antoinehory.ostinati.domain.model.StaffLabelsMode
+import fr.antoinehory.ostinati.domain.theme.AccentContrast
 import fr.antoinehory.ostinati.domain.music.EnharmonicPreference
 import fr.antoinehory.ostinati.domain.music.InstrumentCatalog
 import fr.antoinehory.ostinati.domain.music.InstrumentProfile
@@ -127,8 +130,16 @@ data class ScoreReaderUiState(
     val currentSetlistIndex: Int = -1,
     val preloadedNextTitle: String? = null,
     val showSetlistPanel: Boolean = false,
-    val currentMeasureIndex: Int = 0
+    val currentMeasureIndex: Int = 0,
+    // Lot 9.4 & 9.5 : Modale affichage, noms d'instruments, mixeur rapide & couleur accent
+    val showDisplaySheet: Boolean = false,
+    val defaultStaffLabelsMode: StaffLabelsMode = StaffLabelsMode.ALL_SYSTEMS,
+    val staffLabelsModeOverride: StaffLabelsMode? = null,
+    val quickMixerTrackIndex: Int? = null,
+    val accentColorArgb: Int = AccentContrast.DEFAULT_LIMETINE_ARGB
 ) {
+    val effectiveStaffLabelsMode: StaffLabelsMode
+        get() = staffLabelsModeOverride ?: defaultStaffLabelsMode
     val baseTempoBpm: Int get() = scoreDocument?.defaultTempoBpm ?: 120
     val effectiveTempoBpm: Int get() = (baseTempoBpm * tempoRatio).roundToInt().coerceAtLeast(20)
     val activeLoop: LoopRange? get() = loopState.activeLoop
@@ -154,8 +165,10 @@ class ScoreReaderViewModel(
         get() = viewportEngine.renderRequest
 
     private val loopController = LoopController()
+    private val statsTracker = PracticeStatsTracker()
     private var soundFontStorage: SoundFontStorage? = null
     private var libraryRepository: LibraryRepository? = null
+    private var openScoreJob: Job? = null
     private var speedTrainerWatchJob: Job? = null
     private var presetSaveJob: Job? = null
     private var preloadNextJob: Job? = null
@@ -181,9 +194,15 @@ class ScoreReaderViewModel(
                     _uiState.update { it.copy(playbackStatus = engineStatus) }
                 }
                 if (engineStatus == PlaybackStatus.PLAYING) {
+                    statsTracker.onPlay(System.currentTimeMillis())
                     startSpeedTrainerWatcher()
                 } else {
                     stopSpeedTrainerWatcher()
+                    if (engineStatus == PlaybackStatus.PAUSED || engineStatus == PlaybackStatus.READY) {
+                        flushStats(reachedEnd = false)
+                    } else if (engineStatus == PlaybackStatus.ENDED) {
+                        flushStats(reachedEnd = true)
+                    }
                 }
             }
         }
@@ -236,14 +255,19 @@ class ScoreReaderViewModel(
             preloadNextJob?.cancel()
             preloadedNext = null
         }
-        viewModelScope.launch {
+        flushStats(reachedEnd = false)
+        openScoreJob?.cancel()
+        audioEngine.stop()
+        viewportEngine.resetForLoading()
+        openScoreJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
                     isLoading = true,
                     loadingStage = ScoreLoadingStage.READING_FILE,
                     isLayoutReady = false,
                     errorMessage = null,
-                    isEcoDimmed = false
+                    isEcoDimmed = false,
+                    scoreDocument = null
                 )
             }
             val preloaded = preloadedNext?.takeIf { it.first == score.id }?.second
@@ -277,14 +301,19 @@ class ScoreReaderViewModel(
         val needsOpen = targetScore != null && targetScore.id != _uiState.value.activeScoreId
         if (needsOpen) {
             val repo = libraryRepository ?: return
-            viewModelScope.launch {
+            flushStats(reachedEnd = false)
+            openScoreJob?.cancel()
+            audioEngine.stop()
+            viewportEngine.resetForLoading()
+            openScoreJob = viewModelScope.launch {
                 _uiState.update {
                     it.copy(
                         isLoading = true,
                         loadingStage = ScoreLoadingStage.READING_FILE,
                         isLayoutReady = false,
                         errorMessage = null,
-                        isEcoDimmed = false
+                        isEcoDimmed = false,
+                        scoreDocument = null
                     )
                 }
                 repo.parseStoredScore(targetScore).onSuccess { (doc, canonicalXml) ->
@@ -408,16 +437,29 @@ class ScoreReaderViewModel(
             else -> FocusModeState.None
         }
         val safeHidden = preset.hiddenTrackIndices.filter { it in initialTracks.indices }.toSet()
+        val effectiveLabels = preset.staffLabelsMode ?: _uiState.value.defaultStaffLabelsMode
 
         val options = ScoreDisplayOptions(
             sheetTheme = preset.sheetTheme,
-            zoomScale = preset.zoomScale.coerceIn(MIN_ZOOM_SCALE, MAX_ZOOM_SCALE)
+            accentArgb = _uiState.value.accentColorArgb,
+            zoomScale = preset.zoomScale.coerceIn(MIN_ZOOM_SCALE, MAX_ZOOM_SCALE),
+            staffLabelsMode = effectiveLabels
         )
-        viewportEngine.loadMusicXml(canonicalXml, options)
-        if (safeHidden.isNotEmpty() && safeHidden.size < resolvedTracks.size && resolvedTracks.size > 1) {
-            val filtered = computeFilteredDisplayXml(canonicalXml, resolvedTracks, safeHidden)
-            (viewportEngine as? VerovioViewportEngine)?.setDisplayMusicXml(if (filtered == canonicalXml) null else filtered)
+        val filteredDisplayXml = if (
+            (safeHidden.isNotEmpty() && safeHidden.size < resolvedTracks.size && resolvedTracks.size > 1) ||
+            effectiveLabels != StaffLabelsMode.ALL_SYSTEMS
+        ) {
+            val f = computeFilteredDisplayXml(canonicalXml, resolvedTracks, safeHidden, effectiveLabels)
+            if (f == canonicalXml) null else f
+        } else null
+
+        val vp = viewportEngine
+        if (vp is VerovioViewportEngine) {
+            vp.loadMusicXml(canonicalXml, options, filteredDisplayXml)
+        } else {
+            vp.loadMusicXml(canonicalXml, options)
         }
+        statsTracker.startSession(scoreId)
 
         val initialTranspose = buildInitialTransposeState(
             doc, canonicalXml, resolvedTracks, _uiState.value.transposeState.favoriteInstrumentIds
@@ -465,7 +507,10 @@ class ScoreReaderViewModel(
                 errorMessage = null,
                 setlistQueue = setlistQueue,
                 currentSetlistIndex = setlistIndex,
-                currentMeasureIndex = preset.lastMeasureIndex.coerceIn(0, (doc.measureCount - 1).coerceAtLeast(0))
+                currentMeasureIndex = preset.lastMeasureIndex.coerceIn(0, (doc.measureCount - 1).coerceAtLeast(0)),
+                staffLabelsModeOverride = preset.staffLabelsMode,
+                showDisplaySheet = false,
+                quickMixerTrackIndex = null
             )
         }
         pushMixerToAudio(initialTracks, focusMode)
@@ -474,17 +519,98 @@ class ScoreReaderViewModel(
 
     /** Ferme le lecteur en sauvegardant le preset courant et en mettant en pause l'audio. */
     fun closeReader() {
+        flushStats(reachedEnd = false)
+        statsTracker.clear()
         savePresetNow()
+        openScoreJob?.cancel()
         audioEngine.pause()
+        viewportEngine.resetForLoading()
         _uiState.update {
             it.copy(
                 playbackStatus = if (it.scoreDocument != null) PlaybackStatus.PAUSED else PlaybackStatus.IDLE,
                 isTouchLocked = false,
                 isFullscreen = false,
                 isEcoDimmed = false,
-                showSetlistPanel = false
+                showSetlistPanel = false,
+                showDisplaySheet = false,
+                quickMixerTrackIndex = null
             )
         }
+    }
+
+    private fun flushStats(reachedEnd: Boolean) {
+        val repo = libraryRepository ?: return
+        val delta = statsTracker.flush(System.currentTimeMillis(), reachedEnd = reachedEnd) ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            repo.recordPlayStats(
+                scoreId = delta.scoreId,
+                incrementPlayCount = delta.incrementPlayCount,
+                addedPracticeSec = delta.addedPracticeSec,
+                playedAt = delta.timestampMs
+            )
+        }
+    }
+
+    fun updateActiveScoreMetadata(
+        title: String,
+        composer: String,
+        groupTag: String,
+        instrumentsSummary: String
+    ) {
+        val scoreId = _uiState.value.activeScoreId ?: return
+        val repo = libraryRepository ?: return
+        val cleanTitle = title.trim()
+        if (cleanTitle.isEmpty()) return
+        _uiState.update { state ->
+            state.copy(
+                scoreDocument = state.scoreDocument?.copy(
+                    title = cleanTitle,
+                    composer = composer.trim()
+                )
+            )
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            repo.updateScoreMetadata(scoreId, cleanTitle, composer, groupTag, instrumentsSummary)
+        }
+    }
+
+    fun setShowDisplaySheet(show: Boolean) {
+        _uiState.update { it.copy(showDisplaySheet = show) }
+    }
+
+    fun setGlobalStaffLabelsMode(mode: StaffLabelsMode) {
+        if (_uiState.value.defaultStaffLabelsMode == mode) return
+        _uiState.update { it.copy(defaultStaffLabelsMode = mode) }
+        if (_uiState.value.staffLabelsModeOverride == null && _uiState.value.scoreDocument != null) {
+            applySelectivePartFilter(_uiState.value.hiddenTrackIndices)
+        }
+    }
+
+    fun setScoreStaffLabelsMode(mode: StaffLabelsMode?) {
+        if (_uiState.value.staffLabelsModeOverride == mode) return
+        _uiState.update { it.copy(staffLabelsModeOverride = mode) }
+        applySelectivePartFilter(_uiState.value.hiddenTrackIndices)
+        schedulePresetSave()
+    }
+
+    fun setAccentColorArgb(argb: Int) {
+        val opaque = argb or (0xFF shl 24)
+        if (_uiState.value.accentColorArgb == opaque) return
+        _uiState.update { it.copy(accentColorArgb = opaque) }
+        viewportEngine.setTheme(_uiState.value.sheetTheme, opaque)
+    }
+
+    fun onTrackHeaderLongPressed(visibleStaffIndex: Int) {
+        if (_uiState.value.isTouchLocked) return
+        val tracks = _uiState.value.tracks
+        val hidden = _uiState.value.hiddenTrackIndices
+        val visibleTrackIndices = tracks.indices.filter { it !in hidden }
+        val resolved = visibleTrackIndices.getOrNull(visibleStaffIndex) ?: return
+        _uiState.update { it.copy(quickMixerTrackIndex = resolved) }
+    }
+
+    fun dismissTrackQuickMixer() {
+        _uiState.update { it.copy(quickMixerTrackIndex = null) }
     }
 
     fun toggleFullscreen() {
@@ -572,7 +698,8 @@ class ScoreReaderViewModel(
             transposeOctaveShift = s.transposeState.octaveShift,
             transposeGlobalSemitones = s.transposeState.globalSemitones,
             transposeEnharmonic = s.transposeState.enharmonicPreference,
-            transposeActive = s.transposeState.isActive
+            transposeActive = s.transposeState.isActive,
+            staffLabelsMode = s.staffLabelsModeOverride
         )
     }
 
@@ -714,7 +841,7 @@ class ScoreReaderViewModel(
             SheetThemeMode.PAPER
         }
         _uiState.update { it.copy(sheetTheme = next) }
-        viewportEngine.setTheme(next, 0xFFB4E619.toInt())
+        viewportEngine.setTheme(next, _uiState.value.accentColorArgb)
         schedulePresetSave()
     }
 
@@ -733,6 +860,8 @@ class ScoreReaderViewModel(
     }
 
     fun rewindToStart() {
+        flushStats(reachedEnd = false)
+        statsTracker.onRewind()
         stopPlayback()
         _uiState.update { it.copy(currentMeasureIndex = 0) }
         viewportEngine.scrollToMeasure(0, smooth = true)
@@ -956,19 +1085,20 @@ class ScoreReaderViewModel(
     private fun applySelectivePartFilter(hiddenIndices: Set<Int>) {
         val fullXml = activeFullMusicXml ?: baseCanonicalMusicXml ?: return
         val tracks = _uiState.value.tracks
+        val labelsMode = _uiState.value.effectiveStaffLabelsMode
         val viewport = viewportEngine as? VerovioViewportEngine ?: return
 
-        if (hiddenIndices.isEmpty() || tracks.size <= 1) {
+        if ((hiddenIndices.isEmpty() || tracks.size <= 1) && labelsMode == StaffLabelsMode.ALL_SYSTEMS) {
             viewport.setDisplayMusicXml(null)
             return
         }
         // Si toutes les pistes sont masquées, l'état vide Compose recouvre la vue sans re-graver un XML vide
-        if (hiddenIndices.size >= tracks.size) {
+        if (tracks.isNotEmpty() && hiddenIndices.size >= tracks.size) {
             return
         }
 
         viewModelScope.launch(Dispatchers.Default) {
-            val filtered = computeFilteredDisplayXml(fullXml, tracks, hiddenIndices)
+            val filtered = computeFilteredDisplayXml(fullXml, tracks, hiddenIndices, labelsMode)
             viewport.setDisplayMusicXml(if (filtered == fullXml) null else filtered)
         }
     }
@@ -976,7 +1106,8 @@ class ScoreReaderViewModel(
     private fun computeFilteredDisplayXml(
         fullXml: String,
         tracks: List<ScoreTrackInfo>,
-        hiddenIndices: Set<Int>
+        hiddenIndices: Set<Int>,
+        staffLabelsMode: StaffLabelsMode = StaffLabelsMode.ALL_SYSTEMS
     ): String {
         // Group track indices by MusicXML partId to distinguish multi-part scores from multi-staff piano parts
         val partGroups = tracks.indices.groupBy { idx ->
@@ -997,7 +1128,8 @@ class ScoreReaderViewModel(
         return MusicXmlPartFilter.filter(
             xml = fullXml,
             visiblePartIds = visiblePartIds,
-            visibleStavesByPartId = visibleStavesByPartId
+            visibleStavesByPartId = visibleStavesByPartId,
+            staffLabelsMode = staffLabelsMode
         )
     }
 
@@ -1036,18 +1168,39 @@ class ScoreReaderViewModel(
 
     fun onMeasureTapped(measureIndex: Int) {
         val doc = _uiState.value.scoreDocument ?: return
+        val safeIdx = measureIndex.coerceIn(0, (doc.measureCount - 1).coerceAtLeast(0))
         if (_uiState.value.isLoopSelectMode) {
             val prevPending = loopController.state.pendingStartMeasure
             val next = loopController.onMeasureTap(measureIndex, doc.measureCount)
-            val safeIdx = measureIndex.coerceIn(0, (doc.measureCount - 1).coerceAtLeast(0))
             val cancelled = prevPending != null && next.pendingStartMeasure == null && prevPending == safeIdx
             val completed = prevPending != null && !cancelled && next.activeLoop != null
             // Re-tapping A deselects A while staying in loop selection mode so user can pick another measure
             applyLoopState(next, disableSelectMode = completed)
         } else {
-            val targetMs = (viewportEngine as? VerovioViewportEngine)?.measureStartTimeMs(measureIndex) ?: 0L
+            val targetMs = (viewportEngine as? VerovioViewportEngine)?.measureStartTimeMs(safeIdx) ?: 0L
             audioEngine.seekToTimeMs(targetMs)
+            viewportEngine.syncCursorToTime(targetMs, autoScroll = false)
+            _uiState.update { state ->
+                state.copy(
+                    currentMeasureIndex = safeIdx,
+                    playbackStatus = if (state.playbackStatus == PlaybackStatus.ENDED) {
+                        PlaybackStatus.PAUSED
+                    } else {
+                        state.playbackStatus
+                    }
+                )
+            }
         }
+    }
+
+    /** Valide directement une plage de boucle `[startMeasureIndex..endMeasureIndex]` depuis le geste tactile (Lot 9.3). */
+    fun onLoopRangeSelected(startMeasureIndex: Int, endMeasureIndex: Int) {
+        val total = _uiState.value.scoreDocument?.measureCount ?: return
+        val start = minOf(startMeasureIndex, endMeasureIndex).coerceIn(0, (total - 1).coerceAtLeast(0))
+        val end = maxOf(startMeasureIndex, endMeasureIndex).coerceIn(start, (total - 1).coerceAtLeast(0))
+        val next = loopController.setLoopMeasures(start, end, totalMeasures = total)
+        applyLoopState(next, disableSelectMode = true)
+        schedulePresetSave()
     }
 
     fun setLoopMeasures(startMeasureIndex: Int, endMeasureIndex: Int) {
@@ -1511,6 +1664,9 @@ class ScoreReaderViewModel(
 
     override fun onCleared() {
         super.onCleared()
+        flushStats(reachedEnd = false)
+        statsTracker.clear()
+        openScoreJob?.cancel()
         stopSpeedTrainerWatcher()
         audioEngine.release()
     }

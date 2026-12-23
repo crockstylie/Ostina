@@ -11,6 +11,13 @@ data class ScoreSummaryMetadata(
     val defaultTempoBpm: Int
 )
 
+/** Mode de tri de la bibliothèque (Lot 9.7). */
+enum class LibrarySortMode {
+    RECENT,
+    MOST_PLAYED,
+    TITLE_ASC
+}
+
 /** Représentation domaine d'une partition stockée dans la bibliothèque locale. */
 data class LibraryScore(
     val id: String,
@@ -30,7 +37,10 @@ data class LibraryScore(
     val preset: PracticePreset,
     val contentHash: String = "",
     val cachedXmlPath: String? = null,
-    val isFavorite: Boolean = false
+    val isFavorite: Boolean = false,
+    val playCount: Int = 0,
+    val totalPracticeSec: Long = 0L,
+    val lastPlayedAtEpochMs: Long = 0L
 )
 
 /** Élément ordonné d'une Setlist / Playlist de répétition. */
@@ -107,6 +117,27 @@ object ScoreSummaryCalculator {
                 val m = minutes % 60
                 if (m == 0) "~${h} h" else "~${h} h ${m.toString().padStart(2, '0')}"
             }
+        }
+    }
+
+    /** Formate un badge tabulaire compact de statistiques (ex. `10× • 42 min`, `3× • <1 min`). */
+    fun formatPracticeStats(playCount: Int, totalPracticeSec: Long): String {
+        val minutes = totalPracticeSec / 60L
+        val durationPart = when {
+            totalPracticeSec <= 0L -> ""
+            minutes < 1L -> "<1 min"
+            minutes < 60L -> "$minutes min"
+            else -> {
+                val h = minutes / 60L
+                val m = minutes % 60L
+                if (m == 0L) "${h}h" else "${h}h${m.toString().padStart(2, '0')}"
+            }
+        }
+        return when {
+            playCount > 0 && durationPart.isNotEmpty() -> "${playCount}× • $durationPart"
+            playCount > 0 -> "${playCount}×"
+            durationPart.isNotEmpty() -> durationPart
+            else -> ""
         }
     }
 }

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import fr.antoinehory.ostinati.data.repository.LibraryImportResult
 import fr.antoinehory.ostinati.data.repository.LibraryRepository
 import fr.antoinehory.ostinati.domain.model.LibraryScore
+import fr.antoinehory.ostinati.domain.model.LibrarySortMode
 import fr.antoinehory.ostinati.domain.model.Setlist
 import fr.antoinehory.ostinati.domain.storage.BatchImportDetail
 import fr.antoinehory.ostinati.domain.storage.BatchImportEntry
@@ -42,6 +43,7 @@ data class LibraryUiState(
     val selectedGroupTag: String? = null,
     val favoritesOnly: Boolean = false,
     val searchQuery: String = "",
+    val sortMode: LibrarySortMode = LibrarySortMode.RECENT,
     val resumeScore: LibraryScore? = null,
     val setlists: List<Setlist> = emptyList(),
     val selectedPlaylistGroupTag: String? = null,
@@ -71,6 +73,7 @@ class LibraryViewModel : ViewModel() {
     private val searchQuery = MutableStateFlow("")
     private val selectedGroup = MutableStateFlow<String?>(null)
     private val favoritesOnly = MutableStateFlow(false)
+    private val sortMode = MutableStateFlow(LibrarySortMode.RECENT)
     private val selectedPlaylistGroup = MutableStateFlow<String?>(null)
     private val selectedScoreIds = MutableStateFlow<Set<String>>(emptySet())
 
@@ -104,8 +107,9 @@ class LibraryViewModel : ViewModel() {
                 repo.scoresFlow,
                 repo.groupTagsFlow,
                 repo.setlistsFlow,
-                libraryFiltersFlow
-            ) { scores, tags, setlists, filters ->
+                libraryFiltersFlow,
+                sortMode
+            ) { scores, tags, setlists, filters, activeSort ->
                 val normalized = filters.query.trim().lowercase()
                 val validIds = scores.map { it.id }.toSet()
                 val cleanedSelection = filters.selectedIds.intersect(validIds)
@@ -119,17 +123,30 @@ class LibraryViewModel : ViewModel() {
                         s.groupTag.lowercase().contains(normalized)
                     matchesGroup && matchesFav && matchesQuery
                 }
+                val sorted = when (activeSort) {
+                    LibrarySortMode.RECENT -> filtered.sortedWith(
+                        compareByDescending<LibraryScore> { maxOf(it.lastOpenedAtEpochMs, it.lastPlayedAtEpochMs) }
+                            .thenByDescending { it.createdAtEpochMs }
+                    )
+                    LibrarySortMode.MOST_PLAYED -> filtered.sortedWith(
+                        compareByDescending<LibraryScore> { it.playCount }
+                            .thenByDescending { it.totalPracticeSec }
+                            .thenBy { it.title.lowercase() }
+                    )
+                    LibrarySortMode.TITLE_ASC -> filtered.sortedBy { it.title.lowercase() }
+                }
                 val filteredSetlists = setlists.filter { pl ->
                     filters.plGroup == null || pl.groupTag.equals(filters.plGroup, ignoreCase = true)
                 }
                 val current = _uiState.value
                 current.copy(
                     allScores = scores,
-                    filteredScores = filtered,
+                    filteredScores = sorted,
                     groupTags = tags,
                     selectedGroupTag = filters.group,
                     favoritesOnly = filters.favOnly,
                     searchQuery = filters.query,
+                    sortMode = activeSort,
                     resumeScore = scores.firstOrNull { it.isFavorite } ?: scores.firstOrNull(),
                     setlists = setlists,
                     selectedPlaylistGroupTag = filters.plGroup,
@@ -162,6 +179,30 @@ class LibraryViewModel : ViewModel() {
 
     fun onFavoritesFilterToggled() {
         favoritesOnly.value = !favoritesOnly.value
+    }
+
+    fun onSortModeSelected(mode: LibrarySortMode) {
+        sortMode.value = mode
+    }
+
+    fun updateScoreMetadata(
+        scoreId: String,
+        title: String,
+        composer: String,
+        groupTag: String,
+        instrumentsSummary: String
+    ) {
+        val repo = repository ?: return
+        viewModelScope.launch {
+            repo.updateScoreMetadata(scoreId, title, composer, groupTag, instrumentsSummary)
+        }
+    }
+
+    fun resetScoreStats(scoreId: String) {
+        val repo = repository ?: return
+        viewModelScope.launch {
+            repo.resetScoreStats(scoreId)
+        }
     }
 
     fun onPlaylistGroupSelected(groupTag: String?) {

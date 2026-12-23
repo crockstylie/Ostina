@@ -75,7 +75,9 @@ import fr.antoinehory.ostinati.data.nearby.NearbyRole
 import fr.antoinehory.ostinati.data.nearby.NearbyRoomMode
 import fr.antoinehory.ostinati.data.nearby.NearbySessionMode
 import fr.antoinehory.ostinati.data.nearby.NearbySessionState
+import fr.antoinehory.ostinati.ui.components.DestructiveConfirmDialog
 import fr.antoinehory.ostinati.ui.theme.OstinatiColors
+import fr.antoinehory.ostinati.ui.theme.OstinatiTheme
 import fr.antoinehory.ostinati.ui.theme.PlusJakartaSansFontFamily
 
 private val TabularTextStyle = TextStyle(
@@ -113,8 +115,10 @@ fun NearbyLobbyScreen(
         mutableStateOf(NearbyPermissions.hasAllPermissions(context))
     }
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Create, 1 = Join
-    var roomNameText by remember(state.roomName) { mutableStateOf(state.roomName) }
+    // Lot 9.6 : ne pas réinitialiser pendant la saisie (keyed sur Unit)
+    var roomNameText by remember { mutableStateOf(state.roomName) }
     var hostToJoin by remember { mutableStateOf<DiscoveredHost?>(null) }
+    var peerPendingRemove by remember { mutableStateOf<TrustedPeerEntity?>(null) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -366,6 +370,7 @@ fun NearbyLobbyScreen(
                                 onUpdateRoomName(it)
                             },
                             label = { Text(stringResource(R.string.nearby_room_name)) },
+                            placeholder = { Text("Ostinati Pupitre") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -758,7 +763,7 @@ fun NearbyLobbyScreen(
                                 }
                             }
                         }
-                        IconButton(onClick = { onRemoveTrustedPeer(peer) }) {
+                        IconButton(onClick = { peerPendingRemove = peer }) {
                             Icon(
                                 imageVector = Icons.Rounded.DeleteOutline,
                                 contentDescription = stringResource(R.string.nearby_remove_trusted),
@@ -779,6 +784,15 @@ fun NearbyLobbyScreen(
                 hostToJoin = null
                 onConnectToHost(host.endpointId, pin)
             }
+        )
+    }
+
+    peerPendingRemove?.let { peer ->
+        DestructiveConfirmDialog(
+            title = stringResource(R.string.confirm_remove_trusted_title),
+            message = stringResource(R.string.confirm_remove_trusted_msg, peer.displayName),
+            onConfirm = { onRemoveTrustedPeer(peer) },
+            onDismiss = { peerPendingRemove = null }
         )
     }
 }

@@ -19,6 +19,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -261,13 +262,25 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            LaunchedEffect(settings.accentColorArgb) {
+                readerViewModel.setAccentColorArgb(settings.accentColorArgb)
+            }
+            LaunchedEffect(settings.defaultStaffLabelsMode) {
+                readerViewModel.setGlobalStaffLabelsMode(settings.defaultStaffLabelsMode)
+            }
+
+            // Lot 9.8 : Mémoire de scroll et état de recherche hissés au-dessus de if (showReader)
+            val libraryListState = rememberLazyListState()
+            val playlistsListState = rememberLazyListState()
+            var librarySearchExpanded by remember { mutableStateOf(false) }
+
             val darkTheme = when (settings.appThemeMode) {
                 AppThemeMode.DARK -> true
                 AppThemeMode.LIGHT -> false
                 AppThemeMode.SYSTEM -> isSystemInDarkTheme()
             }
 
-            OstinatiTheme(darkTheme = darkTheme) {
+            OstinatiTheme(darkTheme = darkTheme, accentColorArgb = settings.accentColorArgb) {
                 if (showReader) {
                     BackHandler {
                         if (readerState.isFullscreen) {
@@ -398,6 +411,12 @@ class MainActivity : ComponentActivity() {
                         },
                         onUpdateBluetoothMediaControls = { enabled ->
                             lifecycleScope.launch { preferences.updateBluetoothMediaControlsEnabled(enabled) }
+                        },
+                        onUpdateDefaultStaffLabelsMode = { mode ->
+                            lifecycleScope.launch { preferences.updateDefaultStaffLabelsMode(mode) }
+                        },
+                        onUpdateAccentColorArgb = { argb ->
+                            lifecycleScope.launch { preferences.updateAccentColorArgb(argb) }
                         }
                     )
                 } else if (showMetronome) {
@@ -439,8 +458,8 @@ class MainActivity : ComponentActivity() {
                             if (selectedTab == OstinatiTab.LIBRARY && !libraryState.isSelectionMode) {
                                 ExtendedFloatingActionButton(
                                     onClick = { showImportChooser = true },
-                                    containerColor = OstinatiColors.Limetine,
-                                    contentColor = OstinatiColors.Obsidian,
+                                    containerColor = OstinatiTheme.accent,
+                                    contentColor = OstinatiTheme.onAccent,
                                     icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
                                     text = { Text(stringResource(R.string.library_import_fab)) }
                                 )
@@ -456,9 +475,9 @@ class MainActivity : ComponentActivity() {
                                         icon = { Icon(tab.icon, contentDescription = null) },
                                         label = { Text(stringResource(tab.labelRes)) },
                                         colors = NavigationBarItemDefaults.colors(
-                                            selectedIconColor = OstinatiColors.Obsidian,
-                                            selectedTextColor = OstinatiColors.Limetine,
-                                            indicatorColor = OstinatiColors.Limetine,
+                                            selectedIconColor = OstinatiTheme.onAccent,
+                                            selectedTextColor = OstinatiTheme.accent,
+                                            indicatorColor = OstinatiTheme.accent,
                                             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -499,7 +518,13 @@ class MainActivity : ComponentActivity() {
                                     onImportClick = { showImportChooser = true },
                                     onSettingsPlaceholderClick = { showSettings = true },
                                     onInfoPlaceholderClick = { showInfo = true },
-                                    onMetronomeClick = { showMetronome = true }
+                                    onMetronomeClick = { showMetronome = true },
+                                    listState = libraryListState,
+                                    searchExpanded = librarySearchExpanded,
+                                    onSearchExpandedChange = { librarySearchExpanded = it },
+                                    onSortModeSelected = libraryViewModel::onSortModeSelected,
+                                    onUpdateScoreMetadata = libraryViewModel::updateScoreMetadata,
+                                    onResetScoreStats = libraryViewModel::resetScoreStats
                                 )
 
                                 OstinatiTab.PLAYLISTS -> PlaylistsScreen(
@@ -518,7 +543,8 @@ class MainActivity : ComponentActivity() {
                                     onLaunchSetlistAtIndex = { setlist, idx ->
                                         readerViewModel.openSetlist(setlist, startIndex = idx)
                                         showReader = true
-                                    }
+                                    },
+                                    listState = playlistsListState
                                 )
 
                                 OstinatiTab.SHARE -> ShareScreen(

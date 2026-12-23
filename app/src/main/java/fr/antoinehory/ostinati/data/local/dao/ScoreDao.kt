@@ -68,6 +68,36 @@ interface ScoreDao {
     @Query("UPDATE scores SET last_opened_at = :lastOpenedAt WHERE id = :scoreId")
     suspend fun touchLastOpened(scoreId: String, lastOpenedAt: Long)
 
+    @Query(
+        "UPDATE scores SET title = :title, composer = :composer, group_tag = :groupTag, " +
+            "instruments_summary = :instrumentsSummary WHERE id = :scoreId"
+    )
+    suspend fun updateMetadata(
+        scoreId: String,
+        title: String,
+        composer: String,
+        groupTag: String,
+        instrumentsSummary: String
+    )
+
+    @Query(
+        "UPDATE scores SET play_count = play_count + :playDelta, " +
+            "total_practice_sec = total_practice_sec + :addedSec, " +
+            "last_played_at = :playedAt WHERE id = :scoreId"
+    )
+    suspend fun recordPlayStats(
+        scoreId: String,
+        playDelta: Int,
+        addedSec: Long,
+        playedAt: Long
+    )
+
+    @Query(
+        "UPDATE scores SET play_count = 0, total_practice_sec = 0, last_played_at = 0 " +
+            "WHERE id = :scoreId"
+    )
+    suspend fun resetStats(scoreId: String)
+
     @Delete
     suspend fun delete(entity: ScoreEntity)
 

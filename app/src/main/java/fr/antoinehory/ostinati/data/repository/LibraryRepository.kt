@@ -447,6 +447,45 @@ class LibraryRepository(
         scoreDao.updateFavorites(scoreIds.toList(), isFavorite)
     }
 
+    suspend fun updateScoreMetadata(
+        scoreId: String,
+        title: String,
+        composer: String,
+        groupTag: String,
+        instrumentsSummary: String
+    ) {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isEmpty()) return
+        scoreDao.updateMetadata(
+            scoreId = scoreId,
+            title = cleanTitle,
+            composer = composer.trim(),
+            groupTag = groupTag.trim(),
+            instrumentsSummary = instrumentsSummary.trim()
+        )
+    }
+
+    suspend fun recordPlayStats(
+        scoreId: String,
+        incrementPlayCount: Boolean,
+        addedPracticeSec: Long,
+        playedAt: Long = clock()
+    ) {
+        val playDelta = if (incrementPlayCount) 1 else 0
+        val safeSec = addedPracticeSec.coerceAtLeast(0L)
+        if (playDelta == 0 && safeSec == 0L) return
+        scoreDao.recordPlayStats(
+            scoreId = scoreId,
+            playDelta = playDelta,
+            addedSec = safeSec,
+            playedAt = playedAt
+        )
+    }
+
+    suspend fun resetScoreStats(scoreId: String) {
+        scoreDao.resetStats(scoreId)
+    }
+
     suspend fun deleteScore(scoreId: String) {
         val existing = scoreDao.getById(scoreId) ?: return
         scoreDao.deleteById(scoreId)
@@ -821,7 +860,10 @@ class LibraryRepository(
             preset = PracticePresetCodec.decode(e.presetJson),
             contentHash = e.contentHash,
             cachedXmlPath = e.cachedXmlPath,
-            isFavorite = e.isFavorite
+            isFavorite = e.isFavorite,
+            playCount = e.playCount,
+            totalPracticeSec = e.totalPracticeSec,
+            lastPlayedAtEpochMs = e.lastPlayedAt
         )
     }
 

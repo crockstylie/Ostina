@@ -50,5 +50,11 @@ data class ScoreEntity(
     @ColumnInfo(name = "cached_xml_path")
     val cachedXmlPath: String? = null,
     @ColumnInfo(name = "is_favorite", defaultValue = "0")
-    val isFavorite: Boolean = false
+    val isFavorite: Boolean = false,
+    @ColumnInfo(name = "play_count", defaultValue = "0")
+    val playCount: Int = 0,
+    @ColumnInfo(name = "total_practice_sec", defaultValue = "0")
+    val totalPracticeSec: Long = 0L,
+    @ColumnInfo(name = "last_played_at", defaultValue = "0")
+    val lastPlayedAt: Long = 0L
 )

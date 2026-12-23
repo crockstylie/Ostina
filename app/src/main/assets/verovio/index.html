@@ -10,11 +10,12 @@
     --ink: #111317;
     --accent: #B4E619;
     --measure-hl: rgba(180, 230, 25, 0.16);
+    --loop-bg-paper: rgba(180, 230, 25, 0.14);
+    --loop-bg-night: rgba(180, 230, 25, 0.18);
   }
   body.theme-night {
     --bg: #0B0D10;
     --ink: #F0F2F5;
-    --accent: #B4E619;
     --measure-hl: rgba(180, 230, 25, 0.18);
   }
   * {
@@ -103,18 +104,41 @@
   }
   .ostinati-loop-box {
     position: absolute;
-    background: rgba(180, 230, 25, 0.14);
+    background: var(--loop-bg-paper);
     pointer-events: none;
     box-sizing: border-box;
   }
   body.theme-night .ostinati-loop-box {
-    background: rgba(180, 230, 25, 0.18);
+    background: var(--loop-bg-night);
   }
   .ostinati-loop-box.loop-start {
     border-left: 3px solid var(--accent);
   }
   .ostinati-loop-box.loop-end {
     border-right: 3px solid var(--accent);
+  }
+  #loop-drag-badge {
+    position: fixed;
+    left: 50%;
+    top: 14px;
+    transform: translateX(-50%);
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: #141820;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 90ms ease;
+    z-index: 20;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  }
+  #loop-drag-badge.visible {
+    opacity: 1;
   }
   #status {
     position: fixed;
@@ -142,6 +166,7 @@
     })();
   </script>
   <div id="status"></div>
+  <div id="loop-drag-badge"></div>
   <div id="score-root">
     <div id="loop-overlay"></div>
     <div id="measure-highlight"></div>
@@ -154,6 +179,8 @@
 (function () {
   var toolkit = null;
   var pendingRequest = null;
+  var activeRenderGen = 0;
+  var deferredNextPageTimer = null;
   var pageCount = 0;
   var pageElements = [];
   var pageGeomCache = {};       // pageNum -> { measures: {id:{left,top,width,height}}, elements: {id:{x,top,height}} }
@@ -170,6 +197,7 @@
   var activePageNum = 1;
   var userScrollPauseUntil = 0;
   var currentZoom = 1.0;
+  var touchLocked = false;
   var lastXml = null;
   var lastFullXml = null;
   var lastDisplayXml = null;
@@ -191,6 +219,7 @@
   };
 
   var statusEl = document.getElementById("status");
+  var loopDragBadgeEl = document.getElementById("loop-drag-badge");
   var pagesEl = document.getElementById("pages");
   var rootEl = document.getElementById("score-root");
   var loopOverlayEl = document.getElementById("loop-overlay");
@@ -198,6 +227,26 @@
   var cursorEl = document.getElementById("cursor-line");
   var currentLoopStart = -1;
   var currentLoopEnd = -1;
+
+  // Lot 9.3 : état de l'automate tactile (appui long 380 ms + glisser de boucle 60 fps)
+  var LONG_PRESS_MS = 380;
+  var MOVE_CANCEL_PX = 10;
+  var EDGE_SCROLL_DWELL_MS = 180;
+  var touchStartX = 0;
+  var touchStartY = 0;
+  var touchLastX = 0;
+  var touchLastY = 0;
+  var touchStartTime = 0;
+  var touchMovedTooFar = false;
+  var longPressTimer = null;
+  var isLoopDragging = false;
+  var dragAnchorMeasure = -1;
+  var dragHoveredMeasure = -1;
+  var dragRafId = 0;
+  var edgeScrollDir = 0;
+  var edgeScrollEnteredAt = 0;
+  var edgeScrollRafId = 0;
+  var suppressNextTapUntil = 0;
 
   function computeScale(viewportWidth, viewportHeight, zoomScale) {
     var zoom = zoomScale || 1.0;
@@ -214,6 +263,22 @@
     return id ? String(id).replace(/-rend\d+$/, "") : "";
   }
 
+  function computeCenteredScrollY(y, h) {
+    var vh = window.innerHeight || 720;
+    if (h > 0 && h < vh * 0.88) {
+      return Math.max(0, (y + h / 2) - vh * 0.48);
+    }
+    return Math.max(0, y - 16);
+  }
+
+  function applyAccentCss(hex, r, g, b) {
+    var rootStyle = document.documentElement.style;
+    rootStyle.setProperty("--accent", hex);
+    rootStyle.setProperty("--measure-hl", "rgba(" + r + ", " + g + ", " + b + ", 0.16)");
+    rootStyle.setProperty("--loop-bg-paper", "rgba(" + r + ", " + g + ", " + b + ", 0.14)");
+    rootStyle.setProperty("--loop-bg-night", "rgba(" + r + ", " + g + ", " + b + ", 0.18)");
+  }
+
   function notifyUserScroll() {
     userScrollPauseUntil = Date.now() + 2500;
   }
@@ -226,7 +291,7 @@
       resizeTimer = null;
       var newWidth = Math.max(320, window.innerWidth || 400);
       if (lastFullXml && lastEngravedWidth > 0 && Math.abs(newWidth - lastEngravedWidth) / lastEngravedWidth > 0.10) {
-        relayoutSvgOnly(lastDisplayXml || lastFullXml, lastTheme, currentZoom, true);
+        relayoutSvgOnly(lastDisplayXml || lastFullXml, lastTheme, currentZoom, true, true);
         return;
       }
       for (var p = 1; p <= pageCount; p++) {
@@ -239,7 +304,7 @@
       renderLoopOverlays();
       lastHighlightMeasureId = "";
       lastScrolledSystemY = -1;
-    }, 140);
+    }, 260);
   }, { passive: true });
 
   function decodeBase64Utf8(b64) {
@@ -272,14 +337,14 @@
     }
   }
 
-  function renderLoopOverlays() {
+  function renderLoopRangeOverlay(startIdx, endIdx) {
     if (!loopOverlayEl) return;
     loopOverlayEl.innerHTML = "";
-    if (currentLoopStart < 0 || currentLoopEnd < currentLoopStart || measureIndexToId.length === 0) {
+    if (startIdx < 0 || endIdx < startIdx || measureIndexToId.length === 0) {
       return;
     }
     var frag = document.createDocumentFragment();
-    for (var i = currentLoopStart; i <= currentLoopEnd; i++) {
+    for (var i = startIdx; i <= endIdx; i++) {
       var mId = measureIndexToId[i];
       var pNum = measurePageMap[i] || 1;
       var geom = pageGeomCache[pNum];
@@ -290,8 +355,8 @@
       var pLeft = pageOffsetLeft[pNum] || 0;
       var div = document.createElement("div");
       var cls = "ostinati-loop-box";
-      if (i === currentLoopStart) cls += " loop-start";
-      if (i === currentLoopEnd) cls += " loop-end";
+      if (i === startIdx) cls += " loop-start";
+      if (i === endIdx) cls += " loop-end";
       div.className = cls;
       div.style.left = (pLeft + mb.left).toFixed(1) + "px";
       div.style.top = (pTop + mb.top - 3).toFixed(1) + "px";
@@ -300,6 +365,10 @@
       frag.appendChild(div);
     }
     loopOverlayEl.appendChild(frag);
+  }
+
+  function renderLoopOverlays() {
+    renderLoopRangeOverlay(currentLoopStart, currentLoopEnd);
   }
 
   var preRenderTimer = null;
@@ -357,23 +426,338 @@
     pageGeomCache[pageNum] = { measures: measures, elements: elements };
   }
 
-  function bindMeasureClicks(pageEl, fallbackStartIdx) {
-    var nodes = pageEl.querySelectorAll("g.measure");
-    for (var i = 0; i < nodes.length; i++) {
-      var node = nodes[i];
-      var id = stripRendSuffix(node.getAttribute("id") || "");
-      var resolvedIdx = (id && Object.prototype.hasOwnProperty.call(measureIdToIndex, id))
-        ? measureIdToIndex[id]
-        : (fallbackStartIdx + i);
-      (function (idx) {
-        node.addEventListener("click", function (ev) {
-          ev.stopPropagation();
-          if (window.OstinatiBridge && window.OstinatiBridge.onMeasureTapped) {
-            window.OstinatiBridge.onMeasureTapped(idx);
+  /**
+   * Hit-test géométrique complet dans `#score-root` depuis `pageGeomCache` (RAM pure, 0 reflow).
+   * Couvre aussi les zones blanches entre portées et notes.
+   */
+  function findMeasureIndexAtPoint(clientX, clientY) {
+    if (!rootEl || measureIndexToId.length === 0) return -1;
+    var rootRect = rootEl.getBoundingClientRect();
+    var docX = clientX - rootRect.left;
+    var docY = clientY - rootRect.top;
+
+    var bestSameSystemIdx = -1;
+    var bestSameSystemDist = Infinity;
+    var bestFallbackIdx = -1;
+    var bestFallbackDist = Infinity;
+
+    for (var p = 1; p <= pageCount; p++) {
+      var geom = pageGeomCache[p];
+      if (!geom || !geom.measures) continue;
+      var pTop = pageOffsetTop[p] || 0;
+      var pLeft = pageOffsetLeft[p] || 0;
+      var mIds = Object.keys(geom.measures);
+      for (var i = 0; i < mIds.length; i++) {
+        var mId = mIds[i];
+        if (!Object.prototype.hasOwnProperty.call(measureIdToIndex, mId)) continue;
+        var idx = measureIdToIndex[mId];
+        var mb = geom.measures[mId];
+        var left = pLeft + mb.left;
+        var top = pTop + mb.top;
+        var right = left + mb.width;
+        var bottom = top + mb.height;
+
+        if (docX >= left && docX <= right && docY >= top - 8 && docY <= bottom + 8) {
+          return idx;
+        }
+        // Repli : mesure la plus proche sur le même système vertical
+        if (docY >= top - 16 && docY <= bottom + 16) {
+          var dx = docX < left ? (left - docX) : (docX > right ? (docX - right) : 0);
+          if (dx < bestSameSystemDist) {
+            bestSameSystemDist = dx;
+            bestSameSystemIdx = idx;
           }
-        });
-      })(resolvedIdx);
+        }
+        // Repli global par distance euclidienne au centre (plafonné)
+        var cy = (top + bottom) * 0.5;
+        var dy = Math.abs(docY - cy);
+        if (dy < 80) {
+          var cx = (left + right) * 0.5;
+          var dist = dy * 2 + Math.abs(docX - cx) * 0.3;
+          if (dist < bestFallbackDist) {
+            bestFallbackDist = dist;
+            bestFallbackIdx = idx;
+          }
+        }
+      }
     }
+    if (bestSameSystemIdx >= 0) return bestSameSystemIdx;
+    return bestFallbackIdx;
+  }
+
+  /**
+   * Détecte si un point correspond à un nom d'instrument (`g.label` / `g.labelAbbr`)
+   * ou à la marge gauche / clé de la 1re mesure d'un système (Lot 9.4).
+   * Retourne l'index 0-based de la portée visible, ou `-1`.
+   */
+  function findVisibleStaffIndexAtPoint(clientX, clientY) {
+    var el = document.elementFromPoint(clientX, clientY);
+    var inLabel = false;
+    var systemNode = null;
+    var node = el;
+    while (node && node !== rootEl) {
+      if (node.classList) {
+        if (node.classList.contains("label") || node.classList.contains("labelAbbr")) {
+          inLabel = true;
+        }
+        if (node.classList.contains("system") && !systemNode) {
+          systemNode = node;
+        }
+      }
+      node = node.parentNode;
+    }
+    // Si hors label, vérifie si le tap est dans la marge gauche/clé d'un système visible
+    if (!inLabel) {
+      var systems = rootEl.querySelectorAll("g.system");
+      for (var s = 0; s < systems.length; s++) {
+        var sr = systems[s].getBoundingClientRect();
+        if (clientY >= sr.top - 8 && clientY <= sr.bottom + 8) {
+          var firstMeasure = systems[s].querySelector("g.measure");
+          if (firstMeasure) {
+            var mr = firstMeasure.getBoundingClientRect();
+            // Zone gauche du système (nom d'instrument ou début de portée / clé <= 70px)
+            if (clientX < mr.left + Math.min(54, mr.width * 0.25)) {
+              systemNode = systems[s];
+              inLabel = true;
+            }
+          }
+          break;
+        }
+      }
+    }
+    if (!inLabel || !systemNode) return -1;
+
+    // Résout la portée visible par proximité verticale Y avec les `<g class="staff">` de la 1re mesure du système
+    var refMeasure = systemNode.querySelector("g.measure");
+    if (!refMeasure) return -1;
+    var staves = refMeasure.querySelectorAll("g.staff");
+    if (staves.length === 0) return -1;
+
+    var bestIdx = -1;
+    var bestDist = Infinity;
+    for (var i = 0; i < staves.length; i++) {
+      var str = staves[i].getBoundingClientRect();
+      var midY = (str.top + str.bottom) * 0.5;
+      var d = Math.abs(clientY - midY);
+      if (clientY >= str.top - 10 && clientY <= str.bottom + 10) {
+        return i;
+      }
+      if (d < bestDist) {
+        bestDist = d;
+        bestIdx = i;
+      }
+    }
+    return bestDist < 72 ? bestIdx : -1;
+  }
+
+  function updateDragBadge(startIdx, endIdx) {
+    if (!loopDragBadgeEl) return;
+    if (startIdx < 0 || endIdx < startIdx) {
+      loopDragBadgeEl.classList.remove("visible");
+      return;
+    }
+    var a = startIdx + 1;
+    var b = endIdx + 1;
+    loopDragBadgeEl.textContent = (a === b) ? ("M." + a) : ("M." + a + " → M." + b);
+    loopDragBadgeEl.classList.add("visible");
+  }
+
+  function clearLongPressTimer() {
+    if (longPressTimer) {
+      clearTimeout(longPressTimer);
+      longPressTimer = null;
+    }
+  }
+
+  function stopEdgeAutoScroll() {
+    edgeScrollDir = 0;
+    edgeScrollEnteredAt = 0;
+    if (edgeScrollRafId) {
+      cancelAnimationFrame(edgeScrollRafId);
+      edgeScrollRafId = 0;
+    }
+  }
+
+  function stepEdgeAutoScroll() {
+    edgeScrollRafId = 0;
+    if (!isLoopDragging || edgeScrollDir === 0) return;
+    var now = Date.now();
+    if (now - edgeScrollEnteredAt >= EDGE_SCROLL_DWELL_MS) {
+      var vh = window.innerHeight || 720;
+      var edgeZone = Math.min(56, vh * 0.10);
+      var depth = 0;
+      if (edgeScrollDir < 0) {
+        depth = Math.max(0, Math.min(1, (edgeZone - touchLastY) / Math.max(1, edgeZone)));
+      } else {
+        depth = Math.max(0, Math.min(1, (touchLastY - (vh - edgeZone)) / Math.max(1, edgeZone)));
+      }
+      // Vitesse douce plafonnée : 2..7 px/frame (~120..400 px/s max)
+      var speed = Math.round(2 + depth * 5);
+      window.scrollBy(0, edgeScrollDir * speed);
+      scheduleLoopDragUpdate();
+    }
+    edgeScrollRafId = requestAnimationFrame(stepEdgeAutoScroll);
+  }
+
+  function updateEdgeAutoScrollState(clientY) {
+    var vh = window.innerHeight || 720;
+    var edgeZone = Math.min(56, vh * 0.10);
+    var dir = 0;
+    if (clientY < edgeZone) {
+      dir = -1;
+    } else if (clientY > vh - edgeZone) {
+      dir = 1;
+    }
+    if (dir === 0) {
+      stopEdgeAutoScroll();
+      return;
+    }
+    if (dir !== edgeScrollDir) {
+      edgeScrollDir = dir;
+      edgeScrollEnteredAt = Date.now();
+    }
+    if (!edgeScrollRafId) {
+      edgeScrollRafId = requestAnimationFrame(stepEdgeAutoScroll);
+    }
+  }
+
+  function scheduleLoopDragUpdate() {
+    if (dragRafId) return;
+    dragRafId = requestAnimationFrame(function () {
+      dragRafId = 0;
+      if (!isLoopDragging || dragAnchorMeasure < 0) return;
+      var hovered = findMeasureIndexAtPoint(touchLastX, touchLastY);
+      if (hovered >= 0 && hovered !== dragHoveredMeasure) {
+        dragHoveredMeasure = hovered;
+        var s = Math.min(dragAnchorMeasure, dragHoveredMeasure);
+        var e = Math.max(dragAnchorMeasure, dragHoveredMeasure);
+        renderLoopRangeOverlay(s, e);
+        updateDragBadge(s, e);
+      }
+    });
+  }
+
+  function finishLoopDrag(commit) {
+    clearLongPressTimer();
+    stopEdgeAutoScroll();
+    if (dragRafId) {
+      cancelAnimationFrame(dragRafId);
+      dragRafId = 0;
+    }
+    if (!isLoopDragging) return;
+    var a = dragAnchorMeasure;
+    var b = dragHoveredMeasure >= 0 ? dragHoveredMeasure : a;
+    isLoopDragging = false;
+    dragAnchorMeasure = -1;
+    dragHoveredMeasure = -1;
+    updateDragBadge(-1, -1);
+    suppressNextTapUntil = Date.now() + 350;
+
+    if (commit && a >= 0) {
+      var start = Math.min(a, b);
+      var end = Math.max(a, b);
+      currentLoopStart = start;
+      currentLoopEnd = end;
+      renderLoopRangeOverlay(start, end);
+      if (window.OstinatiBridge && window.OstinatiBridge.onLoopRangeSelected) {
+        window.OstinatiBridge.onLoopRangeSelected(start, end);
+      }
+    } else {
+      renderLoopOverlays();
+    }
+  }
+
+  if (rootEl) {
+    rootEl.addEventListener("touchstart", function (ev) {
+      if (touchLocked || !ev.touches || ev.touches.length !== 1) {
+        clearLongPressTimer();
+        return;
+      }
+      var t = ev.touches[0];
+      touchStartX = t.clientX;
+      touchStartY = t.clientY;
+      touchLastX = t.clientX;
+      touchLastY = t.clientY;
+      touchStartTime = Date.now();
+      touchMovedTooFar = false;
+      clearLongPressTimer();
+
+      longPressTimer = setTimeout(function () {
+        longPressTimer = null;
+        if (touchMovedTooFar || touchLocked) return;
+
+        // 1. Priorité : appui long sur nom d'instrument / marge gauche (Lot 9.4)
+        var staffIdx = findVisibleStaffIndexAtPoint(touchStartX, touchStartY);
+        if (staffIdx >= 0 && window.OstinatiBridge && window.OstinatiBridge.onTrackHeaderLongPressed) {
+          suppressNextTapUntil = Date.now() + 450;
+          if (window.OstinatiBridge.onHapticTick) window.OstinatiBridge.onHapticTick();
+          window.OstinatiBridge.onTrackHeaderLongPressed(staffIdx);
+          return;
+        }
+
+        // 2. Sinon : appui long sur une mesure → mode sélection de boucle glissée (Lot 9.3)
+        var anchor = findMeasureIndexAtPoint(touchStartX, touchStartY);
+        if (anchor < 0) return;
+        isLoopDragging = true;
+        dragAnchorMeasure = anchor;
+        dragHoveredMeasure = anchor;
+        if (window.OstinatiBridge && window.OstinatiBridge.onHapticTick) {
+          window.OstinatiBridge.onHapticTick();
+        }
+        renderLoopRangeOverlay(anchor, anchor);
+        updateDragBadge(anchor, anchor);
+      }, LONG_PRESS_MS);
+    }, { passive: true });
+
+    rootEl.addEventListener("touchmove", function (ev) {
+      if (!ev.touches || ev.touches.length !== 1) {
+        clearLongPressTimer();
+        if (isLoopDragging) finishLoopDrag(false);
+        return;
+      }
+      var t = ev.touches[0];
+      touchLastX = t.clientX;
+      touchLastY = t.clientY;
+
+      if (!isLoopDragging) {
+        var dx = t.clientX - touchStartX;
+        var dy = t.clientY - touchStartY;
+        if (dx * dx + dy * dy > MOVE_CANCEL_PX * MOVE_CANCEL_PX) {
+          touchMovedTooFar = true;
+          clearLongPressTimer();
+        }
+        return;
+      }
+      // En mode boucle glissée : bloque le scroll natif et met à jour l'overlay à 60 fps
+      if (ev.cancelable) ev.preventDefault();
+      scheduleLoopDragUpdate();
+      updateEdgeAutoScrollState(t.clientY);
+    }, { passive: false });
+
+    rootEl.addEventListener("touchend", function () {
+      if (isLoopDragging) {
+        finishLoopDrag(true);
+        return;
+      }
+      clearLongPressTimer();
+    }, { passive: true });
+
+    rootEl.addEventListener("touchcancel", function () {
+      if (isLoopDragging) {
+        finishLoopDrag(false);
+        return;
+      }
+      clearLongPressTimer();
+    }, { passive: true });
+
+    // Hit-test géométrique complet pour Tap-to-Seek partout (y compris zones blanches) (Lot 9.2)
+    rootEl.addEventListener("click", function (ev) {
+      if (touchLocked || Date.now() < suppressNextTapUntil) return;
+      var idx = findMeasureIndexAtPoint(ev.clientX, ev.clientY);
+      if (idx >= 0 && window.OstinatiBridge && window.OstinatiBridge.onMeasureTapped) {
+        window.OstinatiBridge.onMeasureTapped(idx);
+      }
+    });
   }
 
   function ensurePageRendered(pageNum) {
@@ -395,15 +779,6 @@
     cachePageGeometry(pageNum, pageEl);
     refreshPageOffsets();
     renderLoopOverlays();
-
-    var fallbackStart = 0;
-    for (var i = 0; i < measurePageMap.length; i++) {
-      if (measurePageMap[i] === pageNum) {
-        fallbackStart = i;
-        break;
-      }
-    }
-    bindMeasureClicks(pageEl, fallbackStart);
     return pageEl;
   }
 
@@ -699,9 +1074,19 @@
     pagesEl.appendChild(frag);
     refreshPageOffsets();
 
-    var nInit = Math.min(initialCount || 2, pageCount);
+    var nInit = Math.min(initialCount || 1, pageCount);
     for (var ip = 1; ip <= nInit; ip++) {
       ensurePageRendered(ip);
+    }
+    // Rendu différé de la page suivante (Lot 9.1) pour ne pas bloquer l'affichage initial
+    if (deferredNextPageTimer) clearTimeout(deferredNextPageTimer);
+    if (nInit < pageCount) {
+      var genSnapshot = activeRenderGen;
+      deferredNextPageTimer = setTimeout(function () {
+        deferredNextPageTimer = null;
+        if (genSnapshot !== activeRenderGen) return;
+        ensurePageRendered(nInit + 1);
+      }, 40);
     }
 
     if (typeof IntersectionObserver !== "undefined") {
@@ -752,141 +1137,169 @@
    * Re-engrave ONLY the SVG layout (landscape rotation, manual zoom, or selective part/staff filter)
    * without calling renderToMIDI() or interrupting the native AAudio stream.
    */
-  function relayoutSvgOnly(svgXml, sheetTheme, zoomScale, preserveCursor) {
+  function relayoutSvgOnly(svgXml, sheetTheme, zoomScale, preserveCursor, xmlUnchanged) {
     if (!toolkit || !svgXml) return;
+    var gen = activeRenderGen;
     currentZoom = zoomScale || 1.0;
     applyThemeCss(sheetTheme);
     teardownObserver();
-
-    try {
-      configureToolkitOptions(currentZoom);
-      var ok = toolkit.loadData(svgXml);
-      if (!ok) return;
-
-      lastXml = svgXml;
-      var isFiltered = !!(lastDisplayXml && svgXml === lastDisplayXml);
-      pageCount = toolkit.getPageCount();
-      pageGeomCache = {};
-      pageOffsetTop = new Array(pageCount + 1);
-      pageOffsetLeft = new Array(pageCount + 1);
-      lastHighlightMeasureId = "";
-      lastScrolledSystemY = -1;
-
-      // Extract ordered printed measure IDs from the re-engraved SVG
-      var svgTimemap = toolkit.renderToTimemap({ includeMeasures: true, includeRests: false }) || [];
-      var svgMeasureIds = [];
-      var seenIds = {};
-      for (var st = 0; st < svgTimemap.length; st++) {
-        var se = svgTimemap[st];
-        if (!se || !se.measureOn) continue;
-        var baseId = stripRendSuffix(se.measureOn);
-        if (!Object.prototype.hasOwnProperty.call(seenIds, baseId)) {
-          seenIds[baseId] = svgMeasureIds.length;
-          svgMeasureIds.push(baseId);
-        }
-      }
-
-      if (svgMeasureIds.length > 0) {
-        var prevMeasureStarts = {};
-        for (var pm = 0; pm < measureIndexToId.length; pm++) {
-          var prevId = measureIndexToId[pm];
-          if (typeof measureStartTimeById[prevId] === "number") {
-            prevMeasureStarts[pm] = measureStartTimeById[prevId];
-          }
-        }
-        measureIndexToId = svgMeasureIds;
-        measureIdToIndex = {};
-        measurePageMap = [];
-        measureStartTimeById = {};
-        for (var mi = 0; mi < svgMeasureIds.length; mi++) {
-          var mId = svgMeasureIds[mi];
-          measureIdToIndex[mId] = mi;
-          if (typeof prevMeasureStarts[mi] === "number") {
-            measureStartTimeById[mId] = prevMeasureStarts[mi];
-          }
-          var mp = toolkit.getPageWithElement(mId);
-          if (!mp || mp < 1 || mp > pageCount) mp = 1;
-          measurePageMap.push(mp);
-        }
-
-        // En vue filtrée, tente de ré-associer les notes du SVG filtré par (measureIndex, rang relatif)
-        var filteredNotesByMeasure = null;
-        if (isFiltered && typeof toolkit.renderToTimemap === "function") {
-          try {
-            var ftm = toolkit.renderToTimemap({ includeMeasures: false, includeRests: true }) || [];
-            filteredNotesByMeasure = Object.create(null);
-            for (var fi = 0; fi < ftm.length; fi++) {
-              var fEntry = ftm[fi];
-              if (!fEntry || !fEntry.on || fEntry.on.length === 0) continue;
-              var fOn = [];
-              for (var fk = 0; fk < fEntry.on.length; fk++) {
-                fOn.push(stripRendSuffix(fEntry.on[fk]));
-              }
-              var fq = Math.round((fEntry.qstamp || 0) * 1000);
-              var fKey = String(fq);
-              filteredNotesByMeasure[fKey] = fOn;
-            }
-          } catch (_e) {
-            filteredNotesByMeasure = null;
-          }
-        }
-
-        // Remap existing full-score cursorEvents onto the new SVG layout & pages
-        for (var ci = 0; ci < cursorEvents.length; ci++) {
-          var ev = cursorEvents[ci];
-          var targetIdx = Math.max(0, Math.min(svgMeasureIds.length - 1, ev.measureIndex));
-          var newMid = svgMeasureIds[targetIdx];
-          ev.measureId = newMid;
-          if (isFiltered) {
-            var qKey = (typeof ev.qstamp === "number") ? String(Math.round(ev.qstamp * 1000)) : "";
-            ev.noteIds = (filteredNotesByMeasure && qKey && filteredNotesByMeasure[qKey])
-              ? filteredNotesByMeasure[qKey]
-              : [];
-          }
-          var lookup = (ev.noteIds && ev.noteIds.length > 0) ? ev.noteIds[0] : newMid;
-          var newPage = lookup ? toolkit.getPageWithElement(lookup) : 1;
-          if (!newPage || newPage < 1 || newPage > pageCount) {
-            newPage = measurePageMap[targetIdx] || 1;
-          }
-          ev.pageNum = newPage;
-        }
-      }
-
-      var targetPage = 1;
-      if (preserveCursor && lastCursorTimeMs >= 0) {
-        var curIdx = findCursorEventIndex(lastCursorTimeMs);
-        if (curIdx >= 0 && cursorEvents[curIdx]) {
-          targetPage = cursorEvents[curIdx].pageNum || 1;
-        }
-      }
-      activePageNum = Math.max(1, Math.min(pageCount, targetPage));
-
-      buildPagePlaceholders(Math.min(2, pageCount));
-      ensurePageRendered(activePageNum);
-      if (activePageNum + 1 <= pageCount) ensurePageRendered(activePageNum + 1);
-      if (currentLoopStart >= 0 && currentLoopEnd >= currentLoopStart) {
-        if (measurePageMap[currentLoopStart]) ensurePageRendered(measurePageMap[currentLoopStart]);
-        if (measurePageMap[currentLoopEnd]) ensurePageRendered(measurePageMap[currentLoopEnd]);
-      }
-      renderLoopOverlays();
-
-      if (preserveCursor && lastCursorTimeMs >= 0) {
-        window.OstinatiVerovio.syncTime(lastCursorTimeMs, false);
-        var cIdx = findCursorEventIndex(lastCursorTimeMs);
-        if (cIdx >= 0 && cursorEvents[cIdx]) {
-          var cPos = resolveEventPosition(cursorEvents[cIdx]);
-          if (cPos) {
-            var scrollTarget = Math.max(0, cPos.y - window.innerHeight * 0.22);
-            window.scrollTo({ top: scrollTarget, behavior: "auto" });
-            lastScrolledSystemY = cPos.y;
-          }
-        }
-      }
-    } catch (err) {
-      if (window.OstinatiBridge && window.OstinatiBridge.onRenderError) {
-        window.OstinatiBridge.onRenderError("SVG relayout error: " + (err && err.message ? err.message : err));
-      }
+    if (deferredNextPageTimer) {
+      clearTimeout(deferredNextPageTimer);
+      deferredNextPageTimer = null;
     }
+
+    if (window.OstinatiBridge && window.OstinatiBridge.onRelayoutStarted) {
+      window.OstinatiBridge.onRelayoutStarted();
+    }
+
+    yieldFrame(function () {
+      if (gen !== activeRenderGen) return;
+      try {
+        var canRedoInPlace = !!(xmlUnchanged && lastXml === svgXml && typeof toolkit.redoLayout === "function");
+        configureToolkitOptions(currentZoom);
+        if (canRedoInPlace) {
+          toolkit.redoLayout({ resetCache: false });
+        } else {
+          var ok = toolkit.loadData(svgXml);
+          if (!ok) {
+            if (window.OstinatiBridge && window.OstinatiBridge.onRelayoutComplete) {
+              window.OstinatiBridge.onRelayoutComplete();
+            }
+            return;
+          }
+        }
+        if (gen !== activeRenderGen) return;
+
+        lastXml = svgXml;
+        var isFiltered = !!(lastDisplayXml && svgXml === lastDisplayXml);
+        pageCount = toolkit.getPageCount();
+        pageGeomCache = {};
+        pageOffsetTop = new Array(pageCount + 1);
+        pageOffsetLeft = new Array(pageCount + 1);
+        lastHighlightMeasureId = "";
+        lastScrolledSystemY = -1;
+
+        // Extract ordered printed measure IDs from the re-engraved SVG
+        var svgTimemap = toolkit.renderToTimemap({ includeMeasures: true, includeRests: false }) || [];
+        var svgMeasureIds = [];
+        var seenIds = {};
+        for (var st = 0; st < svgTimemap.length; st++) {
+          var se = svgTimemap[st];
+          if (!se || !se.measureOn) continue;
+          var baseId = stripRendSuffix(se.measureOn);
+          if (!Object.prototype.hasOwnProperty.call(seenIds, baseId)) {
+            seenIds[baseId] = svgMeasureIds.length;
+            svgMeasureIds.push(baseId);
+          }
+        }
+
+        if (svgMeasureIds.length > 0) {
+          var prevMeasureStarts = {};
+          for (var pm = 0; pm < measureIndexToId.length; pm++) {
+            var prevId = measureIndexToId[pm];
+            if (typeof measureStartTimeById[prevId] === "number") {
+              prevMeasureStarts[pm] = measureStartTimeById[prevId];
+            }
+          }
+          measureIndexToId = svgMeasureIds;
+          measureIdToIndex = {};
+          measurePageMap = [];
+          measureStartTimeById = {};
+          for (var mi = 0; mi < svgMeasureIds.length; mi++) {
+            var mId = svgMeasureIds[mi];
+            measureIdToIndex[mId] = mi;
+            if (typeof prevMeasureStarts[mi] === "number") {
+              measureStartTimeById[mId] = prevMeasureStarts[mi];
+            }
+            var mp = toolkit.getPageWithElement(mId);
+            if (!mp || mp < 1 || mp > pageCount) mp = 1;
+            measurePageMap.push(mp);
+          }
+
+          // En vue filtrée, tente de ré-associer les notes du SVG filtré par qstamp
+          var filteredNotesByMeasure = null;
+          if (isFiltered && typeof toolkit.renderToTimemap === "function") {
+            try {
+              var ftm = toolkit.renderToTimemap({ includeMeasures: false, includeRests: true }) || [];
+              filteredNotesByMeasure = Object.create(null);
+              for (var fi = 0; fi < ftm.length; fi++) {
+                var fEntry = ftm[fi];
+                if (!fEntry || !fEntry.on || fEntry.on.length === 0) continue;
+                var fOn = [];
+                for (var fk = 0; fk < fEntry.on.length; fk++) {
+                  fOn.push(stripRendSuffix(fEntry.on[fk]));
+                }
+                var fq = Math.round((fEntry.qstamp || 0) * 1000);
+                var fKey = String(fq);
+                filteredNotesByMeasure[fKey] = fOn;
+              }
+            } catch (_e) {
+              filteredNotesByMeasure = null;
+            }
+          }
+
+          // Remap existing full-score cursorEvents in O(M) using cached measurePageMap (Lot 9.1)
+          for (var ci = 0; ci < cursorEvents.length; ci++) {
+            var ev = cursorEvents[ci];
+            var targetIdx = Math.max(0, Math.min(svgMeasureIds.length - 1, ev.measureIndex));
+            ev.measureId = svgMeasureIds[targetIdx];
+            if (isFiltered) {
+              var qKey = (typeof ev.qstamp === "number") ? String(Math.round(ev.qstamp * 1000)) : "";
+              ev.noteIds = (filteredNotesByMeasure && qKey && filteredNotesByMeasure[qKey])
+                ? filteredNotesByMeasure[qKey]
+                : [];
+            }
+            ev.pageNum = measurePageMap[targetIdx] || 1;
+          }
+        }
+
+        var targetPage = 1;
+        if (preserveCursor && lastCursorTimeMs >= 0) {
+          var curIdx = findCursorEventIndex(lastCursorTimeMs);
+          if (curIdx >= 0 && cursorEvents[curIdx]) {
+            targetPage = cursorEvents[curIdx].pageNum || 1;
+          }
+        }
+        activePageNum = Math.max(1, Math.min(pageCount, targetPage));
+
+        buildPagePlaceholders(0);
+        ensurePageRendered(activePageNum);
+        if (activePageNum + 1 <= pageCount) {
+          var nextPn = activePageNum + 1;
+          deferredNextPageTimer = setTimeout(function () {
+            deferredNextPageTimer = null;
+            if (gen !== activeRenderGen) return;
+            ensurePageRendered(nextPn);
+          }, 40);
+        }
+        if (currentLoopStart >= 0 && currentLoopEnd >= currentLoopStart) {
+          if (measurePageMap[currentLoopStart]) ensurePageRendered(measurePageMap[currentLoopStart]);
+          if (measurePageMap[currentLoopEnd]) ensurePageRendered(measurePageMap[currentLoopEnd]);
+        }
+        renderLoopOverlays();
+
+        if (preserveCursor && lastCursorTimeMs >= 0) {
+          window.OstinatiVerovio.syncTime(lastCursorTimeMs, false);
+          var cIdx = findCursorEventIndex(lastCursorTimeMs);
+          if (cIdx >= 0 && cursorEvents[cIdx]) {
+            var cPos = resolveEventPosition(cursorEvents[cIdx]);
+            if (cPos) {
+              var scrollTarget = computeCenteredScrollY(cPos.y, cPos.height);
+              window.scrollTo({ top: scrollTarget, behavior: "auto" });
+              lastScrolledSystemY = cPos.y;
+            }
+          }
+        }
+      } catch (err) {
+        if (window.OstinatiBridge && window.OstinatiBridge.onRenderError) {
+          window.OstinatiBridge.onRenderError("SVG relayout error: " + (err && err.message ? err.message : err));
+        }
+      } finally {
+        if (gen === activeRenderGen && window.OstinatiBridge && window.OstinatiBridge.onRelayoutComplete) {
+          window.OstinatiBridge.onRelayoutComplete();
+        }
+      }
+    });
   }
 
   function emitStage(stage, detail) {
@@ -905,10 +1318,16 @@
     }
   }
 
-  function doRender(musicXml, sheetTheme, zoomScale) {
+  function doRender(musicXml, sheetTheme, zoomScale, gen, displayXml) {
     if (!toolkit) return;
+    activeRenderGen = (typeof gen === "number" && gen > 0) ? gen : (activeRenderGen + 1);
+    var myGen = activeRenderGen;
+    if (deferredNextPageTimer) {
+      clearTimeout(deferredNextPageTimer);
+      deferredNextPageTimer = null;
+    }
     lastFullXml = musicXml;
-    lastDisplayXml = null;
+    lastDisplayXml = displayXml || null;
     lastXml = musicXml;
     lastCursorTimeMs = -1;
     currentZoom = zoomScale || 1.0;
@@ -918,15 +1337,18 @@
     emitStage("ENGRAVING_PAGES", "loadData");
 
     yieldFrame(function () {
-      doRenderEngraveStep(musicXml);
+      if (myGen !== activeRenderGen) return;
+      doRenderEngraveStep(musicXml, myGen);
     });
   }
 
-  function doRenderEngraveStep(musicXml) {
+  function doRenderEngraveStep(musicXml, myGen) {
+    if (myGen !== activeRenderGen) return;
     try {
       configureToolkitOptions(currentZoom);
 
       var ok = toolkit.loadData(musicXml);
+      if (myGen !== activeRenderGen) return;
       if (!ok) {
         if (window.OstinatiBridge && window.OstinatiBridge.onRenderError) {
           window.OstinatiBridge.onRenderError("Verovio loadData returned false");
@@ -944,16 +1366,18 @@
 
       emitStage("PREPARING_AUDIO", "pages=" + pageCount);
       yieldFrame(function () {
-        doRenderAudioAndTimemapStep(musicXml);
+        if (myGen !== activeRenderGen) return;
+        doRenderAudioAndTimemapStep(musicXml, myGen);
       });
     } catch (err) {
-      if (window.OstinatiBridge && window.OstinatiBridge.onRenderError) {
+      if (myGen === activeRenderGen && window.OstinatiBridge && window.OstinatiBridge.onRenderError) {
         window.OstinatiBridge.onRenderError(String(err && err.message ? err.message : err));
       }
     }
   }
 
-  function doRenderAudioAndTimemapStep(musicXml) {
+  function doRenderAudioAndTimemapStep(musicXml, myGen) {
+    if (myGen !== activeRenderGen) return;
     try {
 
       // Collect printed (compact) measure IDs AND compact noteIds by (measureIdx, qstampOffset)
@@ -1118,22 +1542,20 @@
               if (nid) noteIds.push(nid);
             }
           }
-          var lookupId = (noteIds.length > 0) ? noteIds[0] : currentMeasureId;
-          var pNum = lookupId ? toolkit.getPageWithElement(lookupId) : 1;
-          if (!pNum || pNum < 1 || pNum > pageCount) {
-            pNum = (currentMeasureIdx >= 0 && measurePageMap[currentMeasureIdx])
-              ? measurePageMap[currentMeasureIdx]
-              : 1;
-          }
           cursorEvents.push({
             tstamp: tstamp,
+            qstamp: entry.qstamp,
             measureId: currentMeasureId,
             measureIndex: Math.max(0, currentMeasureIdx),
             noteIds: noteIds,
-            pageNum: pNum
+            pageNum: (currentMeasureIdx >= 0 && measurePageMap[currentMeasureIdx])
+              ? measurePageMap[currentMeasureIdx]
+              : 1
           });
         }
       }
+
+      if (myGen !== activeRenderGen) return;
 
       lastDiag = {
         timemapDurationMs: timemapDurationMs,
@@ -1143,22 +1565,42 @@
         cursorY: 0
       };
 
-      // Build lightweight page placeholders
-      buildPagePlaceholders(Math.min(2, pageCount));
+      // If an initial displayMusicXml filter was passed atomically, switch SVG layout before painting page 1
+      if (lastDisplayXml) {
+        if (toolkit.loadData(lastDisplayXml)) {
+          lastXml = lastDisplayXml;
+          pageCount = toolkit.getPageCount();
+          measurePageMap = [];
+          for (var dmi = 0; dmi < measureIndexToId.length; dmi++) {
+            var dmId = measureIndexToId[dmi];
+            var dmp = toolkit.getPageWithElement(dmId);
+            if (!dmp || dmp < 1 || dmp > pageCount) dmp = 1;
+            measurePageMap.push(dmp);
+          }
+          for (var dci = 0; dci < cursorEvents.length; dci++) {
+            var dev = cursorEvents[dci];
+            dev.pageNum = measurePageMap[Math.max(0, Math.min(measurePageMap.length - 1, dev.measureIndex))] || 1;
+          }
+        }
+      }
+
+      // Render page 1 immediately; page 2 deferred in buildPagePlaceholders (Lot 9.1)
+      buildPagePlaceholders(1);
 
       statusEl.style.display = "none";
       cursorEl.style.opacity = "0";
       hlEl.style.opacity = "0";
 
-      if (window.OstinatiBridge && window.OstinatiBridge.onScoreRendered) {
+      if (myGen === activeRenderGen && window.OstinatiBridge && window.OstinatiBridge.onScoreRendered) {
         window.OstinatiBridge.onScoreRendered(
+          myGen,
           midiBase64 || "",
           JSON.stringify(timemap),
           "[]"
         );
       }
     } catch (err) {
-      if (window.OstinatiBridge && window.OstinatiBridge.onRenderError) {
+      if (myGen === activeRenderGen && window.OstinatiBridge && window.OstinatiBridge.onRenderError) {
         window.OstinatiBridge.onRenderError(String(err && err.message ? err.message : err));
       }
     }
@@ -1176,7 +1618,7 @@
         var req = pendingRequest;
         pendingRequest = null;
         yieldFrame(function () {
-          doRender(req.xml, req.theme, req.zoom);
+          doRender(req.xml, req.theme, req.zoom, req.gen, req.displayXml);
         });
       }
     } catch (err) {
@@ -1187,26 +1629,41 @@
   }
 
   window.OstinatiVerovio = {
-    renderMusicXml: function (musicXmlBase64, sheetTheme, zoomScale) {
+    renderMusicXml: function (musicXmlBase64, sheetTheme, zoomScale, renderGen, displayXmlBase64) {
       var xml = decodeBase64Utf8(musicXmlBase64);
+      var displayXml = displayXmlBase64 ? decodeBase64Utf8(displayXmlBase64) : null;
+      var gen = (typeof renderGen === "number" && renderGen > 0) ? renderGen : (activeRenderGen + 1);
       if (!toolkit) {
-        pendingRequest = { xml: xml, theme: sheetTheme, zoom: zoomScale };
+        activeRenderGen = gen;
+        pendingRequest = { xml: xml, theme: sheetTheme, zoom: zoomScale, gen: gen, displayXml: displayXml };
         return;
       }
-      doRender(xml, sheetTheme, zoomScale);
+      doRender(xml, sheetTheme, zoomScale, gen, displayXml);
     },
     setDisplayXml: function (displayXmlBase64) {
       if (!lastFullXml) return;
-      lastDisplayXml = displayXmlBase64 ? decodeBase64Utf8(displayXmlBase64) : null;
-      relayoutSvgOnly(lastDisplayXml || lastFullXml, lastTheme, currentZoom, true);
+      var nextDisplay = displayXmlBase64 ? decodeBase64Utf8(displayXmlBase64) : null;
+      if (nextDisplay === lastDisplayXml) return;
+      lastDisplayXml = nextDisplay;
+      relayoutSvgOnly(lastDisplayXml || lastFullXml, lastTheme, currentZoom, true, false);
     },
     setTheme: function (sheetTheme) {
       applyThemeCss(sheetTheme);
     },
+    setAccentColor: function (hex, r, g, b) {
+      applyAccentCss(hex, r, g, b);
+    },
+    setTouchLocked: function (locked) {
+      touchLocked = !!locked;
+      if (touchLocked) {
+        clearLongPressTimer();
+        if (isLoopDragging) finishLoopDrag(false);
+      }
+    },
     setZoom: function (zoomScale) {
       var nextZoom = Math.max(0.6, Math.min(1.8, zoomScale || 1.0));
       if (lastFullXml && Math.abs(nextZoom - currentZoom) > 0.01) {
-        relayoutSvgOnly(lastDisplayXml || lastFullXml, lastTheme, nextZoom, true);
+        relayoutSvgOnly(lastDisplayXml || lastFullXml, lastTheme, nextZoom, true, true);
       }
     },
     /** Note-by-note cursor placement synced on Verovio renderToTimemap() with zero DOM reflow. */
@@ -1287,7 +1744,7 @@
 
       if (autoScroll && Date.now() >= userScrollPauseUntil && Math.abs(y - lastScrolledSystemY) > 16) {
         lastScrolledSystemY = y;
-        var targetY = Math.max(0, y - window.innerHeight * 0.22);
+        var targetY = computeCenteredScrollY(y, h);
         var currentY = window.scrollY || window.pageYOffset || 0;
         if (Math.abs(targetY - currentY) > 24) {
           window.scrollTo({ top: targetY, behavior: "smooth" });

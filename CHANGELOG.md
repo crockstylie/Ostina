@@ -5,6 +5,20 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [1.3.0] - Lot 9 Clôturé (Fiabilité Verovio/Grands Conducteurs, Tactile, Accent Personnalisable, Métadonnées/Stats & Ergonomie Pupitre)
+- **Fiabilité changement de partition & perf zoom/rotation (9.1)** : annulation `openScoreJob`, `resetForLoading()`, appel atomique `renderMusicXml(..., gen, displayB64)` anti-courses, `toolkit.redoLayout({ resetCache: false })`, cache `measurePageMap` (`O(M)`), rendu différé `N+1` et debounce `resize` à `260 ms` avec `ScoreEngravingOverlay`.
+- **Tap-to-Seek complet & actif en pause (9.2)** : hit-test géométrique délégué sur `#score-root` (y compris zones blanches) et `syncCursorToTime(timeMs, autoScroll = false)` actif en pause / `READY` / `ENDED`.
+- **Boucle tactile appui long + glisser 60 fps (9.3)** : timer `380 ms` (annulé si `> 10 px`), overlay `#loop-overlay` mis à jour depuis `pageGeomCache` en RAM, badge flottant `M.A → M.B`, auto-scroll de bord strict (`≤ 10 %` / `~56 px`, dwell `180 ms`, vitesse plafonnée `2..7 px/frame`) et activation directe au relâchement (`[A..A]` si sans glisser).
+- **Ergonomie pupitre (9.4)** : retrait de `CompactZoomPill` au profit de `ScoreDisplaySheet` (slider appliqué sur `onValueChangeFinished`), centrage vertical adaptatif des systèmes, `StaffLabelsMode` (`ALL_SYSTEMS` / `FIRST_SYSTEM_ONLY` / `HIDDEN`, global + surcharge partition), appui long sur nom d'instrument → `TrackQuickMixerSheet`, et mode plein écran ultra-épuré (Play/Pause/Replay flottant en bas au centre + Quitter en haut à droite).
+- **Couleur d'accent personnalisable (9.5)** : `accentColorArgb` DataStore, `AccentContrast` WCAG pur Kotlin (`OstinatiTheme.accent` / `onAccent` / `accentTextOnLight`), CSS dynamique `OstinatiVerovio.setAccentColor(...)` sans re-gravure, et `AccentColorPickerDialog` Compose Canvas pur avec reset Limetine 1 clic.
+- **Formulaires fluides (9.6)** : correction du reset intempestif de « Nom du musicien » (`SettingsScreen`) et « Nom du salon » (`NearbyLobbyScreen`).
+- **Migration Room v3 → v4, métadonnées & stats (9.7)** : `MIGRATION_3_4` (`play_count`, `total_practice_sec`, `last_played_at`), `EditScoreMetadataDialog`, `PracticeStatsTracker` (règle `≥ 10 s` ou fin de morceau court), badge `tnum`, tri compact (*Récents* / *Plus travaillés* / *Titre A→Z*) et reset confirmé.
+- **Sécurité UI & confort (9.8)** : `DestructiveConfirmDialog` sur toutes les actions destructives, `LazyListState` & `searchExpanded` hissés au-dessus de `if (showReader)`, compteur dynamique `filtered / total`.
+- **Réseaux sociaux (9.9)** : `InfoScreen` mis à jour (`@crockforge`, retrait X/Twitter, ajout TikTok et Spotify).
+- **Version `1.3.0` (`versionCode = 4`)** : traductions 5 langues, tests JVM `Lot9FeaturesTest`, assets Play Store régénérés et build Release R8 global.
+
+---
+
 ## [Unreleased] - Rebranding complet « Ostina » → « Ostinati »
 - Renommage intégral en **Ostinati** : `applicationId`/`namespace` `fr.antoinehory.ostinati`, format portable `.ostinati`, bibliothèque native `libostinati_audio.so`, pont JNI, base Room `ostinati.db`, DataStore `ostinati_preferences`, service Nearby `fr.antoinehory.ostinati.nearby.v1`, classes et ressources internes `Ostinati*`.
 - Régénération du wordmark vectoriel **Ostinati** dans `ic_splash_logo.xml` depuis `plus_jakarta_sans_bold.ttf` (emblème adaptatif « O » inchangé).

@@ -87,13 +87,17 @@ import fr.antoinehory.ostinati.data.preferences.AppSettings
 import fr.antoinehory.ostinati.data.preferences.AppThemeMode
 import fr.antoinehory.ostinati.data.storage.SoundFontEntry
 import fr.antoinehory.ostinati.domain.model.SheetThemeMode
+import fr.antoinehory.ostinati.domain.model.StaffLabelsMode
 import fr.antoinehory.ostinati.domain.music.EnharmonicPreference
 import fr.antoinehory.ostinati.domain.music.InstrumentCatalog
 import fr.antoinehory.ostinati.domain.music.InstrumentFamily
+import fr.antoinehory.ostinati.domain.theme.AccentContrast
+import fr.antoinehory.ostinati.ui.components.DestructiveConfirmDialog
 import fr.antoinehory.ostinati.ui.components.iconRes
 import fr.antoinehory.ostinati.ui.components.labelRes
 import fr.antoinehory.ostinati.ui.reader.PedalAction
 import fr.antoinehory.ostinati.ui.theme.OstinatiColors
+import fr.antoinehory.ostinati.ui.theme.OstinatiTheme
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -138,13 +142,18 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     estimatedOutputLatencyMs: Int = 0,
     onUpdateAudioSyncOffsetMs: (Int) -> Unit = {},
-    onUpdateBluetoothMediaControls: (Boolean) -> Unit = {}
+    onUpdateBluetoothMediaControls: (Boolean) -> Unit = {},
+    onUpdateDefaultStaffLabelsMode: (StaffLabelsMode) -> Unit = {},
+    onUpdateAccentColorArgb: (Int) -> Unit = {}
 ) {
     val context = LocalContext.current
-    var nameText by remember(settings.displayName) { mutableStateOf(settings.displayName) }
+    // Lot 9.6 : ne pas réinitialiser pendant la saisie (keyed sur Unit, jamais sur settings.displayName)
+    var nameText by remember { mutableStateOf(settings.displayName) }
     var showInstrumentPicker by remember { mutableStateOf(false) }
     var showGroupExportPicker by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
+    var showAccentPicker by remember { mutableStateOf(false) }
+    var sf2PendingDelete by remember { mutableStateOf<SoundFontEntry?>(null) }
 
     val nowMs = System.currentTimeMillis()
     val backupReminderActive = remember(settings.lastBackupEpochMs, scoreCount) {
@@ -204,6 +213,7 @@ fun SettingsScreen(
                             onUpdateProfile(it, settings.instrumentLabel)
                         },
                         label = { Text(stringResource(R.string.nearby_profile_name)) },
+                        placeholder = { Text(stringResource(R.string.nearby_default_musician_name)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -325,6 +335,69 @@ fun SettingsScreen(
                         checked = settings.autoScrollAnticipated,
                         onCheckedChange = onUpdateAutoScrollAnticipated
                     )
+
+                    // Lot 9.4 : Mode par défaut des noms d'instruments en tête de portée
+                    Text(
+                        text = stringResource(R.string.staff_labels_section_title),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        val labelModes = listOf(
+                            StaffLabelsMode.ALL_SYSTEMS to R.string.staff_labels_all,
+                            StaffLabelsMode.FIRST_SYSTEM_ONLY to R.string.staff_labels_first_only,
+                            StaffLabelsMode.HIDDEN to R.string.staff_labels_hidden
+                        )
+                        labelModes.forEachIndexed { idx, (mode, res) ->
+                            SegmentedButton(
+                                selected = settings.defaultStaffLabelsMode == mode,
+                                onClick = { onUpdateDefaultStaffLabelsMode(mode) },
+                                shape = SegmentedButtonDefaults.itemShape(idx, labelModes.size)
+                            ) {
+                                Text(stringResource(res), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+
+                    // Lot 9.5 : Couleur d'accent / highlight personnalisable
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showAccentPicker = true }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(settings.accentColorArgb))
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.settings_accent_color_title),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = AccentContrast.hexOf(settings.accentColorArgb),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                text = stringResource(R.string.settings_change),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
             }
 
@@ -455,7 +528,7 @@ fun SettingsScreen(
                                     )
                                 }
                                 if (!sf2.isBuiltIn) {
-                                    IconButton(onClick = { onDeleteSoundFont(sf2.id) }) {
+                                    IconButton(onClick = { sf2PendingDelete = sf2 }) {
                                         Icon(
                                             imageVector = Icons.Rounded.DeleteOutline,
                                             contentDescription = stringResource(R.string.delete_sf2),
@@ -816,6 +889,23 @@ fun SettingsScreen(
                 showInstrumentPicker = false
                 onUpdateProfile(nameText, selected)
             }
+        )
+    }
+
+    if (showAccentPicker) {
+        AccentColorPickerDialog(
+            initialArgb = settings.accentColorArgb,
+            onColorSelected = onUpdateAccentColorArgb,
+            onDismiss = { showAccentPicker = false }
+        )
+    }
+
+    sf2PendingDelete?.let { sf2 ->
+        DestructiveConfirmDialog(
+            title = stringResource(R.string.confirm_delete_sf2_title),
+            message = stringResource(R.string.confirm_delete_sf2_msg, sf2.displayName),
+            onConfirm = { onDeleteSoundFont(sf2.id) },
+            onDismiss = { sf2PendingDelete = null }
         )
     }
 

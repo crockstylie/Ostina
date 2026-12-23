@@ -81,6 +81,7 @@ import fr.antoinehory.ostinati.domain.model.ScoreTrackInfo
 import fr.antoinehory.ostinati.domain.music.GmInstrumentCatalog
 import fr.antoinehory.ostinati.ui.components.resolveIconRes
 import fr.antoinehory.ostinati.ui.components.resolveIconResForGmProgram
+import fr.antoinehory.ostinati.ui.components.DestructiveConfirmDialog
 import fr.antoinehory.ostinati.ui.theme.OstinatiColors
 import java.util.Locale
 import kotlin.math.abs
@@ -120,6 +121,7 @@ fun MixerSheet(
     onToggleFocusVoiceVisibility: (Boolean) -> Unit = {},
     onTrackProgramChanged: (Int, Int?) -> Unit = { _, _ -> }
 ) {
+    var sf2PendingDelete by remember { mutableStateOf<SoundFontEntry?>(null) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val configuration = LocalConfiguration.current
     val haptic = LocalHapticFeedback.current
@@ -660,7 +662,7 @@ fun MixerSheet(
                             )
                         }
                         if (!sf2.isBuiltIn) {
-                            IconButton(onClick = { onDeleteSoundFont(sf2.id) }) {
+                            IconButton(onClick = { sf2PendingDelete = sf2 }) {
                                 Icon(
                                     imageVector = Icons.Rounded.Delete,
                                     contentDescription = stringResource(R.string.delete_sf2),
@@ -675,6 +677,15 @@ fun MixerSheet(
     }
 
     // Modale avancée par piste : Volume %, Panoramique + Reset, Instrument GM (avec retour à l'Original)
+    sf2PendingDelete?.let { sf2 ->
+        DestructiveConfirmDialog(
+            title = stringResource(R.string.confirm_delete_sf2_title),
+            message = stringResource(R.string.confirm_delete_sf2_msg, sf2.displayName),
+            onConfirm = { onDeleteSoundFont(sf2.id) },
+            onDismiss = { sf2PendingDelete = null }
+        )
+    }
+
     editingTrackIndex?.let { idx ->
         val track = tracks.getOrNull(idx) ?: return@let
         val state = mixerStates.getOrNull(idx) ?: TrackMixerState(trackIndex = idx)

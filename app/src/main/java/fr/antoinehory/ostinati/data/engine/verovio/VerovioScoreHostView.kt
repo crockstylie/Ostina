@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.graphics.Color
 import android.util.Base64
 import android.util.Log
+import android.view.HapticFeedbackConstants
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -58,7 +59,10 @@ fun VerovioScoreHostView(
     modifier: Modifier = Modifier,
     audioEngine: ScoreAudioEngine? = null,
     viewportEngine: VerovioViewportEngine? = null,
-    onMeasureTapped: ((Int) -> Unit)? = null
+    touchLocked: Boolean = false,
+    onMeasureTapped: ((Int) -> Unit)? = null,
+    onLoopRangeSelected: ((Int, Int) -> Unit)? = null,
+    onTrackHeaderLongPressed: ((Int) -> Unit)? = null
 ) {
     val scope = rememberCoroutineScope()
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
@@ -68,14 +72,22 @@ fun VerovioScoreHostView(
     var lastRenderedDisplayXmlHash by remember { mutableStateOf(0) }
     var lastRenderedZoom by remember { mutableStateOf(1.0f) }
     var lastAppliedTheme by remember { mutableStateOf<SheetThemeMode?>(null) }
+    var lastAppliedAccentArgb by remember { mutableStateOf<Int?>(null) }
+    var activeRenderGen by remember { mutableStateOf(0L) }
 
     val playbackState = audioEngine?.playbackState?.collectAsStateWithLifecycle()?.value
         ?: PlaybackStatus.IDLE
 
-    // 1. Full Verovio engraving (MIDI + timemap + SVG) only when base MusicXML actually changes
-    LaunchedEffect(pageReady, renderRequest.musicXml) {
+    // 1. Atomic Verovio engraving (MIDI + timemap + SVG + optional display filter) with renderGen anti-race
+    LaunchedEffect(pageReady, renderRequest.musicXml, renderRequest.revision) {
         val wv = webViewRef ?: return@LaunchedEffect
-        val xml = renderRequest.musicXml ?: return@LaunchedEffect
+        val xml = renderRequest.musicXml
+        if (xml == null) {
+            lastRenderedXmlHash = 0
+            lastRenderedDisplayXmlHash = 0
+            activeRenderGen = renderRequest.revision
+            return@LaunchedEffect
+        }
         if (!pageReady) return@LaunchedEffect
 
         val xmlHash = xml.hashCode()
@@ -87,22 +99,19 @@ fun VerovioScoreHostView(
             lastRenderedDisplayXmlHash = renderRequest.displayMusicXml?.hashCode() ?: 0
             lastRenderedZoom = zoom
             lastAppliedTheme = renderRequest.displayOptions.sheetTheme
+            val gen = if (renderRequest.revision > 0L) renderRequest.revision else (activeRenderGen + 1L)
+            activeRenderGen = gen
             // Normalise les changements de <transpose> après mesure 1 et <sound transpose> ignorés par Verovio 6.5.0
             val normalizedXml = MusicXmlTransposeNormalizer.normalize(xml)
             val b64 = Base64.encodeToString(normalizedXml.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+            val db64 = renderRequest.displayMusicXml?.let { displayXml ->
+                val normalizedDisplay = MusicXmlTransposeNormalizer.normalize(displayXml)
+                Base64.encodeToString(normalizedDisplay.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+            }.orEmpty()
             wv.evaluateJavascript(
-                "window.OstinatiVerovio && window.OstinatiVerovio.renderMusicXml('$b64','$themeStr',$zoom);",
+                "window.OstinatiVerovio && window.OstinatiVerovio.renderMusicXml('$b64','$themeStr',$zoom,$gen,'$db64');",
                 null
             )
-            // Apply selective part/staff SVG filter immediately after full render if active
-            renderRequest.displayMusicXml?.let { displayXml ->
-                val normalizedDisplay = MusicXmlTransposeNormalizer.normalize(displayXml)
-                val db64 = Base64.encodeToString(normalizedDisplay.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
-                wv.evaluateJavascript(
-                    "window.OstinatiVerovio && window.OstinatiVerovio.setDisplayXml('$db64');",
-                    null
-                )
-            }
         }
     }
 
@@ -139,7 +148,7 @@ fun VerovioScoreHostView(
         }
     }
 
-    // 2. Instant CSS theme toggle without re-parsing or regenerating MIDI
+    // 2. Instant CSS theme & accent color toggle without re-parsing or regenerating MIDI (Lot 9.5)
     LaunchedEffect(pageReady, renderRequest.displayOptions.sheetTheme) {
         val wv = webViewRef ?: return@LaunchedEffect
         if (!pageReady) return@LaunchedEffect
@@ -154,6 +163,32 @@ fun VerovioScoreHostView(
                 null
             )
         }
+    }
+
+    LaunchedEffect(pageReady, renderRequest.displayOptions.accentArgb) {
+        val wv = webViewRef ?: return@LaunchedEffect
+        if (!pageReady) return@LaunchedEffect
+        val argb = renderRequest.displayOptions.accentArgb
+        if (lastAppliedAccentArgb != argb) {
+            lastAppliedAccentArgb = argb
+            val r = Color.red(argb)
+            val g = Color.green(argb)
+            val b = Color.blue(argb)
+            val hex = String.format("#%02X%02X%02X", r, g, b)
+            wv.evaluateJavascript(
+                "window.OstinatiVerovio && window.OstinatiVerovio.setAccentColor('$hex',$r,$g,$b);",
+                null
+            )
+        }
+    }
+
+    LaunchedEffect(pageReady, touchLocked) {
+        val wv = webViewRef ?: return@LaunchedEffect
+        if (!pageReady) return@LaunchedEffect
+        wv.evaluateJavascript(
+            "window.OstinatiVerovio && window.OstinatiVerovio.setTouchLocked($touchLocked);",
+            null
+        )
     }
 
     // 2b. Highlight active A/B loop range in Limetine without re-engraving
@@ -218,6 +253,18 @@ fun VerovioScoreHostView(
                 null
             )
         }
+    }
+
+    // 3c. Cursor sync command active even when paused / READY / ENDED (Lot 9.2 Tap-to-Seek)
+    val cursorSyncCommand = viewportEngine?.cursorSyncCommand?.collectAsStateWithLifecycle()?.value
+    LaunchedEffect(pageReady, cursorSyncCommand) {
+        val wv = webViewRef ?: return@LaunchedEffect
+        val cmd = cursorSyncCommand ?: return@LaunchedEffect
+        if (!pageReady) return@LaunchedEffect
+        wv.evaluateJavascript(
+            "window.OstinatiVerovio && window.OstinatiVerovio.syncTime(${cmd.timeMs},${cmd.autoScroll});",
+            null
+        )
     }
 
     // 4. Temporary 1 Hz sync diagnostic log (OstinatiSyncDiag) during playback only
@@ -323,10 +370,16 @@ fun VerovioScoreHostView(
 
                         @JavascriptInterface
                         fun onScoreRendered(
+                            renderGen: Long,
                             midiBase64: String,
                             timemapJson: String,
                             measureBoxesJson: String
                         ) {
+                            // Ignore stale responses from cancelled/superseded score loads (Lot 9.1)
+                            if (renderGen != 0L && activeRenderGen != 0L && renderGen != activeRenderGen) {
+                                Log.d(TAG, "Ignoring stale onScoreRendered gen=$renderGen (active=$activeRenderGen)")
+                                return
+                            }
                             scope.launch(Dispatchers.Default) {
                                 viewportEngine?.updateLoadingStage(ScoreLoadingStage.PREPARING_AUDIO)
                                 // 1. Parse timemap & measure hitboxes
@@ -347,11 +400,45 @@ fun VerovioScoreHostView(
                                     }
                                 }
 
+                                if (renderGen != 0L && activeRenderGen != 0L && renderGen != activeRenderGen) {
+                                    return@launch
+                                }
                                 viewportEngine?.markLayoutReady(boxes)
 
                                 launch(Dispatchers.Main) {
                                     onLayoutReady()
                                 }
+                            }
+                        }
+
+                        @JavascriptInterface
+                        fun onRelayoutStarted() {
+                            viewportEngine?.beginRelayout()
+                        }
+
+                        @JavascriptInterface
+                        fun onRelayoutComplete() {
+                            viewportEngine?.markLayoutReady(viewportEngine.measureBounds.value)
+                        }
+
+                        @JavascriptInterface
+                        fun onHapticTick() {
+                            post {
+                                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            }
+                        }
+
+                        @JavascriptInterface
+                        fun onLoopRangeSelected(startMeasureIndex: Int, endMeasureIndex: Int) {
+                            if (onLoopRangeSelected != null) {
+                                post { onLoopRangeSelected(startMeasureIndex, endMeasureIndex) }
+                            }
+                        }
+
+                        @JavascriptInterface
+                        fun onTrackHeaderLongPressed(visibleStaffIndex: Int) {
+                            if (onTrackHeaderLongPressed != null) {
+                                post { onTrackHeaderLongPressed(visibleStaffIndex) }
                             }
                         }
 

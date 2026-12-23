@@ -6,40 +6,40 @@ object ReleaseNotesCatalog {
 
     const val MAX_CHARS = 500
 
-    private const val EN_NOTE = "Ostinati 1.2.0 — Percussions, big ensembles, Bluetooth & Metronome!\n" +
-        "• Official Verovio percussion notation (<unpitched>, 1-based MIDI, noteheads, 1/3/5 lines).\n" +
-        "• 23+ track concert bands: anacrusis, mid-score transpose fix, 160 voices & adaptive headroom.\n" +
-        "• Bluetooth A2DP sync offset (-250..+250 ms) & headset AVRCP controls (MediaSession).\n" +
-        "• Standalone sample-accurate metronome with GM SoundFont drum sounds.\n" +
-        "• Limetine RangeSlider A/B loop, scrollable Setlist sheet & collapsible search."
+    private const val EN_NOTE = "Ostinati 1.3.0 — Faster Verovio, touch loops, custom accent & stats!\n" +
+        "• Atomic anti-race engraving, redoLayout zoom/rotation & deferred page rendering.\n" +
+        "• Full-score Tap-to-Seek (works while paused) & 60 fps long-press drag loops.\n" +
+        "• Display sheet (zoom & instrument labels), quick track mixer & clean fullscreen.\n" +
+        "• Custom WCAG accent color picker, metadata editing & practice statistics.\n" +
+        "• Delete confirmations, scroll memory & filtered score counter."
 
-    private const val FR_NOTE = "Ostinati 1.2.0 — Percussions, harmonies 23+ voix, Bluetooth & Métronome !\n" +
-        "• Percussions officielles Verovio (<unpitched>, midi-unpitched 1-based, portées 1/3/5 lignes).\n" +
-        "• Grands conducteurs 23+ pistes : anacrouses, transpose normalisé, 160 voix & headroom adaptatif.\n" +
-        "• Offset synchro Bluetooth (-250..+250 ms) & contrôles écouteurs AVRCP (MediaSession).\n" +
-        "• Métronome autonome sample-accurate avec sons batterie SoundFont GM.\n" +
-        "• Boucle A/B RangeSlider Limetine, modale Setlist & loupe dépliable."
+    private const val FR_NOTE = "Ostinati 1.3.0 — Verovio fluide, boucle tactile, accent perso & stats !\n" +
+        "• Gravure atomique anti-courses, zoom/rotation redoLayout & page suivante différée.\n" +
+        "• Tap-to-Seek partout (même en pause) & boucle par appui long + glisser 60 fps.\n" +
+        "• Modale Affichage (zoom & noms d'instruments), mixeur rapide & plein écran épuré.\n" +
+        "• Couleur d'accent personnalisable WCAG, édition métadonnées & stats de travail.\n" +
+        "• Confirmations destructives, mémoire de scroll & compteur filtré."
 
-    private const val DE_NOTE = "Ostinati 1.2.0 — Schlagzeug, große Ensembles, Bluetooth & Metronom!\n" +
-        "• Offizielle Verovio-Schlagzeugnotation (<unpitched>, 1/3/5 Linien, Noteheads).\n" +
-        "• 23+ Stimmen: Auftakte, Transpose-Korrektur, 160 Stimmen & adaptiver Headroom.\n" +
-        "• Bluetooth-Sync-Offset (-250..+250 ms) & AVRCP-Headset-Steuerung (MediaSession).\n" +
-        "• Eigenständiges Metronom mit GM-SoundFont-Drumsounds.\n" +
-        "• Limetine RangeSlider A/B-Loop, scrollbares Setlist-Sheet & einklappbare Suche."
+    private const val DE_NOTE = "Ostinati 1.3.0 — Schnelleres Verovio, Touch-Loops, Akzentfarbe & Statistik!\n" +
+        "• Atomares Rendering, schnelleres redoLayout-Zoom & verzögerte Folgeseite.\n" +
+        "• Tap-to-Seek überall (auch in Pause) & 60-fps-Loops per Gedrückthalten.\n" +
+        "• Anzeige-Sheet (Zoom & Instrumentennamen), Schnellmixer & schlichtes Vollbild.\n" +
+        "• Eigene WCAG-Akzentfarbe, Metadaten-Bearbeitung & Übestatistik.\n" +
+        "• Löschbestätigungen, Scroll-Speicher & gefilterter Zähler."
 
-    private const val ES_NOTE = "Ostinati 1.2.0 — ¡Percusión, grandes bandas, Bluetooth y Metrónomo!\n" +
-        "• Notación oficial de percusión Verovio (<unpitched>, 1/3/5 líneas, cabezas de nota).\n" +
-        "• Bandas 23+ pistas: anacrusas, transposición normalizada, 160 voces y headroom adaptativo.\n" +
-        "• Desfase sincro Bluetooth (-250..+250 ms) y controles AVRCP (MediaSession).\n" +
-        "• Metrónomo autónomo con sonidos de batería SoundFont GM.\n" +
-        "• Bucle A/B RangeSlider Limetine, modal Setlist y búsqueda plegable."
+    private const val ES_NOTE = "Ostinati 1.3.0 — ¡Verovio más rápido, bucles táctiles, color y estadísticas!\n" +
+        "• Grabado atómico anti-carreras, zoom redoLayout y página siguiente diferida.\n" +
+        "• Tap-to-Seek en toda la partitura (en pausa) y bucles por pulsación larga 60 fps.\n" +
+        "• Modal Visualización (zoom y etiquetas), mezclador rápido y pantalla completa limpia.\n" +
+        "• Color de acento WCAG personalizado, edición de datos y estadísticas.\n" +
+        "• Confirmaciones de borrado, memoria de scroll y contador filtrado."
 
-    private const val PT_NOTE = "Ostinati 1.2.0 — Percussão, grandes bandas, Bluetooth e Metrónomo!\n" +
-        "• Notação oficial de percussão Verovio (<unpitched>, 1/3/5 linhas, cabeças de nota).\n" +
-        "• Bandas 23+ faixas: anacruses, transposição normalizada, 160 vozes e headroom adaptativo.\n" +
-        "• Desvio sincro Bluetooth (-250..+250 ms) e controlos AVRCP (MediaSession).\n" +
-        "• Metrónomo autónomo com sons de bateria SoundFont GM.\n" +
-        "• Loop A/B RangeSlider Limetine, modal Setlist e pesquisa retrátil."
+    private const val PT_NOTE = "Ostinati 1.3.0 — Verovio mais rápido, loops táteis, cor e estatísticas!\n" +
+        "• Gravação atómica, zoom redoLayout e renderização diferida da página seguinte.\n" +
+        "• Tap-to-Seek em toda a partitura (em pausa) e loops por toque longo 60 fps.\n" +
+        "• Modal Visualização (zoom e etiquetas), misturador rápido e ecrã inteiro limpo.\n" +
+        "• Cor de destaque WCAG personalizável, edição de dados e estatísticas.\n" +
+        "• Confirmações de eliminação, memória de scroll e contador filtrado."
 
     val entries: Map<String, String> = linkedMapOf(
         "en-US" to EN_NOTE,

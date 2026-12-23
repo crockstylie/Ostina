@@ -9,6 +9,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -65,14 +67,16 @@ private const val URL_PLAY_DEV = "https://play.google.com/store/apps/developer?i
 private const val URL_GITHUB = "https://github.com/crockstylie/Ostinati"
 private const val URL_TIMGM6MB = "https://github.com/arbruijn/TimGM6mb"
 private const val URL_LINKEDIN = "https://www.linkedin.com/in/antoinehory"
-private const val URL_YOUTUBE = "https://www.youtube.com/@crock"
-private const val URL_INSTAGRAM = "https://www.instagram.com/antoinehory"
-private const val URL_X = "https://x.com/antoinehory"
-private const val URL_FACEBOOK = "https://www.facebook.com/antoinehory"
+private const val URL_YOUTUBE = "https://www.youtube.com/@crockforge"
+private const val URL_INSTAGRAM = "https://www.instagram.com/crockforge/"
+private const val URL_FACEBOOK = "https://www.facebook.com/crockforge"
+private const val URL_TIKTOK = "https://www.tiktok.com/@crockforge"
+private const val URL_SPOTIFY = "https://open.spotify.com/user/crockstylie"
 
 /**
  * Écran Informations & Crédits Open Source (standard Antoine « Crock » Hory).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InfoScreen(
     onBackClick: () -> Unit,
@@ -233,16 +237,18 @@ fun InfoScreen(
                         InfoLinkRow(Icons.Rounded.Apps, stringResource(R.string.info_more_apps)) { openUrl(context, URL_PLAY_DEV) }
 
                         Spacer(Modifier.height(8.dp))
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             SocialIconButton(R.drawable.ic_social_github, "GitHub") { openUrl(context, URL_GITHUB) }
                             SocialIconButton(R.drawable.ic_social_linkedin, "LinkedIn") { openUrl(context, URL_LINKEDIN) }
                             SocialIconButton(R.drawable.ic_social_youtube, "YouTube") { openUrl(context, URL_YOUTUBE) }
                             SocialIconButton(R.drawable.ic_social_instagram, "Instagram") { openUrl(context, URL_INSTAGRAM) }
-                            SocialIconButton(R.drawable.ic_social_x, "X") { openUrl(context, URL_X) }
                             SocialIconButton(R.drawable.ic_social_facebook, "Facebook") { openUrl(context, URL_FACEBOOK) }
+                            SocialIconButton(R.drawable.ic_social_tiktok, "TikTok") { openUrl(context, URL_TIKTOK) }
+                            SocialIconButton(R.drawable.ic_social_spotify, "Spotify") { openUrl(context, URL_SPOTIFY) }
                         }
                     }
                 }

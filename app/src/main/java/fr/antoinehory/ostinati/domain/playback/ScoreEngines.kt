@@ -96,6 +96,12 @@ interface ScoreViewportEngine {
     fun scrollToMeasure(measureIndex: Int, smooth: Boolean = true)
     fun updateCursorTick(tick: Long)
     fun markLayoutReady(bounds: List<MeasureHitBox> = emptyList())
+    /** Réinitialise l'état de rendu avant un changement de partition afin d'éviter tout flash obsolète (Lot 9.1). */
+    fun resetForLoading() {}
+    /** Signale le début d'un recalcul SVG (zoom / rotation / filtre) pour afficher l'overlay (Lot 9.1). */
+    fun beginRelayout() {}
+    /** Positionne le curseur à [timeMs] même lorsque la lecture est en pause (Lot 9.2). */
+    fun syncCursorToTime(timeMs: Long, autoScroll: Boolean = false) {}
 }
 
 /**

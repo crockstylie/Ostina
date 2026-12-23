@@ -246,11 +246,19 @@ enum class SheetThemeMode {
     NIGHT
 }
 
+/** Mode d'affichage des noms d'instruments en tête de portée (Lot 9.4). */
+enum class StaffLabelsMode {
+    ALL_SYSTEMS,
+    FIRST_SYSTEM_ONLY,
+    HIDDEN
+}
+
 /** Options d'affichage transmises au moteur de gravure. */
 data class ScoreDisplayOptions(
     val sheetTheme: SheetThemeMode = SheetThemeMode.PAPER,
     val accentArgb: Int = 0xFFB4E619.toInt(),
-    val zoomScale: Float = 1.0f
+    val zoomScale: Float = 1.0f,
+    val staffLabelsMode: StaffLabelsMode = StaffLabelsMode.ALL_SYSTEMS
 )
 
 /** Résultat structuré d'un import de partition. */

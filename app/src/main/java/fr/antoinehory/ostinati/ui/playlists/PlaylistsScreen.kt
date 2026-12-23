@@ -21,8 +21,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -77,6 +79,7 @@ import fr.antoinehory.ostinati.R
 import fr.antoinehory.ostinati.domain.model.LibraryScore
 import fr.antoinehory.ostinati.domain.model.ScoreSummaryCalculator
 import fr.antoinehory.ostinati.domain.model.Setlist
+import fr.antoinehory.ostinati.ui.components.DestructiveConfirmDialog
 import fr.antoinehory.ostinati.ui.library.LibraryUiState
 import fr.antoinehory.ostinati.ui.theme.OstinatiColors
 
@@ -96,12 +99,14 @@ fun PlaylistsScreen(
     onExportPlaylist: (Setlist) -> Unit,
     onLaunchSetlist: (Setlist) -> Unit,
     modifier: Modifier = Modifier,
-    onLaunchSetlistAtIndex: (Setlist, Int) -> Unit = { s, _ -> onLaunchSetlist(s) }
+    onLaunchSetlistAtIndex: (Setlist, Int) -> Unit = { s, _ -> onLaunchSetlist(s) },
+    listState: LazyListState = rememberLazyListState()
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
     var managingSetlist by remember { mutableStateOf<Setlist?>(null) }
     var renamingSetlist by remember { mutableStateOf<Setlist?>(null) }
     var detailSetlist by remember { mutableStateOf<Setlist?>(null) }
+    var setlistPendingDelete by remember { mutableStateOf<Setlist?>(null) }
 
     Column(
         modifier = modifier
@@ -206,6 +211,7 @@ fun PlaylistsScreen(
             }
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -219,7 +225,7 @@ fun PlaylistsScreen(
                         onRename = { renamingSetlist = setlist },
                         onDuplicate = { onDuplicatePlaylist(setlist.id) },
                         onExport = { onExportPlaylist(setlist) },
-                        onDelete = { onDeletePlaylist(setlist.id) }
+                        onDelete = { setlistPendingDelete = setlist }
                     )
                 }
             }
@@ -312,6 +318,15 @@ fun PlaylistsScreen(
                     Text(stringResource(R.string.cancel))
                 }
             }
+        )
+    }
+
+    setlistPendingDelete?.let { pl ->
+        DestructiveConfirmDialog(
+            title = stringResource(R.string.confirm_delete_setlist_title),
+            message = stringResource(R.string.confirm_delete_setlist_msg, pl.name),
+            onConfirm = { onDeletePlaylist(pl.id) },
+            onDismiss = { setlistPendingDelete = null }
         )
     }
 }

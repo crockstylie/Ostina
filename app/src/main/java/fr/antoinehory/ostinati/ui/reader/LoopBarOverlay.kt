@@ -56,6 +56,7 @@ import fr.antoinehory.ostinati.R
 import fr.antoinehory.ostinati.domain.model.RehearsalSection
 import fr.antoinehory.ostinati.domain.playback.LoopState
 import fr.antoinehory.ostinati.domain.playback.SpeedTrainerConfig
+import fr.antoinehory.ostinati.ui.components.DestructiveConfirmDialog
 import fr.antoinehory.ostinati.ui.theme.OstinatiColors
 import kotlin.math.roundToInt
 
@@ -166,6 +167,7 @@ fun LoopSheet(
     onConfigureSpeedTrainer: (SpeedTrainerConfig) -> Unit
 ) {
     var saveName by remember { mutableStateOf("") }
+    var loopPendingDelete by remember { mutableStateOf<fr.antoinehory.ostinati.domain.playback.NamedLoop?>(null) }
     val safeMaxMeasure = (totalMeasures - 1).coerceAtLeast(0)
     val startM = loopState.activeLoop?.startMeasureIndex ?: 0
     val endM = loopState.activeLoop?.endMeasureIndex ?: safeMaxMeasure
@@ -469,7 +471,7 @@ fun LoopSheet(
                                     style = MaterialTheme.typography.bodyMedium,
                                     modifier = Modifier.weight(1f)
                                 )
-                                IconButton(onClick = { onRemoveNamedLoop(named.id) }) {
+                                IconButton(onClick = { loopPendingDelete = named }) {
                                     Icon(
                                         imageVector = Icons.Rounded.Delete,
                                         contentDescription = stringResource(R.string.loop_clear)
@@ -525,5 +527,14 @@ fun LoopSheet(
                 )
             }
         }
+    }
+
+    loopPendingDelete?.let { named ->
+        DestructiveConfirmDialog(
+            title = stringResource(R.string.confirm_delete_loop_title),
+            message = stringResource(R.string.confirm_delete_loop_msg, named.name),
+            onConfirm = { onRemoveNamedLoop(named.id) },
+            onDismiss = { loopPendingDelete = null }
+        )
     }
 }

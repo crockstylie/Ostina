@@ -1,5 +1,6 @@
 package fr.antoinehory.ostinati.domain.music
 
+import fr.antoinehory.ostinati.domain.model.StaffLabelsMode
 import fr.antoinehory.ostinati.domain.parser.childElements
 import fr.antoinehory.ostinati.domain.parser.firstChildElement
 import fr.antoinehory.ostinati.domain.parser.firstChildText
@@ -64,9 +65,11 @@ object MusicXmlPartFilter {
     fun filter(
         xml: String,
         visiblePartIds: Set<String>,
-        visibleStavesByPartId: Map<String, Set<Int>> = emptyMap()
+        visibleStavesByPartId: Map<String, Set<Int>> = emptyMap(),
+        staffLabelsMode: StaffLabelsMode = StaffLabelsMode.ALL_SYSTEMS
     ): String {
-        if (visiblePartIds.isEmpty()) return xml
+        val needsLabelFiltering = staffLabelsMode != StaffLabelsMode.ALL_SYSTEMS
+        if (visiblePartIds.isEmpty() && !needsLabelFiltering) return xml
 
         val doc = parseDom(xml)
         val root = doc.documentElement ?: return xml
@@ -74,14 +77,14 @@ object MusicXmlPartFilter {
         if (parts.isEmpty()) return xml
 
         val allPartIds = parts.map { it.getAttribute("id") }.filter { it.isNotBlank() }.toSet()
-        val keptPartIds = allPartIds.intersect(visiblePartIds)
+        val keptPartIds = if (visiblePartIds.isEmpty()) allPartIds else allPartIds.intersect(visiblePartIds)
         if (keptPartIds.isEmpty()) return xml
 
         val needsPartFiltering = keptPartIds.size < allPartIds.size
         val needsStaffFiltering = visibleStavesByPartId.any { (partId, staves) ->
             partId in keptPartIds && staves.isNotEmpty()
         }
-        if (!needsPartFiltering && !needsStaffFiltering) {
+        if (!needsPartFiltering && !needsStaffFiltering && !needsLabelFiltering) {
             return xml
         }
 
@@ -90,6 +93,9 @@ object MusicXmlPartFilter {
             val toRemove = partList.childElements("score-part")
                 .filter { it.getAttribute("id") !in keptPartIds }
             toRemove.forEach { partList.removeChild(it) }
+            if (needsLabelFiltering) {
+                applyStaffLabelsMode(partList, staffLabelsMode)
+            }
             pruneEmptyPartGroups(partList)
         }
 
@@ -381,6 +387,37 @@ object MusicXmlPartFilter {
             }
         }
         return null
+    }
+
+    /**
+     * Applique [StaffLabelsMode] aux `<score-part>` dans `displayMusicXml` (sans altérer le MIDI).
+     * - [StaffLabelsMode.FIRST_SYSTEM_ONLY] : supprime/vide `<part-abbreviation>` et `<part-abbreviation-display>`.
+     * - [StaffLabelsMode.HIDDEN] : supprime/vide `<part-name>`, `<part-name-display>`, `<part-abbreviation>`, `<part-abbreviation-display>`.
+     */
+    private fun applyStaffLabelsMode(partList: Element, mode: StaffLabelsMode) {
+        if (mode == StaffLabelsMode.ALL_SYSTEMS) return
+        val tagsToStrip = when (mode) {
+            StaffLabelsMode.FIRST_SYSTEM_ONLY -> listOf("part-abbreviation", "part-abbreviation-display")
+            StaffLabelsMode.HIDDEN -> listOf(
+                "part-name",
+                "part-name-display",
+                "part-abbreviation",
+                "part-abbreviation-display"
+            )
+            StaffLabelsMode.ALL_SYSTEMS -> emptyList()
+        }
+        for (sp in partList.childElements("score-part")) {
+            for (tag in tagsToStrip) {
+                for (el in sp.childElements(tag)) {
+                    if (tag == "part-name") {
+                        // Conserve la balise <part-name/> vide (requise par la DTD MusicXML) pour compatibilité Verovio
+                        el.textContent = ""
+                    } else {
+                        sp.removeChild(el)
+                    }
+                }
+            }
+        }
     }
 
     /** Supprime les paires `<part-group type="start"/> ... <part-group type="stop"/>` devenues vides. */

@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -83,9 +85,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.antoinehory.ostinati.R
 import fr.antoinehory.ostinati.domain.model.LibraryScore
+import fr.antoinehory.ostinati.domain.model.LibrarySortMode
 import fr.antoinehory.ostinati.domain.model.ScoreSummaryCalculator
 import fr.antoinehory.ostinati.domain.model.Setlist
+import fr.antoinehory.ostinati.ui.components.DestructiveConfirmDialog
+import fr.antoinehory.ostinati.ui.components.EditScoreMetadataDialog
 import fr.antoinehory.ostinati.ui.theme.OstinatiColors
+import fr.antoinehory.ostinati.ui.theme.OstinatiTheme
 
 /**
  * Écran d'accueil Bibliothèque aligné sur `UI_UX_SPEC.md` §2.2.
@@ -120,19 +126,33 @@ fun LibraryScreen(
     onSettingsPlaceholderClick: () -> Unit,
     onInfoPlaceholderClick: () -> Unit,
     modifier: Modifier = Modifier,
-    onMetronomeClick: () -> Unit = {}
+    onMetronomeClick: () -> Unit = {},
+    listState: LazyListState = rememberLazyListState(),
+    searchExpanded: Boolean? = null,
+    onSearchExpandedChange: ((Boolean) -> Unit)? = null,
+    onSortModeSelected: (LibrarySortMode) -> Unit = {},
+    onUpdateScoreMetadata: (scoreId: String, title: String, composer: String, groupTag: String, instruments: String) -> Unit = { _, _, _, _, _ -> },
+    onResetScoreStats: (scoreId: String) -> Unit = {}
 ) {
     var editingGroupScore by remember { mutableStateOf<LibraryScore?>(null) }
+    var editingMetadataScore by remember { mutableStateOf<LibraryScore?>(null) }
+    var scorePendingDelete by remember { mutableStateOf<LibraryScore?>(null) }
+    var scorePendingResetStats by remember { mutableStateOf<LibraryScore?>(null) }
     var renamingGroupTag by remember { mutableStateOf<String?>(null) }
     var addingToSetlistScore by remember { mutableStateOf<LibraryScore?>(null) }
     var showBatchGroupDialog by remember { mutableStateOf(false) }
     var showBatchSetlistDialog by remember { mutableStateOf(false) }
     var showBatchDeleteConfirm by remember { mutableStateOf(false) }
-    var searchExpanded by remember { mutableStateOf(uiState.searchQuery.isNotEmpty()) }
+    var localSearchExpanded by remember { mutableStateOf(uiState.searchQuery.isNotEmpty()) }
+    val isSearchExpanded = searchExpanded ?: localSearchExpanded
+    val setSearchExpanded: (Boolean) -> Unit = { next ->
+        localSearchExpanded = next
+        onSearchExpandedChange?.invoke(next)
+    }
     val searchFocusRequester = remember { FocusRequester() }
 
-    LaunchedEffect(searchExpanded) {
-        if (searchExpanded) {
+    LaunchedEffect(isSearchExpanded) {
+        if (isSearchExpanded) {
             runCatching { searchFocusRequester.requestFocus() }
         }
     }
@@ -206,12 +226,27 @@ fun LibraryScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text(
-                        text = stringResource(R.string.library_count_scores, uiState.allScores.size),
-                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
+                    val isFilterActive = uiState.searchQuery.isNotBlank() ||
+                        uiState.selectedGroupTag != null ||
+                        uiState.favoritesOnly
+                    if (isFilterActive) {
+                        Text(
+                            text = "${uiState.filteredScores.size} / ${uiState.allScores.size}",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFeatureSettings = "tnum",
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = OstinatiTheme.accent,
+                            maxLines = 1
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(R.string.library_count_scores, uiState.allScores.size),
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -219,10 +254,10 @@ fun LibraryScreen(
                 ) {
                     IconButton(
                         onClick = {
-                            if (searchExpanded && uiState.searchQuery.isEmpty()) {
-                                searchExpanded = false
+                            if (isSearchExpanded && uiState.searchQuery.isEmpty()) {
+                                setSearchExpanded(false)
                             } else {
-                                searchExpanded = true
+                                setSearchExpanded(true)
                             }
                         },
                         modifier = Modifier.size(36.dp)
@@ -230,8 +265,8 @@ fun LibraryScreen(
                         Icon(
                             imageVector = Icons.Rounded.Search,
                             contentDescription = stringResource(R.string.library_search_hint),
-                            tint = if (searchExpanded || uiState.searchQuery.isNotEmpty()) {
-                                OstinatiColors.Limetine
+                            tint = if (isSearchExpanded || uiState.searchQuery.isNotEmpty()) {
+                                OstinatiTheme.accent
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
@@ -277,7 +312,7 @@ fun LibraryScreen(
 
         // Recherche dépliable sur bouton Loupe (Lot 8.8)
         AnimatedVisibility(
-            visible = searchExpanded || uiState.searchQuery.isNotEmpty(),
+            visible = isSearchExpanded || uiState.searchQuery.isNotEmpty(),
             enter = expandVertically(),
             exit = shrinkVertically()
         ) {
@@ -300,7 +335,7 @@ fun LibraryScreen(
                     IconButton(
                         onClick = {
                             onSearchQueryChanged("")
-                            searchExpanded = false
+                            setSearchExpanded(false)
                         }
                     ) {
                         Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.close))
@@ -395,7 +430,38 @@ fun LibraryScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        // Tri compact (Lot 9.7 : Récents / Plus travaillés / Titre A→Z)
+        if (uiState.allScores.size > 1) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                listOf(
+                    LibrarySortMode.RECENT to R.string.library_sort_recent,
+                    LibrarySortMode.MOST_PLAYED to R.string.library_sort_most_played,
+                    LibrarySortMode.TITLE_ASC to R.string.library_sort_title
+                ).forEach { (mode, labelRes) ->
+                    val active = uiState.sortMode == mode
+                    FilterChip(
+                        selected = active,
+                        onClick = { onSortModeSelected(mode) },
+                        label = {
+                            Text(
+                                text = stringResource(labelRes),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                        },
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
 
         if (uiState.allScores.isEmpty()) {
             Box(
@@ -449,6 +515,7 @@ fun LibraryScreen(
             }
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(
                     start = 16.dp,
@@ -491,8 +558,9 @@ fun LibraryScreen(
                         onToggleFavorite = { onToggleFavorite(score) },
                         onExport = { onExportScore(score) },
                         onEditGroup = { editingGroupScore = score },
+                        onEditMetadata = { editingMetadataScore = score },
                         onAddToSetlist = { addingToSetlistScore = score },
-                        onDelete = { onDeleteScore(score.id) }
+                        onDelete = { scorePendingDelete = score }
                     )
                 }
             }
@@ -798,6 +866,45 @@ fun LibraryScreen(
             }
         )
     }
+
+    editingMetadataScore?.let { score ->
+        EditScoreMetadataDialog(
+            initialTitle = score.title,
+            initialComposer = score.composer,
+            initialGroupTag = score.groupTag,
+            initialInstruments = score.instrumentsSummary,
+            existingTags = uiState.groupTags,
+            onSave = { title, composer, groupTag, instruments ->
+                onUpdateScoreMetadata(score.id, title, composer, groupTag, instruments)
+            },
+            onDismiss = { editingMetadataScore = null },
+            onResetStatsRequested = if (score.playCount > 0 || score.totalPracticeSec > 0L) {
+                {
+                    scorePendingResetStats = score
+                    editingMetadataScore = null
+                }
+            } else null
+        )
+    }
+
+    scorePendingDelete?.let { score ->
+        DestructiveConfirmDialog(
+            title = stringResource(R.string.confirm_delete_score_title),
+            message = stringResource(R.string.confirm_delete_score_msg, score.title),
+            onConfirm = { onDeleteScore(score.id) },
+            onDismiss = { scorePendingDelete = null }
+        )
+    }
+
+    scorePendingResetStats?.let { score ->
+        DestructiveConfirmDialog(
+            title = stringResource(R.string.stats_reset_confirm_title),
+            message = stringResource(R.string.stats_reset_confirm_msg, score.title),
+            confirmLabel = stringResource(R.string.stats_reset_action),
+            onConfirm = { onResetScoreStats(score.id) },
+            onDismiss = { scorePendingResetStats = null }
+        )
+    }
 }
 
 @Composable
@@ -899,6 +1006,7 @@ private fun ScoreLibraryCard(
     onToggleFavorite: () -> Unit,
     onExport: () -> Unit,
     onEditGroup: () -> Unit,
+    onEditMetadata: () -> Unit = {},
     onAddToSetlist: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -1001,6 +1109,14 @@ private fun ScoreLibraryCard(
                             }
                         )
                         DropdownMenuItem(
+                            text = { Text(stringResource(R.string.metadata_edit_title)) },
+                            leadingIcon = { Icon(Icons.Rounded.Edit, null) },
+                            onClick = {
+                                menuExpanded = false
+                                onEditMetadata()
+                            }
+                        )
+                        DropdownMenuItem(
                             text = { Text(stringResource(R.string.library_edit_group)) },
                             leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Label, null) },
                             onClick = {
@@ -1055,6 +1171,13 @@ private fun ScoreLibraryCard(
                 }
                 if (score.preset.hiddenTrackIndices.isNotEmpty()) {
                     SmallBadge(text = "${score.preset.hiddenTrackIndices.size} hidden", accent = false)
+                }
+                val statsBadge = ScoreSummaryCalculator.formatPracticeStats(
+                    score.playCount,
+                    score.totalPracticeSec
+                )
+                if (statsBadge.isNotEmpty()) {
+                    SmallBadge(text = "▶ $statsBadge", accent = false)
                 }
             }
         }

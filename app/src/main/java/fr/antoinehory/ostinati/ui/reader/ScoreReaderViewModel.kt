@@ -169,6 +169,7 @@ class ScoreReaderViewModel(
     private var soundFontStorage: SoundFontStorage? = null
     private var libraryRepository: LibraryRepository? = null
     private var openScoreJob: Job? = null
+    private var jumpToLoopStartOnNextPlay: Boolean = false
     private var speedTrainerWatchJob: Job? = null
     private var presetSaveJob: Job? = null
     private var preloadNextJob: Job? = null
@@ -523,6 +524,7 @@ class ScoreReaderViewModel(
         statsTracker.clear()
         savePresetNow()
         openScoreJob?.cancel()
+        jumpToLoopStartOnNextPlay = false
         audioEngine.pause()
         viewportEngine.resetForLoading()
         _uiState.update {
@@ -852,10 +854,33 @@ class ScoreReaderViewModel(
                 syncCurrentMeasureFromAudio()
                 _uiState.update { it.copy(playbackStatus = PlaybackStatus.PAUSED) }
             }
-            PlaybackStatus.ENDED -> rewindToStart()
             else -> {
-                audioEngine.play()
-                _uiState.update { it.copy(playbackStatus = PlaybackStatus.PLAYING) }
+                val activeLoop = loopController.state.activeLoop
+                val viewport = viewportEngine as? VerovioViewportEngine
+                if (activeLoop != null && viewport != null) {
+                    val startMs = viewport.measureStartTimeMs(activeLoop.startMeasureIndex)
+                    val endMs = resolveLoopEndTimeMs(viewport, activeLoop.endMeasureIndex)
+                    val nowMs = audioEngine.currentTimeMsAtomic.get()
+                    val status = _uiState.value.playbackStatus
+                    if (jumpToLoopStartOnNextPlay ||
+                        status == PlaybackStatus.READY ||
+                        status == PlaybackStatus.ENDED ||
+                        nowMs < startMs ||
+                        (endMs > startMs && nowMs >= endMs - 50L)
+                    ) {
+                        audioEngine.seekToTimeMs(startMs)
+                        viewportEngine.syncCursorToTime(startMs, autoScroll = true)
+                        _uiState.update { it.copy(currentMeasureIndex = activeLoop.startMeasureIndex) }
+                    }
+                    jumpToLoopStartOnNextPlay = false
+                    audioEngine.play()
+                    _uiState.update { it.copy(playbackStatus = PlaybackStatus.PLAYING) }
+                } else if (_uiState.value.playbackStatus == PlaybackStatus.ENDED) {
+                    rewindToStart()
+                } else {
+                    audioEngine.play()
+                    _uiState.update { it.copy(playbackStatus = PlaybackStatus.PLAYING) }
+                }
             }
         }
     }
@@ -1171,6 +1196,7 @@ class ScoreReaderViewModel(
      */
     fun resetAllScoreSettings() {
         if (_uiState.value.scoreDocument == null) return
+        jumpToLoopStartOnNextPlay = false
         audioEngine.pause()
         audioEngine.stop()
         audioEngine.seekToTimeMs(0L)
@@ -1287,6 +1313,7 @@ class ScoreReaderViewModel(
             applyLoopState(next, disableSelectMode = completed)
         } else {
             val targetMs = (viewportEngine as? VerovioViewportEngine)?.measureStartTimeMs(safeIdx) ?: 0L
+            jumpToLoopStartOnNextPlay = false
             audioEngine.seekToTimeMs(targetMs)
             viewportEngine.syncCursorToTime(targetMs, autoScroll = false)
             _uiState.update { state ->
@@ -1378,6 +1405,7 @@ class ScoreReaderViewModel(
         viewportEngine.setHighlightedLoop(highlightRange)
         val viewport = viewportEngine as? VerovioViewportEngine
         if (pendingA == null && active != null && viewport != null) {
+            jumpToLoopStartOnNextPlay = true
             val startMs = viewport.measureStartTimeMs(active.startMeasureIndex)
             val endMs = resolveLoopEndTimeMs(viewport, active.endMeasureIndex)
             if (endMs > startMs) {
@@ -1386,6 +1414,7 @@ class ScoreReaderViewModel(
                 audioEngine.setLoopTimeMs(null, null)
             }
         } else {
+            jumpToLoopStartOnNextPlay = false
             audioEngine.setLoopTimeMs(null, null)
         }
         _uiState.update {

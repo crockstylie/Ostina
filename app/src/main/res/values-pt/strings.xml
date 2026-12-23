@@ -393,4 +393,13 @@
     <string name="score_reset_settings_confirm_title">Repor partitura?</string>
     <string name="score_reset_settings_confirm_msg">Repor loops, misturador, instrumentos, tempo, transposição e zoom de «%1$s»? Título, metadados e estatísticas são mantidos.</string>
     <string name="score_reset_settings_confirm_btn">Repor</string>
+    <string name="in_app_update_available_title">Atualização disponível</string>
+    <string name="in_app_update_available_msg">Está disponível uma nova versão do Ostinati no Google Play. Atualizar agora?</string>
+    <string name="in_app_update_ready_title">Atualização pronta</string>
+    <string name="in_app_update_ready_msg">A transferência terminou. Reinicie o Ostinati para instalar.</string>
+    <string name="in_app_update_action_update">Atualizar</string>
+    <string name="in_app_update_action_restart">Reiniciar</string>
+    <string name="in_app_update_action_later">Mais tarde</string>
+    <string name="library_import_samples">Carregar partituras de exemplo</string>
+    <string name="sample_scores_group_tag">Exemplos</string>
 </resources>

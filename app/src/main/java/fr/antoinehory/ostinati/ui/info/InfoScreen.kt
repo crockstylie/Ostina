@@ -9,8 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -58,6 +56,7 @@ import androidx.core.net.toUri
 import fr.antoinehory.ostinati.BuildConfig
 import fr.antoinehory.ostinati.R
 import fr.antoinehory.ostinati.ui.theme.OstinatiColors
+import fr.antoinehory.ostinati.ui.theme.OstinatiTheme
 
 private const val URL_WEBSITE = "https://antoinehory.fr"
 private const val URL_EMAIL = "mailto:contact@antoinehory.fr"
@@ -76,7 +75,6 @@ private const val URL_SPOTIFY = "https://open.spotify.com/user/crockstylie"
 /**
  * Écran Informations & Crédits Open Source (standard Antoine « Crock » Hory).
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InfoScreen(
     onBackClick: () -> Unit,
@@ -186,8 +184,8 @@ fun InfoScreen(
                         Button(
                             onClick = { openUrl(context, URL_PLAY_APP) },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = OstinatiColors.Limetine,
-                                contentColor = OstinatiColors.Obsidian
+                                containerColor = OstinatiTheme.accent,
+                                contentColor = OstinatiTheme.onAccent
                             ),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
@@ -236,19 +234,29 @@ fun InfoScreen(
                         InfoLinkRow(Icons.Rounded.Email, "contact@antoinehory.fr") { openUrl(context, URL_EMAIL) }
                         InfoLinkRow(Icons.Rounded.Apps, stringResource(R.string.info_more_apps)) { openUrl(context, URL_PLAY_DEV) }
 
-                        Spacer(Modifier.height(8.dp))
-                        FlowRow(
+                        Spacer(Modifier.height(10.dp))
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            SocialIconButton(R.drawable.ic_social_github, "GitHub") { openUrl(context, URL_GITHUB) }
-                            SocialIconButton(R.drawable.ic_social_linkedin, "LinkedIn") { openUrl(context, URL_LINKEDIN) }
-                            SocialIconButton(R.drawable.ic_social_youtube, "YouTube") { openUrl(context, URL_YOUTUBE) }
-                            SocialIconButton(R.drawable.ic_social_instagram, "Instagram") { openUrl(context, URL_INSTAGRAM) }
-                            SocialIconButton(R.drawable.ic_social_facebook, "Facebook") { openUrl(context, URL_FACEBOOK) }
-                            SocialIconButton(R.drawable.ic_social_tiktok, "TikTok") { openUrl(context, URL_TIKTOK) }
-                            SocialIconButton(R.drawable.ic_social_spotify, "Spotify") { openUrl(context, URL_SPOTIFY) }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                SocialIconButton(R.drawable.ic_social_github, "GitHub") { openUrl(context, URL_GITHUB) }
+                                SocialIconButton(R.drawable.ic_social_linkedin, "LinkedIn") { openUrl(context, URL_LINKEDIN) }
+                                SocialIconButton(R.drawable.ic_social_youtube, "YouTube") { openUrl(context, URL_YOUTUBE) }
+                                SocialIconButton(R.drawable.ic_social_instagram, "Instagram") { openUrl(context, URL_INSTAGRAM) }
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                SocialIconButton(R.drawable.ic_social_facebook, "Facebook") { openUrl(context, URL_FACEBOOK) }
+                                SocialIconButton(R.drawable.ic_social_tiktok, "TikTok") { openUrl(context, URL_TIKTOK) }
+                                SocialIconButton(R.drawable.ic_social_spotify, "Spotify") { openUrl(context, URL_SPOTIFY) }
+                            }
                         }
                     }
                 }
@@ -369,16 +377,17 @@ private fun SocialIconButton(
     Surface(
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
         modifier = Modifier
-            .size(44.dp)
+            .size(52.dp)
             .clickable(onClick = onClick)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 painter = painterResource(iconRes),
                 contentDescription = contentDescription,
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(20.dp)
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(26.dp)
             )
         }
     }

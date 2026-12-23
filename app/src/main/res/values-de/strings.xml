@@ -393,4 +393,13 @@
     <string name="score_reset_settings_confirm_title">Partitur zurücksetzen?</string>
     <string name="score_reset_settings_confirm_msg">Loops, Mixer, Instrumente, Tempo, Transposition und Zoom für „%1$s“ zurücksetzen? Titel, Metadaten und Statistik bleiben erhalten.</string>
     <string name="score_reset_settings_confirm_btn">Zurücksetzen</string>
+    <string name="in_app_update_available_title">Update verfügbar</string>
+    <string name="in_app_update_available_msg">Eine neuere Version von Ostinati ist bei Google Play verfügbar. Jetzt aktualisieren?</string>
+    <string name="in_app_update_ready_title">Update bereit</string>
+    <string name="in_app_update_ready_msg">Das Update wurde heruntergeladen. Starten Sie Ostinati neu, um es zu installieren.</string>
+    <string name="in_app_update_action_update">Aktualisieren</string>
+    <string name="in_app_update_action_restart">Neu starten</string>
+    <string name="in_app_update_action_later">Später</string>
+    <string name="library_import_samples">Beispielpartituren laden</string>
+    <string name="sample_scores_group_tag">Beispiele</string>
 </resources>

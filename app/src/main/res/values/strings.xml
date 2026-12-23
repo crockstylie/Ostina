@@ -395,4 +395,13 @@
     <string name="score_reset_settings_confirm_title">Reset score settings?</string>
     <string name="score_reset_settings_confirm_msg">Reset loops, mixer, instruments, tempo, transposition, and zoom for “%1$s”? Title, metadata, and stats will be kept.</string>
     <string name="score_reset_settings_confirm_btn">Reset</string>
+    <string name="in_app_update_available_title">Update available</string>
+    <string name="in_app_update_available_msg">A newer version of Ostinati is available on Google Play. Would you like to update now?</string>
+    <string name="in_app_update_ready_title">Update ready to install</string>
+    <string name="in_app_update_ready_msg">The update has finished downloading. Restart Ostinati to apply it.</string>
+    <string name="in_app_update_action_update">Update</string>
+    <string name="in_app_update_action_restart">Restart</string>
+    <string name="in_app_update_action_later">Later</string>
+    <string name="library_import_samples">Load sample scores</string>
+    <string name="sample_scores_group_tag">Samples</string>
 </resources>

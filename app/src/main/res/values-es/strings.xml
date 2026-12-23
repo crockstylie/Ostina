@@ -393,4 +393,13 @@
     <string name="score_reset_settings_confirm_title">¿Restablecer partitura?</string>
     <string name="score_reset_settings_confirm_msg">¿Restablecer bucles, mezclador, instrumentos, tempo, transposición y zoom de «%1$s»? El título, los metadatos y las estadísticas se conservan.</string>
     <string name="score_reset_settings_confirm_btn">Restablecer</string>
+    <string name="in_app_update_available_title">Actualización disponible</string>
+    <string name="in_app_update_available_msg">Hay una nueva versión de Ostinati disponible en Google Play. ¿Actualizar ahora?</string>
+    <string name="in_app_update_ready_title">Actualización lista</string>
+    <string name="in_app_update_ready_msg">La descarga ha finalizado. Reinicia Ostinati para aplicarla.</string>
+    <string name="in_app_update_action_update">Actualizar</string>
+    <string name="in_app_update_action_restart">Reiniciar</string>
+    <string name="in_app_update_action_later">Más tarde</string>
+    <string name="library_import_samples">Cargar partituras de ejemplo</string>
+    <string name="sample_scores_group_tag">Ejemplos</string>
 </resources>

@@ -858,7 +858,8 @@ fun ScoreReaderScreen(
                     loopState = uiState.loopState,
                     isLoopSelectMode = uiState.isLoopSelectMode,
                     onOpenLoopSheet = onOpenLoopSheet,
-                    onCancelSelectOrClear = onClearLoop
+                    onCancelSelectOrClear = onClearLoop,
+                    modifier = Modifier.windowInsetsPadding(horizontalBarInsets)
                 )
 
                 // Dock inférieur à 1 main : 5 emplacements équilibrés (UI_UX_SPEC.md §2.4)

@@ -114,22 +114,15 @@
     position: absolute;
     inset: 0;
     pointer-events: none;
-    z-index: 1;
+    z-index: 4;
   }
   .ostinati-loop-box {
     position: absolute;
-    background: var(--loop-bg-paper);
+    background: transparent;
+    border: 2.5px solid var(--accent);
+    border-radius: 6px;
     pointer-events: none;
     box-sizing: border-box;
-  }
-  body.theme-night .ostinati-loop-box {
-    background: var(--loop-bg-night);
-  }
-  .ostinati-loop-box.loop-start {
-    border-left: 3px solid var(--accent);
-  }
-  .ostinati-loop-box.loop-end {
-    border-right: 3px solid var(--accent);
   }
   #loop-drag-badge {
     position: fixed;
@@ -361,7 +354,8 @@
     if (startIdx < 0 || endIdx < startIdx || measureIndexToId.length === 0) {
       return;
     }
-    var frag = document.createDocumentFragment();
+    var runs = [];
+    var currentRun = null;
     for (var i = startIdx; i <= endIdx; i++) {
       var mId = measureIndexToId[i];
       var pNum = measurePageMap[i] || 1;
@@ -369,17 +363,38 @@
       if (!mId || !geom || !geom.measures) continue;
       var mb = geom.measures[mId];
       if (!mb) continue;
-      var pTop = pageOffsetTop[pNum] || 0;
-      var pLeft = pageOffsetLeft[pNum] || 0;
+      var sysKey = mb.systemKey || (pNum + ":0");
+      var top = (typeof mb.sysTop === "number") ? mb.sysTop : mb.top;
+      var height = (typeof mb.sysHeight === "number") ? mb.sysHeight : mb.height;
+      var right = mb.left + mb.width;
+      if (currentRun && currentRun.pNum === pNum && currentRun.systemKey === sysKey) {
+        if (mb.left < currentRun.left) currentRun.left = mb.left;
+        if (right > currentRun.right) currentRun.right = right;
+        if (top < currentRun.top) currentRun.top = top;
+        if (height > currentRun.height) currentRun.height = height;
+      } else {
+        currentRun = {
+          pNum: pNum,
+          systemKey: sysKey,
+          left: mb.left,
+          right: right,
+          top: top,
+          height: height
+        };
+        runs.push(currentRun);
+      }
+    }
+    var frag = document.createDocumentFragment();
+    for (var r = 0; r < runs.length; r++) {
+      var run = runs[r];
+      var pTop = pageOffsetTop[run.pNum] || 0;
+      var pLeft = pageOffsetLeft[run.pNum] || 0;
       var div = document.createElement("div");
-      var cls = "ostinati-loop-box";
-      if (i === startIdx) cls += " loop-start";
-      if (i === endIdx) cls += " loop-end";
-      div.className = cls;
-      div.style.left = (pLeft + mb.left).toFixed(1) + "px";
-      div.style.top = (pTop + mb.top - 3).toFixed(1) + "px";
-      div.style.width = Math.max(4, mb.width).toFixed(1) + "px";
-      div.style.height = Math.max(12, mb.height + 6).toFixed(1) + "px";
+      div.className = "ostinati-loop-box";
+      div.style.left = (pLeft + run.left - 1).toFixed(1) + "px";
+      div.style.top = (pTop + run.top - 3).toFixed(1) + "px";
+      div.style.width = Math.max(8, (run.right - run.left) + 2).toFixed(1) + "px";
+      div.style.height = Math.max(16, run.height + 6).toFixed(1) + "px";
       frag.appendChild(div);
     }
     loopOverlayEl.appendChild(frag);
@@ -409,22 +424,50 @@
     var elements = {};
     var refIds = cursorEvents.length > 0 ? buildReferencedNoteIdSet() : null;
 
-    var measureNodes = pageEl.querySelectorAll("g.measure[id]");
-    for (var i = 0; i < measureNodes.length; i++) {
-      var mNode = measureNodes[i];
-      var mId = stripRendSuffix(mNode.getAttribute("id"));
-      var mr = mNode.getBoundingClientRect();
-      if (mId && mr.width > 0 && mr.height > 0) {
-        measures[mId] = {
-          left: mr.left - pageRect.left,
-          top: mr.top - pageRect.top,
-          width: mr.width,
-          height: mr.height
+    var systems = pageEl.querySelectorAll("g.system");
+    var containers = systems.length > 0 ? systems : [pageEl];
+    for (var sIdx = 0; sIdx < containers.length; sIdx++) {
+      var sysNode = containers[sIdx];
+      var measureNodes = sysNode.querySelectorAll("g.measure[id]");
+      var sysEntries = [];
+      var sysMinTop = Infinity;
+      var sysMaxBottom = -Infinity;
+      for (var i = 0; i < measureNodes.length; i++) {
+        var mNode = measureNodes[i];
+        var mId = stripRendSuffix(mNode.getAttribute("id"));
+        var mr = mNode.getBoundingClientRect();
+        if (mId && mr.width > 0 && mr.height > 0) {
+          var relTop = mr.top - pageRect.top;
+          var relBottom = relTop + mr.height;
+          if (relTop < sysMinTop) sysMinTop = relTop;
+          if (relBottom > sysMaxBottom) sysMaxBottom = relBottom;
+          sysEntries.push({
+            id: mId,
+            left: mr.left - pageRect.left,
+            top: relTop,
+            width: mr.width,
+            height: mr.height
+          });
+        }
+      }
+      var sysKey = pageNum + ":" + sIdx;
+      var hasBounds = sysEntries.length > 0 && sysMinTop < Infinity && sysMaxBottom > sysMinTop;
+      var sysHeight = hasBounds ? Math.max(12, sysMaxBottom - sysMinTop) : 12;
+      for (var se = 0; se < sysEntries.length; se++) {
+        var entry = sysEntries[se];
+        measures[entry.id] = {
+          left: entry.left,
+          top: entry.top,
+          width: entry.width,
+          height: entry.height,
+          systemKey: sysKey,
+          sysTop: hasBounds ? sysMinTop : entry.top,
+          sysHeight: hasBounds ? sysHeight : entry.height
         };
       }
     }
 
-    var noteNodes = pageEl.querySelectorAll("g.note[id], g.rest[id]");
+    var noteNodes = pageEl.querySelectorAll("g.note[id], g.rest[id], g.mRest[id]");
     for (var j = 0; j < noteNodes.length; j++) {
       var nNode = noteNodes[j];
       var nId = stripRendSuffix(nNode.getAttribute("id"));
@@ -917,7 +960,7 @@
     }
     var startMs = cursorEvents[s].tstamp;
     var endMs = (e < cursorEvents.length) ? cursorEvents[e].tstamp : Math.max(timemapDurationMs, startMs + 1000);
-    return { startMs: startMs, endMs: Math.max(startMs + 1, endMs) };
+    return { startIdx: s, endIdx: e - 1, startMs: startMs, endMs: Math.max(startMs + 1, endMs) };
   }
 
   function findCursorEventIndex(timeMs) {
@@ -1236,10 +1279,14 @@
         filteredNotesByMeasure = Object.create(null);
         for (var fi = 0; fi < ftm.length; fi++) {
           var fEntry = ftm[fi];
-          if (!fEntry || !fEntry.on || fEntry.on.length === 0) continue;
+          if (!fEntry) continue;
+          var fRaw = (fEntry.on && fEntry.on.length > 0)
+            ? fEntry.on
+            : ((fEntry.restsOn && fEntry.restsOn.length > 0) ? fEntry.restsOn : null);
+          if (!fRaw) continue;
           var fOn = [];
-          for (var fk = 0; fk < fEntry.on.length; fk++) {
-            fOn.push(stripRendSuffix(fEntry.on[fk]));
+          for (var fk = 0; fk < fRaw.length; fk++) {
+            fOn.push(stripRendSuffix(fRaw[fk]));
           }
           var fq = Math.round((fEntry.qstamp || 0) * 1000);
           var fKey = String(fq);
@@ -1751,29 +1798,41 @@
       var y = pos0.y;
       var h = pos0.height;
 
-      if (pos0.fromFallback && pos0.measureBox) {
-        // Smooth linear progression across the measure box when SVG note IDs are unavailable
-        // (e.g., selective part/staff filtering or hidden voices).
+      if (pos0.measureBox) {
+        // Interpolation monotone entre ancres SVG résolues de la même occurrence de mesure
+        // (évite le double balayage sur les silences/pauses ou voix filtrées).
         var occ = getMeasureOccurrenceBounds(idx);
-        var mFrac = Math.max(0, Math.min(1, (timeMs - occ.startMs) / Math.max(1, occ.endMs - occ.startMs)));
-        x = pos0.measureBox.left + 8 + Math.max(0, pos0.measureBox.width - 16) * mFrac;
-      } else if (idx + 1 < cursorEvents.length) {
-        // Interpolate smoothly toward next note on the same page & same system line
-        var evNext = cursorEvents[idx + 1];
-        var spanMs = Math.max(1, evNext.tstamp - ev.tstamp);
-        var frac = Math.max(0, Math.min(1, (timeMs - ev.tstamp) / spanMs));
-        if (evNext.pageNum === ev.pageNum) {
-          var pos1 = resolveEventPosition(evNext);
-          if (pos1 && !pos1.fromFallback && Math.abs(pos1.y - pos0.y) < 16 && pos1.x >= pos0.x) {
-            x = pos0.x + (pos1.x - pos0.x) * frac;
-          } else if (pos0.measureBox) {
-            var mRight = pos0.measureBox.left + pos0.measureBox.width - 4;
-            x = pos0.x + Math.max(0, mRight - pos0.x) * frac * 0.85;
+        var mLeft = pos0.measureBox.left + 8;
+        var mRight = pos0.measureBox.left + Math.max(8, pos0.measureBox.width - 6);
+
+        var t0 = occ.startMs;
+        var x0 = mLeft;
+        for (var bi = idx; bi >= occ.startIdx; bi--) {
+          var pPrev = (bi === idx) ? pos0 : resolveEventPosition(cursorEvents[bi]);
+          if (pPrev && !pPrev.fromFallback) {
+            t0 = cursorEvents[bi].tstamp;
+            x0 = pPrev.x;
+            break;
           }
-        } else if (pos0.measureBox) {
-          var mEnd = pos0.measureBox.left + pos0.measureBox.width - 4;
-          x = pos0.x + Math.max(0, mEnd - pos0.x) * frac * 0.85;
         }
+
+        var t1 = occ.endMs;
+        var x1 = Math.max(x0, mRight);
+        for (var fi = idx + 1; fi <= occ.endIdx; fi++) {
+          var pNext = resolveEventPosition(cursorEvents[fi]);
+          if (pNext && !pNext.fromFallback &&
+              cursorEvents[fi].tstamp > t0 &&
+              Math.abs(pNext.y - pos0.y) < 16 &&
+              pNext.x >= x0) {
+            t1 = cursorEvents[fi].tstamp;
+            x1 = pNext.x;
+            break;
+          }
+        }
+
+        var span = Math.max(1, t1 - t0);
+        var frac = Math.max(0, Math.min(1, (timeMs - t0) / span));
+        x = x0 + (x1 - x0) * frac;
       }
 
       // GPU-composited transforms only (zero layout/reflow)

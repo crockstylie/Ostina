@@ -395,4 +395,13 @@
     <string name="score_reset_settings_confirm_title">Réinitialiser la partition ?</string>
     <string name="score_reset_settings_confirm_msg">Remettre à l\'origine les boucles, le mixeur, les instruments, le tempo, la transposition et le zoom de « %1$s » ? Le titre, les métadonnées et les stats sont conservés.</string>
     <string name="score_reset_settings_confirm_btn">Réinitialiser</string>
+    <string name="in_app_update_available_title">Mise à jour disponible</string>
+    <string name="in_app_update_available_msg">Une nouvelle version d\'Ostinati est disponible sur Google Play. Souhaitez-vous mettre à jour maintenant ?</string>
+    <string name="in_app_update_ready_title">Mise à jour prête</string>
+    <string name="in_app_update_ready_msg">Le téléchargement est terminé. Redémarrez Ostinati pour installer la mise à jour.</string>
+    <string name="in_app_update_action_update">Mettre à jour</string>
+    <string name="in_app_update_action_restart">Redémarrer</string>
+    <string name="in_app_update_action_later">Plus tard</string>
+    <string name="library_import_samples">Importer les partitions d\'exemple</string>
+    <string name="sample_scores_group_tag">Exemples</string>
 </resources>

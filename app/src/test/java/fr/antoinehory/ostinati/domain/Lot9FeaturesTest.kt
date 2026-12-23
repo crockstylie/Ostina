@@ -3,10 +3,13 @@ package fr.antoinehory.ostinati.domain
 import fr.antoinehory.ostinati.domain.model.PracticePreset
 import fr.antoinehory.ostinati.domain.model.PracticePresetCodec
 import fr.antoinehory.ostinati.domain.model.PracticeStatsTracker
+import fr.antoinehory.ostinati.domain.model.ScoreFormat
 import fr.antoinehory.ostinati.domain.model.ScoreSummaryCalculator
 import fr.antoinehory.ostinati.domain.model.StaffLabelsMode
 import fr.antoinehory.ostinati.domain.music.GmInstrumentCatalog
 import fr.antoinehory.ostinati.domain.music.MusicXmlPartFilter
+import fr.antoinehory.ostinati.domain.parser.MuseScoreParser
+import fr.antoinehory.ostinati.domain.parser.ScoreArchiveExtractor
 import fr.antoinehory.ostinati.domain.playback.LoopController
 import fr.antoinehory.ostinati.domain.playback.SpeedTrainerConfig
 import fr.antoinehory.ostinati.domain.theme.AccentContrast
@@ -236,5 +239,53 @@ class Lot9FeaturesTest {
         assertTrue(reset.namedLoops.isEmpty())
         assertFalse(reset.speedTrainer.enabled)
         assertEquals(1.0f, reset.currentTempoRatio, 0.0001f)
+    }
+
+    @Test
+    fun verovioIndexHtml_usesUniformFramedLoopAndMonotonicRestCursor() {
+        val htmlFile = File("src/main/assets/verovio/index.html").takeIf { it.exists() }
+            ?: File("app/src/main/assets/verovio/index.html")
+        assertTrue("Expected index.html at ${htmlFile.path}", htmlFile.exists())
+        val content = htmlFile.readText()
+        assertTrue(content.contains("sysTop"))
+        assertTrue(content.contains("sysHeight"))
+        assertTrue(content.contains("background: transparent"))
+        assertTrue(content.contains("border: 2.5px solid var(--accent)"))
+        assertTrue(content.contains("g.mRest[id]"))
+        assertTrue(content.contains("occ.startIdx"))
+        assertTrue(content.contains("occ.endIdx"))
+    }
+
+    @Test
+    fun bundledSampleScores_existInAssets() {
+        val baseDir = File("src/main/assets/sample_scores").takeIf { it.exists() }
+            ?: File("app/src/main/assets/sample_scores")
+        assertTrue("Expected sample_scores dir at ${baseDir.path}", baseDir.isDirectory)
+        val expected = listOf(
+            "01_facile_clementi_sonatina.xml",
+            "02_ancienne_bach_air.xml",
+            "03_complexe_joplin_elite_syncopations.xml",
+            "05_musescore4_piano_polyphony.mscz",
+            "06_renaissance_belle_qui_tient_ma_vie.mscz"
+        )
+        for (name in expected) {
+            val f = File(baseDir, name)
+            assertTrue("Missing sample score: $name", f.exists() && f.length() > 0L)
+        }
+        assertFalse("Allemande IV.mscz should be removed", File(baseDir, "Allemande IV.mscz").exists())
+    }
+
+    @Test
+    fun bundledSampleScores_belleQuiTientMaVieParsesCleanly() {
+        val baseDir = File("src/main/assets/sample_scores").takeIf { it.exists() }
+            ?: File("app/src/main/assets/sample_scores")
+        val scoreFile = File(baseDir, "06_renaissance_belle_qui_tient_ma_vie.mscz")
+        assertTrue("Missing $scoreFile", scoreFile.exists())
+        val xml = ScoreArchiveExtractor.extractMainXml(scoreFile.readBytes(), setOf("mscx"))
+            .getOrThrow().second
+        val doc = MuseScoreParser.parseMscx(xml, ScoreFormat.MSCZ)
+        assertEquals(16, doc.measureCount)
+        assertEquals(4, doc.parts.size)
+        assertTrue("Unexpected title: ${doc.title}", doc.title.contains("Belle", ignoreCase = true))
     }
 }

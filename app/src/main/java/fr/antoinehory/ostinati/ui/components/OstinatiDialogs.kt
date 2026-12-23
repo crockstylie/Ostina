@@ -10,9 +10,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -27,6 +31,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import fr.antoinehory.ostinati.R
+import fr.antoinehory.ostinati.data.update.InAppUpdateUiState
+import fr.antoinehory.ostinati.ui.theme.OstinatiTheme
 
 /**
  * Dialogue générique de confirmation pour toute action destructive irréversible (Lot 9.8).
@@ -60,6 +66,67 @@ fun DestructiveConfirmDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(text = cancelLabel)
+            }
+        }
+    )
+}
+
+/**
+ * Modale Google Play In-App Update (mode Flexible).
+ */
+@Composable
+fun InAppUpdateDialog(
+    state: InAppUpdateUiState,
+    onStartUpdate: () -> Unit,
+    onCompleteUpdate: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val isDownloaded = state is InAppUpdateUiState.Downloaded
+    if (state is InAppUpdateUiState.None) return
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Rounded.SystemUpdate,
+                contentDescription = null,
+                tint = OstinatiTheme.accent
+            )
+        },
+        title = {
+            Text(
+                text = stringResource(
+                    if (isDownloaded) R.string.in_app_update_ready_title
+                    else R.string.in_app_update_available_title
+                )
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(
+                    if (isDownloaded) R.string.in_app_update_ready_msg
+                    else R.string.in_app_update_available_msg
+                )
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = { if (isDownloaded) onCompleteUpdate() else onStartUpdate() },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = OstinatiTheme.accent,
+                    contentColor = OstinatiTheme.onAccent
+                )
+            ) {
+                Text(
+                    text = stringResource(
+                        if (isDownloaded) R.string.in_app_update_action_restart
+                        else R.string.in_app_update_action_update
+                    )
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.in_app_update_action_later))
             }
         }
     )

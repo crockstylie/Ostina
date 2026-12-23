@@ -14,6 +14,7 @@ import fr.antoinehory.ostinati.domain.storage.BatchImportOptions
 import fr.antoinehory.ostinati.domain.storage.BatchImportProgress
 import fr.antoinehory.ostinati.domain.storage.BatchImportReport
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -209,6 +211,51 @@ class LibraryViewModel : ViewModel() {
         val repo = repository ?: return
         viewModelScope.launch {
             repo.resetScorePreset(scoreId)
+        }
+    }
+
+    /** Importe les partitions d'exemple embarquées dans `assets/sample_scores/` (bibliothèque vide). */
+    fun importSampleScores(context: Context, groupTag: String) {
+        val repo = repository ?: return
+        val appContext = context.applicationContext
+        viewModelScope.launch {
+            _uiState.update { it.copy(isImporting = true, errorMessage = null, statusMessage = null) }
+            val result = runCatching {
+                val files = withContext(Dispatchers.IO) {
+                    appContext.assets.list("sample_scores")
+                        ?.sorted()
+                        .orEmpty()
+                }
+                var importedCount = 0
+                for (fileName in files) {
+                    val bytes = withContext(Dispatchers.IO) {
+                        appContext.assets.open("sample_scores/$fileName").use { it.readBytes() }
+                    }
+                    when (repo.importFile(fileName, bytes, groupTag = groupTag)) {
+                        is LibraryImportResult.SingleScore -> importedCount++
+                        is LibraryImportResult.PackageImported -> importedCount++
+                        is LibraryImportResult.Duplicate -> Unit
+                        is LibraryImportResult.Failure -> Unit
+                    }
+                }
+                importedCount
+            }
+            result.onSuccess { count ->
+                _uiState.update {
+                    it.copy(
+                        isImporting = false,
+                        statusMessage = if (count > 0) "$count sample score(s) imported" else null
+                    )
+                }
+            }.onFailure { err ->
+                if (err is CancellationException) throw err
+                _uiState.update {
+                    it.copy(
+                        isImporting = false,
+                        errorMessage = err.message ?: "Sample import failed"
+                    )
+                }
+            }
         }
     }
 

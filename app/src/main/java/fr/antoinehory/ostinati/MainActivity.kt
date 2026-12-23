@@ -14,6 +14,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
@@ -52,6 +53,9 @@ import fr.antoinehory.ostinati.data.preferences.AppThemeMode
 import fr.antoinehory.ostinati.data.preferences.OstinatiPreferences
 import fr.antoinehory.ostinati.data.repository.LibraryRepository
 import fr.antoinehory.ostinati.data.storage.SoundFontStorage
+import fr.antoinehory.ostinati.data.update.InAppUpdateController
+import fr.antoinehory.ostinati.data.update.InAppUpdateUiState
+import fr.antoinehory.ostinati.ui.components.InAppUpdateDialog
 import fr.antoinehory.ostinati.ui.info.InfoScreen
 import fr.antoinehory.ostinati.ui.library.BatchImportOptionsDialog
 import fr.antoinehory.ostinati.ui.library.BatchImportProgressDialog
@@ -93,6 +97,13 @@ class MainActivity : ComponentActivity() {
     private var isReaderVisible: Boolean = false
     private lateinit var preferences: OstinatiPreferences
     private lateinit var soundFontStorage: SoundFontStorage
+    private lateinit var inAppUpdateController: InAppUpdateController
+
+    private val appUpdateLauncher = registerForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { _ ->
+        // Le résultat de l'installation flexible est suivi via InstallStateUpdatedListener.
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -101,6 +112,8 @@ class MainActivity : ComponentActivity() {
 
         preferences = OstinatiPreferences(applicationContext)
         soundFontStorage = SoundFontStorage(applicationContext)
+        inAppUpdateController = InAppUpdateController(applicationContext)
+        inAppUpdateController.checkForUpdate()
 
         libraryViewModel.attachRepository(applicationContext)
         (readerViewModel.audioEngine as? TsfNativeAudioEngine)
@@ -119,6 +132,7 @@ class MainActivity : ComponentActivity() {
             val nearbyState by nearbyViewModel.sessionState.collectAsStateWithLifecycle()
             val trustedPeers by nearbyViewModel.trustedPeers.collectAsStateWithLifecycle()
             val settings by preferences.appSettingsFlow.collectAsStateWithLifecycle(initialValue = AppSettings())
+            val updateState by inAppUpdateController.uiState.collectAsStateWithLifecycle()
             var selectedTab by rememberSaveable { mutableStateOf(OstinatiTab.LIBRARY) }
             var showReader by rememberSaveable { mutableStateOf(false) }
             var showSettings by rememberSaveable { mutableStateOf(false) }
@@ -525,7 +539,13 @@ class MainActivity : ComponentActivity() {
                                     onSortModeSelected = libraryViewModel::onSortModeSelected,
                                     onUpdateScoreMetadata = libraryViewModel::updateScoreMetadata,
                                     onResetScoreStats = libraryViewModel::resetScoreStats,
-                                    onResetScorePreset = libraryViewModel::resetScorePreset
+                                    onResetScorePreset = libraryViewModel::resetScorePreset,
+                                    onImportSampleScores = {
+                                        libraryViewModel.importSampleScores(
+                                            context = applicationContext,
+                                            groupTag = getString(R.string.sample_scores_group_tag)
+                                        )
+                                    }
                                 )
 
                                 OstinatiTab.PLAYLISTS -> PlaylistsScreen(
@@ -624,8 +644,31 @@ class MainActivity : ComponentActivity() {
                         onDismiss = libraryViewModel::dismissBatchReport
                     )
                 }
+
+                if (!showReader && updateState != InAppUpdateUiState.None) {
+                    InAppUpdateDialog(
+                        state = updateState,
+                        onStartUpdate = { inAppUpdateController.startFlexibleUpdate(appUpdateLauncher) },
+                        onCompleteUpdate = { inAppUpdateController.completeUpdate() },
+                        onDismiss = { inAppUpdateController.dismissForSession() }
+                    )
+                }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::inAppUpdateController.isInitialized) {
+            inAppUpdateController.checkForUpdate()
+        }
+    }
+
+    override fun onDestroy() {
+        if (::inAppUpdateController.isInitialized) {
+            inAppUpdateController.dispose()
+        }
+        super.onDestroy()
     }
 
     @SuppressLint("RestrictedApi")

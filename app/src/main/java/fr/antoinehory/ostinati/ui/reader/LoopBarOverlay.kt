@@ -1,6 +1,10 @@
 package fr.antoinehory.ostinati.ui.reader
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -9,17 +13,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BookmarkAdd
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -47,17 +55,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.antoinehory.ostinati.R
 import fr.antoinehory.ostinati.domain.model.RehearsalSection
 import fr.antoinehory.ostinati.domain.playback.LoopState
 import fr.antoinehory.ostinati.domain.playback.SpeedTrainerConfig
 import fr.antoinehory.ostinati.ui.components.DestructiveConfirmDialog
-import fr.antoinehory.ostinati.ui.theme.OstinatiColors
+import fr.antoinehory.ostinati.ui.theme.OstinatiTheme
 import kotlin.math.roundToInt
 
 /**
@@ -98,37 +108,90 @@ fun LoopBarOverlay(
     }
 
     Surface(
-        color = OstinatiColors.Limetine.copy(alpha = 0.16f),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        modifier = modifier.fillMaxWidth()
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 2.dp,
+        border = BorderStroke(1.dp, OstinatiTheme.accent.copy(alpha = 0.55f)),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(
-                imageVector = if (isLoopSelectMode) Icons.Rounded.TouchApp else Icons.Rounded.Repeat,
-                contentDescription = null,
-                tint = OstinatiColors.Limetine
-            )
-            Text(
-                text = bannerText,
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.weight(1f)
-            )
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(enabled = !isLoopSelectMode, onClick = onOpenLoopSheet)
+                    .padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(OstinatiTheme.accent.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (isLoopSelectMode) Icons.Rounded.TouchApp else Icons.Rounded.Repeat,
+                        contentDescription = null,
+                        tint = OstinatiTheme.accent,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+                Text(
+                    text = bannerText,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFeatureSettings = "tnum",
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             if (!isLoopSelectMode) {
-                TextButton(onClick = onOpenLoopSheet) {
-                    Text(text = stringResource(R.string.loop_button))
+                IconButton(
+                    onClick = onOpenLoopSheet,
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Tune,
+                        contentDescription = stringResource(R.string.loop_button),
+                        tint = OstinatiTheme.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
-            IconButton(onClick = onCancelSelectOrClear) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = stringResource(R.string.loop_clear)
-                )
+            Surface(
+                onClick = onCancelSelectOrClear,
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.error.copy(alpha = 0.14f),
+                contentColor = MaterialTheme.colorScheme.error
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.loop_clear),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
@@ -210,7 +273,7 @@ fun LoopSheet(
                     Text(
                         text = "${(tempoRatio * 100).roundToInt()}%  •  $effectiveTempoBpm BPM (ref $baseTempoBpm)",
                         style = MaterialTheme.typography.labelLarge,
-                        color = OstinatiColors.Limetine
+                        color = OstinatiTheme.accent
                     )
                 }
                 Slider(
@@ -218,8 +281,8 @@ fun LoopSheet(
                     onValueChange = onTempoRatioChanged,
                     valueRange = 0.25f..2.0f,
                     colors = SliderDefaults.colors(
-                        thumbColor = OstinatiColors.Limetine,
-                        activeTrackColor = OstinatiColors.Limetine
+                        thumbColor = OstinatiTheme.accent,
+                        activeTrackColor = OstinatiTheme.accent
                     )
                 )
                 Row(
@@ -289,8 +352,8 @@ fun LoopSheet(
                         onDismiss()
                     },
                     colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = OstinatiColors.Limetine,
-                        contentColor = OstinatiColors.Obsidian
+                        containerColor = OstinatiTheme.accent,
+                        contentColor = OstinatiTheme.onAccent
                     )
                 ) {
                     Icon(imageVector = Icons.Rounded.TouchApp, contentDescription = null)
@@ -323,7 +386,7 @@ fun LoopSheet(
                         Text(
                             text = "${stringResource(R.string.loop_measures_range)} : M.${startM + 1} – M.${endM + 1} ($loopMeasureCount)",
                             style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                            color = OstinatiColors.Limetine
+                            color = OstinatiTheme.accent
                         )
                         TextButton(
                             onClick = {
@@ -346,8 +409,8 @@ fun LoopSheet(
                         },
                         valueRange = 0f..safeMaxMeasure.toFloat(),
                         colors = SliderDefaults.colors(
-                            thumbColor = OstinatiColors.Limetine,
-                            activeTrackColor = OstinatiColors.Limetine,
+                            thumbColor = OstinatiTheme.accent,
+                            activeTrackColor = OstinatiTheme.accent,
                             inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
                         )
                     )
@@ -501,7 +564,7 @@ fun LoopSheet(
                     Icon(
                         imageVector = Icons.Rounded.Speed,
                         contentDescription = null,
-                        tint = if (trainer.enabled) OstinatiColors.Limetine else MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = if (trainer.enabled) OstinatiTheme.accent else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Column {
                         Text(

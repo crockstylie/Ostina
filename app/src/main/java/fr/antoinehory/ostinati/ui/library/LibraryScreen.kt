@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
@@ -65,6 +66,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -134,7 +136,8 @@ fun LibraryScreen(
     onSortModeSelected: (LibrarySortMode) -> Unit = {},
     onUpdateScoreMetadata: (scoreId: String, title: String, composer: String, groupTag: String, instruments: String) -> Unit = { _, _, _, _, _ -> },
     onResetScoreStats: (scoreId: String) -> Unit = {},
-    onResetScorePreset: (scoreId: String) -> Unit = {}
+    onResetScorePreset: (scoreId: String) -> Unit = {},
+    onImportSampleScores: () -> Unit = {}
 ) {
     var editingGroupScore by remember { mutableStateOf<LibraryScore?>(null) }
     var editingMetadataScore by remember { mutableStateOf<LibraryScore?>(null) }
@@ -481,7 +484,7 @@ fun LibraryScreen(
                     Icon(
                         imageVector = Icons.Rounded.FolderOpen,
                         contentDescription = null,
-                        tint = OstinatiColors.Limetine,
+                        tint = OstinatiTheme.accent,
                         modifier = Modifier.size(48.dp)
                     )
                     Text(
@@ -499,8 +502,8 @@ fun LibraryScreen(
                     Surface(
                         onClick = onImportClick,
                         shape = CircleShape,
-                        color = OstinatiColors.Limetine,
-                        contentColor = OstinatiColors.Obsidian
+                        color = OstinatiTheme.accent,
+                        contentColor = OstinatiTheme.onAccent
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
@@ -513,6 +516,15 @@ fun LibraryScreen(
                                 fontWeight = FontWeight.Bold
                             )
                         }
+                    }
+                    OutlinedButton(
+                        onClick = onImportSampleScores,
+                        enabled = !uiState.isImporting,
+                        shape = CircleShape
+                    ) {
+                        Icon(Icons.Rounded.LibraryMusic, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.size(8.dp))
+                        Text(text = stringResource(R.string.library_import_samples))
                     }
                 }
             }

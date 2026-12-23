@@ -14,8 +14,9 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 - **Formulaires fluides (9.6)** : correction du reset intempestif de « Nom du musicien » (`SettingsScreen`) et « Nom du salon » (`NearbyLobbyScreen`).
 - **Migration Room v3 → v4, métadonnées & stats (9.7)** : `MIGRATION_3_4` (`play_count`, `total_practice_sec`, `last_played_at`), `EditScoreMetadataDialog`, `PracticeStatsTracker` (règle `≥ 10 s` ou fin de morceau court), badge `tnum`, tri compact (*Récents* / *Plus travaillés* / *Titre A→Z*) et reset confirmé.
 - **Sécurité UI & confort (9.8)** : `DestructiveConfirmDialog` sur toutes les actions destructives, `LazyListState` & `searchExpanded` hissés au-dessus de `if (showReader)`, compteur dynamique `filtered / total`.
-- **Réseaux sociaux (9.9)** : `InfoScreen` mis à jour (`@crockforge`, retrait X/Twitter, ajout TikTok et Spotify).
-- **Version `1.3.0` (`versionCode = 4`)** : traductions 5 langues, tests JVM `Lot9FeaturesTest`, assets Play Store régénérés et build Release R8 global.
+- **Réseaux sociaux (9.9)** : `InfoScreen` mis à jour (`@crockforge`, retrait X/Twitter, ajout TikTok et Spotify ; icônes en 2 lignes 4+3, agrandies et teintées accent).
+- **Finitions post-Lot 9 (boucles, mixeur, exemples & Play Store)** : sélection de boucle fiable dans la WebView (sélection native désactivée), cadre uniforme sans fond, bandeau `LoopBarOverlay` avec bouton Supprimer, saut au début de boucle sur Play, curseur monotone sur les silences, 128 instruments GM avec icônes & recherche multilingue (dont guitare), reset complet des réglages d'une partition (métadonnées conservées), sortie plein écran sans flicker, bouton d'import des partitions d'exemple sur bibliothèque vide (retrait d'`Allemande IV.mscz`, ajout de *Belle qui tient ma vie* en CC0) et modale Google Play In-App Update.
+- **Version `1.3.0` (`versionCode = 4`)** : traductions 5 langues, tests JVM `Lot9FeaturesTest` (116/116), notes Play Console régénérées et build Release R8 global.
 
 ---
 

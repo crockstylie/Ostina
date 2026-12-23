@@ -1,120 +1,120 @@
 <en-US>
-Ostinati 1.3.0 — Faster Verovio, touch loops, custom accent & stats!
-• Atomic anti-race engraving, redoLayout zoom/rotation & deferred page rendering.
-• Full-score Tap-to-Seek (works while paused) & 60 fps long-press drag loops.
-• Display sheet (zoom & instrument labels), quick track mixer & clean fullscreen.
-• Custom WCAG accent color picker, metadata editing & practice statistics.
-• Delete confirmations, scroll memory & filtered score counter.
+Ostinati 1.3.0 — Touch loops, custom accent, stats & smoother Verovio!
+• 60 fps long-press loops (framed border, quick clear bar, jump-to-start on Play) & Tap-to-Seek.
+• Display sheet, mixer (128 GM instruments with icons & search), clean fullscreen & settings reset.
+• Custom WCAG accent color, metadata editing & practice stats.
+• Sample scores button on empty library (incl. CC0 Belle qui tient ma vie).
+• Delete confirmations, scroll memory & In-App Update prompt.
 </en-US>
 <en-GB>
-Ostinati 1.3.0 — Faster Verovio, touch loops, custom accent & stats!
-• Atomic anti-race engraving, redoLayout zoom/rotation & deferred page rendering.
-• Full-score Tap-to-Seek (works while paused) & 60 fps long-press drag loops.
-• Display sheet (zoom & instrument labels), quick track mixer & clean fullscreen.
-• Custom WCAG accent color picker, metadata editing & practice statistics.
-• Delete confirmations, scroll memory & filtered score counter.
+Ostinati 1.3.0 — Touch loops, custom accent, stats & smoother Verovio!
+• 60 fps long-press loops (framed border, quick clear bar, jump-to-start on Play) & Tap-to-Seek.
+• Display sheet, mixer (128 GM instruments with icons & search), clean fullscreen & settings reset.
+• Custom WCAG accent color, metadata editing & practice stats.
+• Sample scores button on empty library (incl. CC0 Belle qui tient ma vie).
+• Delete confirmations, scroll memory & In-App Update prompt.
 </en-GB>
 <en-AU>
-Ostinati 1.3.0 — Faster Verovio, touch loops, custom accent & stats!
-• Atomic anti-race engraving, redoLayout zoom/rotation & deferred page rendering.
-• Full-score Tap-to-Seek (works while paused) & 60 fps long-press drag loops.
-• Display sheet (zoom & instrument labels), quick track mixer & clean fullscreen.
-• Custom WCAG accent color picker, metadata editing & practice statistics.
-• Delete confirmations, scroll memory & filtered score counter.
+Ostinati 1.3.0 — Touch loops, custom accent, stats & smoother Verovio!
+• 60 fps long-press loops (framed border, quick clear bar, jump-to-start on Play) & Tap-to-Seek.
+• Display sheet, mixer (128 GM instruments with icons & search), clean fullscreen & settings reset.
+• Custom WCAG accent color, metadata editing & practice stats.
+• Sample scores button on empty library (incl. CC0 Belle qui tient ma vie).
+• Delete confirmations, scroll memory & In-App Update prompt.
 </en-AU>
 <en-CA>
-Ostinati 1.3.0 — Faster Verovio, touch loops, custom accent & stats!
-• Atomic anti-race engraving, redoLayout zoom/rotation & deferred page rendering.
-• Full-score Tap-to-Seek (works while paused) & 60 fps long-press drag loops.
-• Display sheet (zoom & instrument labels), quick track mixer & clean fullscreen.
-• Custom WCAG accent color picker, metadata editing & practice statistics.
-• Delete confirmations, scroll memory & filtered score counter.
+Ostinati 1.3.0 — Touch loops, custom accent, stats & smoother Verovio!
+• 60 fps long-press loops (framed border, quick clear bar, jump-to-start on Play) & Tap-to-Seek.
+• Display sheet, mixer (128 GM instruments with icons & search), clean fullscreen & settings reset.
+• Custom WCAG accent color, metadata editing & practice stats.
+• Sample scores button on empty library (incl. CC0 Belle qui tient ma vie).
+• Delete confirmations, scroll memory & In-App Update prompt.
 </en-CA>
 <fr-FR>
-Ostinati 1.3.0 — Verovio fluide, boucle tactile, accent perso & stats !
-• Gravure atomique anti-courses, zoom/rotation redoLayout & page suivante différée.
-• Tap-to-Seek partout (même en pause) & boucle par appui long + glisser 60 fps.
-• Modale Affichage (zoom & noms d'instruments), mixeur rapide & plein écran épuré.
-• Couleur d'accent personnalisable WCAG, édition métadonnées & stats de travail.
-• Confirmations destructives, mémoire de scroll & compteur filtré.
+Ostinati 1.3.0 — Boucles tactiles, accent perso, stats & Verovio fluide !
+• Boucles appui long 60 fps (cadre uniforme, barre avec suppression, départ Play) & Tap-to-Seek.
+• Modale Affichage, mixeur (128 instruments GM, icônes & recherche), plein écran propre & reset.
+• Couleur d'accent WCAG, édition métadonnées & stats de travail.
+• Import d'exemples si bibliothèque vide (dont Belle qui tient ma vie).
+• Confirmations destructives & alerte mise à jour Play.
 </fr-FR>
 <fr-CA>
-Ostinati 1.3.0 — Verovio fluide, boucle tactile, accent perso & stats !
-• Gravure atomique anti-courses, zoom/rotation redoLayout & page suivante différée.
-• Tap-to-Seek partout (même en pause) & boucle par appui long + glisser 60 fps.
-• Modale Affichage (zoom & noms d'instruments), mixeur rapide & plein écran épuré.
-• Couleur d'accent personnalisable WCAG, édition métadonnées & stats de travail.
-• Confirmations destructives, mémoire de scroll & compteur filtré.
+Ostinati 1.3.0 — Boucles tactiles, accent perso, stats & Verovio fluide !
+• Boucles appui long 60 fps (cadre uniforme, barre avec suppression, départ Play) & Tap-to-Seek.
+• Modale Affichage, mixeur (128 instruments GM, icônes & recherche), plein écran propre & reset.
+• Couleur d'accent WCAG, édition métadonnées & stats de travail.
+• Import d'exemples si bibliothèque vide (dont Belle qui tient ma vie).
+• Confirmations destructives & alerte mise à jour Play.
 </fr-CA>
 <de-DE>
-Ostinati 1.3.0 — Schnelleres Verovio, Touch-Loops, Akzentfarbe & Statistik!
-• Atomares Rendering, schnelleres redoLayout-Zoom & verzögerte Folgeseite.
-• Tap-to-Seek überall (auch in Pause) & 60-fps-Loops per Gedrückthalten.
-• Anzeige-Sheet (Zoom & Instrumentennamen), Schnellmixer & schlichtes Vollbild.
+Ostinati 1.3.0 — Touch-Loops, Akzentfarbe, Statistik & flüssigeres Verovio!
+• 60-fps-Loops (Rahmen, Löschen-Leiste, Start bei Play) & Tap-to-Seek.
+• Anzeige-Sheet, Mixer (128 GM-Instrumente mit Icons & Suche), Vollbild & Reset.
 • Eigene WCAG-Akzentfarbe, Metadaten-Bearbeitung & Übestatistik.
-• Löschbestätigungen, Scroll-Speicher & gefilterter Zähler.
+• Beispielpartituren bei leerer Bibliothek (inkl. Belle qui tient ma vie).
+• Löschbestätigungen, Scroll-Speicher & In-App-Update-Hinweis.
 </de-DE>
 <es-ES>
-Ostinati 1.3.0 — ¡Verovio más rápido, bucles táctiles, color y estadísticas!
-• Grabado atómico anti-carreras, zoom redoLayout y página siguiente diferida.
-• Tap-to-Seek en toda la partitura (en pausa) y bucles por pulsación larga 60 fps.
-• Modal Visualización (zoom y etiquetas), mezclador rápido y pantalla completa limpia.
-• Color de acento WCAG personalizado, edición de datos y estadísticas.
-• Confirmaciones de borrado, memoria de scroll y contador filtrado.
+Ostinati 1.3.0 — ¡Bucles táctiles, color, estadísticas y Verovio fluido!
+• Bucles 60 fps (marco uniforme, barra con borrado, inicio en Play) y Tap-to-Seek.
+• Visualización, mezclador (128 GM, iconos y búsqueda), pantalla completa y reset.
+• Color de acento WCAG, edición de datos y estadísticas de práctica.
+• Partituras de ejemplo si biblioteca vacía (incl. Belle qui tient ma vie).
+• Confirmaciones de borrado y aviso de actualización Play.
 </es-ES>
 <es-419>
-Ostinati 1.3.0 — ¡Verovio más rápido, bucles táctiles, color y estadísticas!
-• Grabado atómico anti-carreras, zoom redoLayout y página siguiente diferida.
-• Tap-to-Seek en toda la partitura (en pausa) y bucles por pulsación larga 60 fps.
-• Modal Visualización (zoom y etiquetas), mezclador rápido y pantalla completa limpia.
-• Color de acento WCAG personalizado, edición de datos y estadísticas.
-• Confirmaciones de borrado, memoria de scroll y contador filtrado.
+Ostinati 1.3.0 — ¡Bucles táctiles, color, estadísticas y Verovio fluido!
+• Bucles 60 fps (marco uniforme, barra con borrado, inicio en Play) y Tap-to-Seek.
+• Visualización, mezclador (128 GM, iconos y búsqueda), pantalla completa y reset.
+• Color de acento WCAG, edición de datos y estadísticas de práctica.
+• Partituras de ejemplo si biblioteca vacía (incl. Belle qui tient ma vie).
+• Confirmaciones de borrado y aviso de actualización Play.
 </es-419>
 <es-US>
-Ostinati 1.3.0 — ¡Verovio más rápido, bucles táctiles, color y estadísticas!
-• Grabado atómico anti-carreras, zoom redoLayout y página siguiente diferida.
-• Tap-to-Seek en toda la partitura (en pausa) y bucles por pulsación larga 60 fps.
-• Modal Visualización (zoom y etiquetas), mezclador rápido y pantalla completa limpia.
-• Color de acento WCAG personalizado, edición de datos y estadísticas.
-• Confirmaciones de borrado, memoria de scroll y contador filtrado.
+Ostinati 1.3.0 — ¡Bucles táctiles, color, estadísticas y Verovio fluido!
+• Bucles 60 fps (marco uniforme, barra con borrado, inicio en Play) y Tap-to-Seek.
+• Visualización, mezclador (128 GM, iconos y búsqueda), pantalla completa y reset.
+• Color de acento WCAG, edición de datos y estadísticas de práctica.
+• Partituras de ejemplo si biblioteca vacía (incl. Belle qui tient ma vie).
+• Confirmaciones de borrado y aviso de actualización Play.
 </es-US>
 <pt-PT>
-Ostinati 1.3.0 — Verovio mais rápido, loops táteis, cor e estatísticas!
-• Gravação atómica, zoom redoLayout e renderização diferida da página seguinte.
-• Tap-to-Seek em toda a partitura (em pausa) e loops por toque longo 60 fps.
-• Modal Visualização (zoom e etiquetas), misturador rápido e ecrã inteiro limpo.
-• Cor de destaque WCAG personalizável, edição de dados e estatísticas.
-• Confirmações de eliminação, memória de scroll e contador filtrado.
+Ostinati 1.3.0 — Loops táteis, cor, estatísticas e Verovio fluido!
+• Loops 60 fps (moldura uniforme, barra com limpar, início no Play) e Tap-to-Seek.
+• Visualização, misturador (128 GM, ícones e pesquisa), ecrã inteiro e reset.
+• Cor de destaque WCAG, edição de dados e estatísticas de prática.
+• Partituras de exemplo se biblioteca vazia (incl. Belle qui tient ma vie).
+• Confirmações de eliminação e aviso de atualização Play.
 </pt-PT>
 <pt-BR>
-Ostinati 1.3.0 — Verovio mais rápido, loops táteis, cor e estatísticas!
-• Gravação atómica, zoom redoLayout e renderização diferida da página seguinte.
-• Tap-to-Seek em toda a partitura (em pausa) e loops por toque longo 60 fps.
-• Modal Visualização (zoom e etiquetas), misturador rápido e ecrã inteiro limpo.
-• Cor de destaque WCAG personalizável, edição de dados e estatísticas.
-• Confirmações de eliminação, memória de scroll e contador filtrado.
+Ostinati 1.3.0 — Loops táteis, cor, estatísticas e Verovio fluido!
+• Loops 60 fps (moldura uniforme, barra com limpar, início no Play) e Tap-to-Seek.
+• Visualização, misturador (128 GM, ícones e pesquisa), ecrã inteiro e reset.
+• Cor de destaque WCAG, edição de dados e estatísticas de prática.
+• Partituras de exemplo se biblioteca vazia (incl. Belle qui tient ma vie).
+• Confirmações de eliminação e aviso de atualização Play.
 </pt-BR>
 <it-IT>
-Ostinati 1.3.0 — Faster Verovio, touch loops, custom accent & stats!
-• Atomic anti-race engraving, redoLayout zoom/rotation & deferred page rendering.
-• Full-score Tap-to-Seek (works while paused) & 60 fps long-press drag loops.
-• Display sheet (zoom & instrument labels), quick track mixer & clean fullscreen.
-• Custom WCAG accent color picker, metadata editing & practice statistics.
-• Delete confirmations, scroll memory & filtered score counter.
+Ostinati 1.3.0 — Touch loops, custom accent, stats & smoother Verovio!
+• 60 fps long-press loops (framed border, quick clear bar, jump-to-start on Play) & Tap-to-Seek.
+• Display sheet, mixer (128 GM instruments with icons & search), clean fullscreen & settings reset.
+• Custom WCAG accent color, metadata editing & practice stats.
+• Sample scores button on empty library (incl. CC0 Belle qui tient ma vie).
+• Delete confirmations, scroll memory & In-App Update prompt.
 </it-IT>
 <nl-NL>
-Ostinati 1.3.0 — Faster Verovio, touch loops, custom accent & stats!
-• Atomic anti-race engraving, redoLayout zoom/rotation & deferred page rendering.
-• Full-score Tap-to-Seek (works while paused) & 60 fps long-press drag loops.
-• Display sheet (zoom & instrument labels), quick track mixer & clean fullscreen.
-• Custom WCAG accent color picker, metadata editing & practice statistics.
-• Delete confirmations, scroll memory & filtered score counter.
+Ostinati 1.3.0 — Touch loops, custom accent, stats & smoother Verovio!
+• 60 fps long-press loops (framed border, quick clear bar, jump-to-start on Play) & Tap-to-Seek.
+• Display sheet, mixer (128 GM instruments with icons & search), clean fullscreen & settings reset.
+• Custom WCAG accent color, metadata editing & practice stats.
+• Sample scores button on empty library (incl. CC0 Belle qui tient ma vie).
+• Delete confirmations, scroll memory & In-App Update prompt.
 </nl-NL>
 <pl-PL>
-Ostinati 1.3.0 — Faster Verovio, touch loops, custom accent & stats!
-• Atomic anti-race engraving, redoLayout zoom/rotation & deferred page rendering.
-• Full-score Tap-to-Seek (works while paused) & 60 fps long-press drag loops.
-• Display sheet (zoom & instrument labels), quick track mixer & clean fullscreen.
-• Custom WCAG accent color picker, metadata editing & practice statistics.
-• Delete confirmations, scroll memory & filtered score counter.
+Ostinati 1.3.0 — Touch loops, custom accent, stats & smoother Verovio!
+• 60 fps long-press loops (framed border, quick clear bar, jump-to-start on Play) & Tap-to-Seek.
+• Display sheet, mixer (128 GM instruments with icons & search), clean fullscreen & settings reset.
+• Custom WCAG accent color, metadata editing & practice stats.
+• Sample scores button on empty library (incl. CC0 Belle qui tient ma vie).
+• Delete confirmations, scroll memory & In-App Update prompt.
 </pl-PL>

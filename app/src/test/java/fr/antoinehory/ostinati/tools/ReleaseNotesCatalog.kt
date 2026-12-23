@@ -6,40 +6,40 @@ object ReleaseNotesCatalog {
 
     const val MAX_CHARS = 500
 
-    private const val EN_NOTE = "Ostinati 1.3.0 — Faster Verovio, touch loops, custom accent & stats!\n" +
-        "• Atomic anti-race engraving, redoLayout zoom/rotation & deferred page rendering.\n" +
-        "• Full-score Tap-to-Seek (works while paused) & 60 fps long-press drag loops.\n" +
-        "• Display sheet (zoom & instrument labels), quick track mixer & clean fullscreen.\n" +
-        "• Custom WCAG accent color picker, metadata editing & practice statistics.\n" +
-        "• Delete confirmations, scroll memory & filtered score counter."
+    private const val EN_NOTE = "Ostinati 1.3.0 — Touch loops, custom accent, stats & smoother Verovio!\n" +
+        "• 60 fps long-press loops (framed border, quick clear bar, jump-to-start on Play) & Tap-to-Seek.\n" +
+        "• Display sheet, mixer (128 GM instruments with icons & search), clean fullscreen & settings reset.\n" +
+        "• Custom WCAG accent color, metadata editing & practice stats.\n" +
+        "• Sample scores button on empty library (incl. CC0 Belle qui tient ma vie).\n" +
+        "• Delete confirmations, scroll memory & In-App Update prompt."
 
-    private const val FR_NOTE = "Ostinati 1.3.0 — Verovio fluide, boucle tactile, accent perso & stats !\n" +
-        "• Gravure atomique anti-courses, zoom/rotation redoLayout & page suivante différée.\n" +
-        "• Tap-to-Seek partout (même en pause) & boucle par appui long + glisser 60 fps.\n" +
-        "• Modale Affichage (zoom & noms d'instruments), mixeur rapide & plein écran épuré.\n" +
-        "• Couleur d'accent personnalisable WCAG, édition métadonnées & stats de travail.\n" +
-        "• Confirmations destructives, mémoire de scroll & compteur filtré."
+    private const val FR_NOTE = "Ostinati 1.3.0 — Boucles tactiles, accent perso, stats & Verovio fluide !\n" +
+        "• Boucles appui long 60 fps (cadre uniforme, barre avec suppression, départ Play) & Tap-to-Seek.\n" +
+        "• Modale Affichage, mixeur (128 instruments GM, icônes & recherche), plein écran propre & reset.\n" +
+        "• Couleur d'accent WCAG, édition métadonnées & stats de travail.\n" +
+        "• Import d'exemples si bibliothèque vide (dont Belle qui tient ma vie).\n" +
+        "• Confirmations destructives & alerte mise à jour Play."
 
-    private const val DE_NOTE = "Ostinati 1.3.0 — Schnelleres Verovio, Touch-Loops, Akzentfarbe & Statistik!\n" +
-        "• Atomares Rendering, schnelleres redoLayout-Zoom & verzögerte Folgeseite.\n" +
-        "• Tap-to-Seek überall (auch in Pause) & 60-fps-Loops per Gedrückthalten.\n" +
-        "• Anzeige-Sheet (Zoom & Instrumentennamen), Schnellmixer & schlichtes Vollbild.\n" +
+    private const val DE_NOTE = "Ostinati 1.3.0 — Touch-Loops, Akzentfarbe, Statistik & flüssigeres Verovio!\n" +
+        "• 60-fps-Loops (Rahmen, Löschen-Leiste, Start bei Play) & Tap-to-Seek.\n" +
+        "• Anzeige-Sheet, Mixer (128 GM-Instrumente mit Icons & Suche), Vollbild & Reset.\n" +
         "• Eigene WCAG-Akzentfarbe, Metadaten-Bearbeitung & Übestatistik.\n" +
-        "• Löschbestätigungen, Scroll-Speicher & gefilterter Zähler."
+        "• Beispielpartituren bei leerer Bibliothek (inkl. Belle qui tient ma vie).\n" +
+        "• Löschbestätigungen, Scroll-Speicher & In-App-Update-Hinweis."
 
-    private const val ES_NOTE = "Ostinati 1.3.0 — ¡Verovio más rápido, bucles táctiles, color y estadísticas!\n" +
-        "• Grabado atómico anti-carreras, zoom redoLayout y página siguiente diferida.\n" +
-        "• Tap-to-Seek en toda la partitura (en pausa) y bucles por pulsación larga 60 fps.\n" +
-        "• Modal Visualización (zoom y etiquetas), mezclador rápido y pantalla completa limpia.\n" +
-        "• Color de acento WCAG personalizado, edición de datos y estadísticas.\n" +
-        "• Confirmaciones de borrado, memoria de scroll y contador filtrado."
+    private const val ES_NOTE = "Ostinati 1.3.0 — ¡Bucles táctiles, color, estadísticas y Verovio fluido!\n" +
+        "• Bucles 60 fps (marco uniforme, barra con borrado, inicio en Play) y Tap-to-Seek.\n" +
+        "• Visualización, mezclador (128 GM, iconos y búsqueda), pantalla completa y reset.\n" +
+        "• Color de acento WCAG, edición de datos y estadísticas de práctica.\n" +
+        "• Partituras de ejemplo si biblioteca vacía (incl. Belle qui tient ma vie).\n" +
+        "• Confirmaciones de borrado y aviso de actualización Play."
 
-    private const val PT_NOTE = "Ostinati 1.3.0 — Verovio mais rápido, loops táteis, cor e estatísticas!\n" +
-        "• Gravação atómica, zoom redoLayout e renderização diferida da página seguinte.\n" +
-        "• Tap-to-Seek em toda a partitura (em pausa) e loops por toque longo 60 fps.\n" +
-        "• Modal Visualização (zoom e etiquetas), misturador rápido e ecrã inteiro limpo.\n" +
-        "• Cor de destaque WCAG personalizável, edição de dados e estatísticas.\n" +
-        "• Confirmações de eliminação, memória de scroll e contador filtrado."
+    private const val PT_NOTE = "Ostinati 1.3.0 — Loops táteis, cor, estatísticas e Verovio fluido!\n" +
+        "• Loops 60 fps (moldura uniforme, barra com limpar, início no Play) e Tap-to-Seek.\n" +
+        "• Visualização, misturador (128 GM, ícones e pesquisa), ecrã inteiro e reset.\n" +
+        "• Cor de destaque WCAG, edição de dados e estatísticas de prática.\n" +
+        "• Partituras de exemplo se biblioteca vazia (incl. Belle qui tient ma vie).\n" +
+        "• Confirmações de eliminação e aviso de atualização Play."
 
     val entries: Map<String, String> = linkedMapOf(
         "en-US" to EN_NOTE,

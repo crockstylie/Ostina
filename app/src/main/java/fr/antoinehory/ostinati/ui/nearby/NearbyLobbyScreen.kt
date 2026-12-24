@@ -76,7 +76,6 @@ import fr.antoinehory.ostinati.data.nearby.NearbyRoomMode
 import fr.antoinehory.ostinati.data.nearby.NearbySessionMode
 import fr.antoinehory.ostinati.data.nearby.NearbySessionState
 import fr.antoinehory.ostinati.ui.components.DestructiveConfirmDialog
-import fr.antoinehory.ostinati.ui.theme.OstinatiColors
 import fr.antoinehory.ostinati.ui.theme.OstinatiTheme
 import fr.antoinehory.ostinati.ui.theme.PlusJakartaSansFontFamily
 
@@ -144,7 +143,7 @@ fun NearbyLobbyScreen(
                 )
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = OstinatiColors.Limetine.copy(alpha = 0.14f)
+                    color = OstinatiTheme.accent.copy(alpha = 0.14f)
                 ) {
                     Text(
                         text = stringResource(R.string.nearby_offline_badge),
@@ -259,8 +258,8 @@ fun NearbyLobbyScreen(
                         Button(
                             onClick = { permissionLauncher.launch(NearbyPermissions.requiredPermissions()) },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = OstinatiColors.Limetine,
-                                contentColor = OstinatiColors.Obsidian
+                                containerColor = OstinatiTheme.accent,
+                                contentColor = OstinatiTheme.onAccent
                             ),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
@@ -337,7 +336,7 @@ fun NearbyLobbyScreen(
                         )
                         LinearProgressIndicator(
                             progress = { prog.fraction },
-                            color = OstinatiColors.Limetine,
+                            color = OstinatiTheme.accent,
                             modifier = Modifier.fillMaxWidth()
                         )
                         Text(
@@ -463,8 +462,8 @@ fun NearbyLobbyScreen(
                                     else permissionLauncher.launch(NearbyPermissions.requiredPermissions())
                                 },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = OstinatiColors.Limetine,
-                                    contentColor = OstinatiColors.Obsidian
+                                    containerColor = OstinatiTheme.accent,
+                                    contentColor = OstinatiTheme.onAccent
                                 ),
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
@@ -507,8 +506,8 @@ fun NearbyLobbyScreen(
                                     else permissionLauncher.launch(NearbyPermissions.requiredPermissions())
                                 },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = OstinatiColors.Limetine,
-                                    contentColor = OstinatiColors.Obsidian
+                                    containerColor = OstinatiTheme.accent,
+                                    contentColor = OstinatiTheme.onAccent
                                 ),
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
@@ -599,8 +598,8 @@ fun NearbyLobbyScreen(
                         checked = state.syncEnabled,
                         onCheckedChange = onToggleSyncEnabled,
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = OstinatiColors.Obsidian,
-                            checkedTrackColor = OstinatiColors.Limetine
+                            checkedThumbColor = OstinatiTheme.onAccent,
+                            checkedTrackColor = OstinatiTheme.accent
                         )
                     )
                 }
@@ -669,7 +668,7 @@ fun NearbyLobbyScreen(
                         Surface(
                             shape = CircleShape,
                             color = if (peer.isTrusted) {
-                                OstinatiColors.Limetine.copy(alpha = 0.16f)
+                                OstinatiTheme.accent.copy(alpha = 0.16f)
                             } else {
                                 MaterialTheme.colorScheme.surfaceVariant
                             },
@@ -807,10 +806,10 @@ private fun TogglePill(
 ) {
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = if (selected) OstinatiColors.Limetine.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant,
+        color = if (selected) OstinatiTheme.accent.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(
             width = 1.dp,
-            color = if (selected) OstinatiColors.Limetine else MaterialTheme.colorScheme.outline
+            color = if (selected) OstinatiTheme.accent else MaterialTheme.colorScheme.outline
         ),
         modifier = modifier
             .height(48.dp)
@@ -868,8 +867,8 @@ private fun JoinPinDialog(
                 onClick = { onConfirm(pin) },
                 enabled = pin.length == 4,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = OstinatiColors.Limetine,
-                    contentColor = OstinatiColors.Obsidian
+                    containerColor = OstinatiTheme.accent,
+                    contentColor = OstinatiTheme.onAccent
                 )
             ) {
                 Text(stringResource(R.string.nearby_join_action))

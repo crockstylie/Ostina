@@ -60,7 +60,7 @@ import androidx.compose.ui.unit.dp
 import fr.antoinehory.ostinati.R
 import fr.antoinehory.ostinati.domain.model.LibraryScore
 import fr.antoinehory.ostinati.domain.model.Setlist
-import fr.antoinehory.ostinati.ui.theme.OstinatiColors
+import fr.antoinehory.ostinati.ui.theme.OstinatiTheme
 
 /**
  * Écran dédié au partage et à l'export `.ostinati` (extrait de `NearbyLobbyScreen` au Lot 6).
@@ -197,7 +197,7 @@ fun ShareScreen(
                 if (hasPeers) {
                     Surface(
                         shape = RoundedCornerShape(999.dp),
-                        color = OstinatiColors.Limetine.copy(alpha = 0.16f)
+                        color = OstinatiTheme.accent.copy(alpha = 0.16f)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -334,8 +334,8 @@ fun ShareScreen(
                                                 selectedScoreIds = emptySet()
                                             },
                                             colors = ButtonDefaults.buttonColors(
-                                                containerColor = OstinatiColors.Limetine,
-                                                contentColor = OstinatiColors.Obsidian
+                                                containerColor = OstinatiTheme.accent,
+                                                contentColor = OstinatiTheme.onAccent
                                             ),
                                             shape = RoundedCornerShape(12.dp),
                                             modifier = Modifier
@@ -449,8 +449,8 @@ fun ShareScreen(
                             Button(
                                 onClick = onExportBackupFile,
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = OstinatiColors.Limetine,
-                                    contentColor = OstinatiColors.Obsidian
+                                    containerColor = OstinatiTheme.accent,
+                                    contentColor = OstinatiTheme.onAccent
                                 ),
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
@@ -512,10 +512,10 @@ private fun ShareScoreCardItem(
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = if (isSelected) OstinatiColors.Limetine.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
+        color = if (isSelected) OstinatiTheme.accent.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             width = if (isSelected) 1.5.dp else 1.dp,
-            color = if (isSelected) OstinatiColors.Limetine else MaterialTheme.colorScheme.outline
+            color = if (isSelected) OstinatiTheme.accent else MaterialTheme.colorScheme.outline
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -588,8 +588,8 @@ private fun ShareScoreCardItem(
                         Button(
                             onClick = onP2p,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = OstinatiColors.Limetine,
-                                contentColor = OstinatiColors.Obsidian
+                                containerColor = OstinatiTheme.accent,
+                                contentColor = OstinatiTheme.onAccent
                             ),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier
@@ -685,8 +685,8 @@ private fun ShareCardItem(
                     Button(
                         onClick = onP2p,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = OstinatiColors.Limetine,
-                            contentColor = OstinatiColors.Obsidian
+                            containerColor = OstinatiTheme.accent,
+                            contentColor = OstinatiTheme.onAccent
                         ),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier

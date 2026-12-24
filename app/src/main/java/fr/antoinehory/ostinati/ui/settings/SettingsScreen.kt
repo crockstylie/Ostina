@@ -460,8 +460,8 @@ fun SettingsScreen(
                             Button(
                                 onClick = onImportSoundFontClick,
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = OstinatiColors.Limetine,
-                                    contentColor = OstinatiColors.Obsidian
+                                    containerColor = OstinatiTheme.accent,
+                                    contentColor = OstinatiTheme.onAccent
                                 ),
                                 shape = RoundedCornerShape(10.dp),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
@@ -490,11 +490,11 @@ fun SettingsScreen(
                         }
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (selected) OstinatiColors.Limetine.copy(alpha = 0.14f)
+                            color = if (selected) OstinatiTheme.accent.copy(alpha = 0.14f)
                             else MaterialTheme.colorScheme.surfaceVariant,
                             border = BorderStroke(
                                 1.dp,
-                                if (selected) OstinatiColors.Limetine else MaterialTheme.colorScheme.outline
+                                if (selected) OstinatiTheme.accent else MaterialTheme.colorScheme.outline
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -728,7 +728,7 @@ fun SettingsScreen(
                         if (backupReminderActive) {
                             Surface(
                                 shape = CircleShape,
-                                color = OstinatiColors.Limetine
+                                color = OstinatiTheme.accent
                             ) {
                                 Text(
                                     text = stringResource(R.string.settings_backup_reminder),
@@ -744,8 +744,8 @@ fun SettingsScreen(
                     Button(
                         onClick = onExportFullBackup,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = OstinatiColors.Limetine,
-                            contentColor = OstinatiColors.Obsidian
+                            containerColor = OstinatiTheme.accent,
+                            contentColor = OstinatiTheme.onAccent
                         ),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
@@ -823,7 +823,7 @@ fun SettingsScreen(
                                         ),
                                         border = BorderStroke(
                                             width = if (isSelected) 1.5.dp else 1.dp,
-                                            color = if (isSelected) OstinatiColors.Limetine else MaterialTheme.colorScheme.outlineVariant
+                                            color = if (isSelected) OstinatiTheme.accent else MaterialTheme.colorScheme.outlineVariant
                                         ),
                                         modifier = Modifier.weight(1f)
                                     ) {
@@ -846,7 +846,7 @@ fun SettingsScreen(
                                                 Icon(
                                                     imageVector = Icons.Rounded.Language,
                                                     contentDescription = code,
-                                                    tint = if (isSelected) OstinatiColors.Limetine else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    tint = if (isSelected) OstinatiTheme.accent else MaterialTheme.colorScheme.onSurfaceVariant,
                                                     modifier = Modifier.size(18.dp)
                                                 )
                                             }
@@ -854,7 +854,7 @@ fun SettingsScreen(
                                                 text = code,
                                                 style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (isSelected) OstinatiColors.Limetine else MaterialTheme.colorScheme.onSurface
+                                                color = if (isSelected) OstinatiTheme.accent else MaterialTheme.colorScheme.onSurface
                                             )
                                         }
                                     }
@@ -967,8 +967,8 @@ fun SettingsScreen(
                         onResetSettingsOnly()
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = OstinatiColors.Limetine,
-                        contentColor = OstinatiColors.Obsidian
+                        containerColor = OstinatiTheme.accent,
+                        contentColor = OstinatiTheme.onAccent
                     )
                 ) {
                     Text(stringResource(R.string.settings_reset_action))
@@ -1036,7 +1036,7 @@ private fun ThemePreviewCard(
                         .width(3.dp)
                         .height(42.dp)
                         .align(Alignment.Center)
-                        .background(OstinatiColors.Limetine)
+                        .background(OstinatiTheme.accent)
                 )
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1056,7 +1056,7 @@ private fun ThemePreviewCard(
                 modifier = Modifier
                     .size(28.dp)
                     .clip(CircleShape)
-                    .background(OstinatiColors.Limetine),
+                    .background(OstinatiTheme.accent),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -1120,8 +1120,8 @@ private fun SettingsSwitchRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = OstinatiColors.Obsidian,
-                checkedTrackColor = OstinatiColors.Limetine
+                checkedThumbColor = OstinatiTheme.onAccent,
+                checkedTrackColor = OstinatiTheme.accent
             )
         )
     }
@@ -1159,8 +1159,8 @@ private fun SettingsSliderRow(
             onValueChange = onValueChange,
             valueRange = range,
             colors = SliderDefaults.colors(
-                thumbColor = OstinatiColors.Limetine,
-                activeTrackColor = OstinatiColors.Limetine
+                thumbColor = OstinatiTheme.accent,
+                activeTrackColor = OstinatiTheme.accent
             )
         )
     }
@@ -1234,7 +1234,7 @@ private fun PedalTileButton(
                 Icon(
                     imageVector = iconFor(selected),
                     contentDescription = null,
-                    tint = OstinatiColors.Limetine,
+                    tint = OstinatiTheme.accent,
                     modifier = Modifier.size(26.dp)
                 )
                 Text(
@@ -1265,14 +1265,14 @@ private fun PedalTileButton(
                         Text(
                             text = stringResource(res),
                             fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isCurrent) OstinatiColors.Limetine else MaterialTheme.colorScheme.onSurface
+                            color = if (isCurrent) OstinatiTheme.accent else MaterialTheme.colorScheme.onSurface
                         )
                     },
                     leadingIcon = {
                         Icon(
                             imageVector = iconFor(action),
                             contentDescription = null,
-                            tint = if (isCurrent) OstinatiColors.Limetine else MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = if (isCurrent) OstinatiTheme.accent else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     },
                     onClick = {
@@ -1357,7 +1357,7 @@ private fun InstrumentPickerDialog(
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
                                 color = if (isSelected) {
-                                    OstinatiColors.Limetine.copy(alpha = 0.16f)
+                                    OstinatiTheme.accent.copy(alpha = 0.16f)
                                 } else MaterialTheme.colorScheme.surfaceVariant,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1371,7 +1371,7 @@ private fun InstrumentPickerDialog(
                                     Icon(
                                         painter = painterResource(profile.iconRes()),
                                         contentDescription = null,
-                                        tint = if (isSelected) OstinatiColors.Limetine else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        tint = if (isSelected) OstinatiTheme.accent else MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Text(
@@ -1397,8 +1397,8 @@ private fun InstrumentPickerDialog(
             Button(
                 onClick = { onSelect(customText.trim().ifEmpty { "Instrument" }) },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = OstinatiColors.Limetine,
-                    contentColor = OstinatiColors.Obsidian
+                    containerColor = OstinatiTheme.accent,
+                    contentColor = OstinatiTheme.onAccent
                 )
             ) {
                 Text(stringResource(R.string.transpose_apply))

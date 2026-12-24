@@ -417,4 +417,5 @@
     <string name="batch_options_setlist_existing">Existing setlist</string>
     <string name="settings_midi_articulations_title">Staccato &amp; articulations playback</string>
     <string name="settings_midi_articulations_sub">Shorten staccato/marcato notes and emphasize accents in MIDI audio (disable for neutral playback)</string>
+    <string name="library_samples_imported">%1$d sample score(s) imported</string>
 </resources>

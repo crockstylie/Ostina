@@ -59,7 +59,7 @@ import fr.antoinehory.ostinati.domain.music.InstrumentCatalog
 import fr.antoinehory.ostinati.domain.music.InstrumentProfile
 import fr.antoinehory.ostinati.domain.music.PitchMath
 import fr.antoinehory.ostinati.domain.music.TessituraReport
-import fr.antoinehory.ostinati.ui.theme.OstinatiColors
+import fr.antoinehory.ostinati.ui.theme.OstinatiTheme
 import kotlin.math.roundToInt
 
 /**
@@ -114,7 +114,7 @@ fun TransposeSheet(
                 TextButton(onClick = onReset) {
                     Text(
                         text = stringResource(R.string.transpose_reset),
-                        color = if (state.isActive) OstinatiColors.Limetine else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (state.isActive) OstinatiTheme.accent else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -130,8 +130,8 @@ fun TransposeSheet(
                     label = { Text(stringResource(R.string.transpose_tab_instrument)) },
                     modifier = Modifier.weight(1f),
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = OstinatiColors.Limetine,
-                        selectedLabelColor = OstinatiColors.Obsidian
+                        selectedContainerColor = OstinatiTheme.accent,
+                        selectedLabelColor = OstinatiTheme.onAccent
                     )
                 )
                 FilterChip(
@@ -140,8 +140,8 @@ fun TransposeSheet(
                     label = { Text(stringResource(R.string.transpose_tab_global)) },
                     modifier = Modifier.weight(1f),
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = OstinatiColors.Limetine,
-                        selectedLabelColor = OstinatiColors.Obsidian
+                        selectedContainerColor = OstinatiTheme.accent,
+                        selectedLabelColor = OstinatiTheme.onAccent
                     )
                 )
             }
@@ -161,7 +161,7 @@ fun TransposeSheet(
                                 onClick = { onSelectPart(track.partId) },
                                 label = { Text(track.shortName.ifBlank { track.name }, maxLines = 1) },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = OstinatiColors.Limetine.copy(alpha = 0.25f),
+                                    selectedContainerColor = OstinatiTheme.accent.copy(alpha = 0.25f),
                                     selectedLabelColor = MaterialTheme.colorScheme.onSurface
                                 )
                             )
@@ -209,8 +209,8 @@ fun TransposeSheet(
                             label = { Text(stringResource(labelRes)) },
                             modifier = Modifier.weight(1f),
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = OstinatiColors.Limetine,
-                                selectedLabelColor = OstinatiColors.Obsidian
+                                selectedContainerColor = OstinatiTheme.accent,
+                                selectedLabelColor = OstinatiTheme.onAccent
                             )
                         )
                     }
@@ -248,8 +248,8 @@ fun TransposeSheet(
                                 onClick = { onSelectTargetInstrument(fav) },
                                 label = { Text(fav.shortName) },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = OstinatiColors.Limetine,
-                                    selectedLabelColor = OstinatiColors.Obsidian
+                                    selectedContainerColor = OstinatiTheme.accent,
+                                    selectedLabelColor = OstinatiTheme.onAccent
                                 )
                             )
                         }
@@ -269,7 +269,7 @@ fun TransposeSheet(
                         val isFav = inst.id in state.favoriteInstrumentIds
                         Surface(
                             color = if (isSelected) {
-                                OstinatiColors.Limetine.copy(alpha = 0.22f)
+                                OstinatiTheme.accent.copy(alpha = 0.22f)
                             } else {
                                 MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
                             },
@@ -288,7 +288,7 @@ fun TransposeSheet(
                                 Icon(
                                     painter = painterResource(inst.iconRes()),
                                     contentDescription = null,
-                                    tint = if (isSelected) OstinatiColors.Limetine else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = if (isSelected) OstinatiTheme.accent else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
@@ -312,7 +312,7 @@ fun TransposeSheet(
                                     Icon(
                                         imageVector = if (isFav) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                                         contentDescription = null,
-                                        tint = if (isFav) OstinatiColors.Limetine else MaterialTheme.colorScheme.onSurfaceVariant
+                                        tint = if (isFav) OstinatiTheme.accent else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
@@ -358,7 +358,7 @@ fun TransposeSheet(
                             text = stringResource(R.string.transpose_semitones_value, formatSigned(state.globalSemitones)),
                             style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                             fontWeight = FontWeight.Bold,
-                            color = OstinatiColors.Limetine
+                            color = OstinatiTheme.accent
                         )
                         androidx.compose.material3.FilledTonalIconButton(
                             onClick = {
@@ -382,8 +382,8 @@ fun TransposeSheet(
                     valueRange = -12f..12f,
                     steps = 23,
                     colors = SliderDefaults.colors(
-                        thumbColor = OstinatiColors.Limetine,
-                        activeTrackColor = OstinatiColors.Limetine
+                        thumbColor = OstinatiTheme.accent,
+                        activeTrackColor = OstinatiTheme.accent
                     )
                 )
 
@@ -410,8 +410,8 @@ fun TransposeSheet(
                         label = { Text(stringResource(labelRes)) },
                         modifier = Modifier.weight(1f),
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = OstinatiColors.Limetine,
-                            selectedLabelColor = OstinatiColors.Obsidian
+                            selectedContainerColor = OstinatiTheme.accent,
+                            selectedLabelColor = OstinatiTheme.onAccent
                         )
                     )
                 }
@@ -424,8 +424,8 @@ fun TransposeSheet(
                     .fillMaxWidth()
                     .height(48.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = OstinatiColors.Limetine,
-                    contentColor = OstinatiColors.Obsidian
+                    containerColor = OstinatiTheme.accent,
+                    contentColor = OstinatiTheme.onAccent
                 )
             ) {
                 Text(
@@ -477,7 +477,7 @@ private fun TessituraGaugeCard(
     selectedOctaveShift: Int,
     onOctaveShiftChanged: (Int) -> Unit
 ) {
-    val comfortColor = OstinatiColors.Limetine
+    val comfortColor = OstinatiTheme.accent
     val tenseColor = Color(0xFFF5A623)
     val outColor = Color(0xFFE05252)
 
@@ -513,7 +513,7 @@ private fun TessituraGaugeCard(
                         Text(
                             text = stringResource(suggestRes),
                             style = MaterialTheme.typography.labelSmall,
-                            color = OstinatiColors.Limetine
+                            color = OstinatiTheme.accent
                         )
                     }
                 }

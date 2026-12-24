@@ -415,4 +415,5 @@
     <string name="batch_options_setlist_existing">Setlist existente</string>
     <string name="settings_midi_articulations_title">Reprodução de staccato e articulações</string>
     <string name="settings_midi_articulations_sub">Encurta notas staccato/marcato e realça acentos no áudio MIDI (desativar para leitura neutra)</string>
+    <string name="library_samples_imported">%1$d partitura(s) de exemplo importada(s)</string>
 </resources>

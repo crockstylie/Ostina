@@ -188,7 +188,7 @@ fun LibraryScreen(
                         fontWeight = FontWeight.Bold,
                         fontFeatureSettings = "tnum"
                     ),
-                    color = OstinatiColors.Limetine,
+                    color = OstinatiTheme.accent,
                     modifier = Modifier.weight(1f)
                 )
                 val allVisibleSelected = uiState.filteredScores.isNotEmpty() &&
@@ -221,7 +221,7 @@ fun LibraryScreen(
                     Icon(
                         painter = painterResource(R.drawable.ic_launcher_monochrome),
                         contentDescription = null,
-                        tint = OstinatiColors.Limetine,
+                        tint = OstinatiTheme.accent,
                         modifier = Modifier.size(26.dp)
                     )
                 }
@@ -378,8 +378,8 @@ fun LibraryScreen(
                 },
                 shape = CircleShape,
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = OstinatiColors.Limetine,
-                    selectedLabelColor = OstinatiColors.Obsidian
+                    selectedContainerColor = OstinatiTheme.accent,
+                    selectedLabelColor = OstinatiTheme.onAccent
                 )
             )
             FilterChip(
@@ -400,9 +400,9 @@ fun LibraryScreen(
                 },
                 shape = CircleShape,
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = OstinatiColors.Limetine,
-                    selectedLabelColor = OstinatiColors.Obsidian,
-                    selectedLeadingIconColor = OstinatiColors.Obsidian
+                    selectedContainerColor = OstinatiTheme.accent,
+                    selectedLabelColor = OstinatiTheme.onAccent,
+                    selectedLeadingIconColor = OstinatiTheme.onAccent
                 )
             )
             uiState.groupTags.forEach { tag ->
@@ -429,9 +429,9 @@ fun LibraryScreen(
                     } else null,
                     shape = CircleShape,
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = OstinatiColors.Limetine,
-                        selectedLabelColor = OstinatiColors.Obsidian,
-                        selectedTrailingIconColor = OstinatiColors.Obsidian
+                        selectedContainerColor = OstinatiTheme.accent,
+                        selectedLabelColor = OstinatiTheme.onAccent,
+                        selectedTrailingIconColor = OstinatiTheme.onAccent
                     )
                 )
             }
@@ -599,7 +599,7 @@ fun LibraryScreen(
                 ) {
                     TextButton(onClick = onBatchToggleFavorites) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(Icons.Rounded.Star, null, tint = OstinatiColors.Limetine)
+                            Icon(Icons.Rounded.Star, null, tint = OstinatiTheme.accent)
                             Text(
                                 stringResource(R.string.library_action_favorites),
                                 style = MaterialTheme.typography.labelSmall
@@ -926,7 +926,7 @@ private fun ResumeHeroCard(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, OstinatiColors.Limetine.copy(alpha = 0.45f))
+        border = BorderStroke(1.dp, OstinatiTheme.accent.copy(alpha = 0.45f))
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -940,7 +940,7 @@ private fun ResumeHeroCard(
                 Text(
                     text = stringResource(R.string.library_resume_title),
                     style = MaterialTheme.typography.labelSmall,
-                    color = OstinatiColors.Limetine,
+                    color = OstinatiTheme.accent,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
@@ -976,7 +976,7 @@ private fun ResumeHeroCard(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(OstinatiColors.Limetine),
+                        .background(OstinatiTheme.accent),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -992,7 +992,7 @@ private fun ResumeHeroCard(
                     .fillMaxWidth()
                     .height(4.dp)
                     .clip(CircleShape),
-                color = OstinatiColors.Limetine,
+                color = OstinatiTheme.accent,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant
             )
         }
@@ -1027,14 +1027,14 @@ private fun ScoreLibraryCard(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (isSelected) {
-                OstinatiColors.Limetine.copy(alpha = 0.08f)
+                OstinatiTheme.accent.copy(alpha = 0.08f)
             } else {
                 MaterialTheme.colorScheme.surface
             }
         ),
         border = BorderStroke(
             width = if (isSelected) 1.5.dp else 1.dp,
-            color = if (isSelected) OstinatiColors.Limetine else MaterialTheme.colorScheme.outline
+            color = if (isSelected) OstinatiTheme.accent else MaterialTheme.colorScheme.outline
         )
     ) {
         Column(
@@ -1049,7 +1049,7 @@ private fun ScoreLibraryCard(
                     Icon(
                         imageVector = if (isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                         contentDescription = null,
-                        tint = if (isSelected) OstinatiColors.Limetine else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (isSelected) OstinatiTheme.accent else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .padding(end = 10.dp)
                             .size(22.dp)
@@ -1090,7 +1090,7 @@ private fun ScoreLibraryCard(
                         Icon(
                             imageVector = if (score.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                             contentDescription = stringResource(R.string.library_favorite_toggle),
-                            tint = if (score.isFavorite) OstinatiColors.Limetine else MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = if (score.isFavorite) OstinatiTheme.accent else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Box {
@@ -1202,8 +1202,8 @@ private fun SmallBadge(text: String, accent: Boolean) {
     val bg: Color
     val fg: Color
     if (accent) {
-        bg = OstinatiColors.Limetine.copy(alpha = 0.16f)
-        fg = OstinatiColors.Limetine
+        bg = OstinatiTheme.accent.copy(alpha = 0.16f)
+        fg = OstinatiTheme.accent
     } else {
         bg = MaterialTheme.colorScheme.surfaceVariant
         fg = MaterialTheme.colorScheme.onSurfaceVariant

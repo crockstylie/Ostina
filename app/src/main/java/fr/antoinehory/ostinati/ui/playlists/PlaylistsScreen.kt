@@ -81,7 +81,6 @@ import fr.antoinehory.ostinati.domain.model.ScoreSummaryCalculator
 import fr.antoinehory.ostinati.domain.model.Setlist
 import fr.antoinehory.ostinati.ui.components.DestructiveConfirmDialog
 import fr.antoinehory.ostinati.ui.library.LibraryUiState
-import fr.antoinehory.ostinati.ui.theme.OstinatiColors
 import fr.antoinehory.ostinati.ui.theme.OstinatiTheme
 
 /**
@@ -129,8 +128,8 @@ fun PlaylistsScreen(
             Surface(
                 onClick = { showCreateDialog = true },
                 shape = CircleShape,
-                color = OstinatiColors.Limetine,
-                contentColor = OstinatiColors.Obsidian
+                color = OstinatiTheme.accent,
+                contentColor = OstinatiTheme.onAccent
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -169,8 +168,8 @@ fun PlaylistsScreen(
                         },
                         shape = CircleShape,
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = OstinatiColors.Limetine,
-                            selectedLabelColor = OstinatiColors.Obsidian
+                            selectedContainerColor = OstinatiTheme.accent,
+                            selectedLabelColor = OstinatiTheme.onAccent
                         )
                     )
                 }
@@ -193,7 +192,7 @@ fun PlaylistsScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
                         contentDescription = null,
-                        tint = OstinatiColors.Limetine,
+                        tint = OstinatiTheme.accent,
                         modifier = Modifier.size(48.dp)
                     )
                     Text(
@@ -461,7 +460,7 @@ private fun SetlistCard(
                             Text(
                                 text = "${idx + 1}.",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = OstinatiColors.Limetine,
+                                color = OstinatiTheme.accent,
                                 modifier = Modifier.width(18.dp)
                             )
                             Text(
@@ -490,8 +489,8 @@ private fun SetlistCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = OstinatiColors.Limetine,
-                    contentColor = OstinatiColors.Obsidian
+                    containerColor = OstinatiTheme.accent,
+                    contentColor = OstinatiTheme.onAccent
                 )
             ) {
                 Text(
@@ -536,7 +535,7 @@ private fun CreateSetlistDialog(
                     text = stringResource(R.string.batch_options_group_section),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = OstinatiColors.Limetine
+                    color = OstinatiTheme.accent
                 )
                 fr.antoinehory.ostinati.ui.components.GroupTagAutocompleteField(
                     value = groupTag,
@@ -793,7 +792,7 @@ private fun SetlistDetailSheet(
                             Text(
                                 text = "${index + 1}",
                                 style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                                color = OstinatiColors.Limetine,
+                                color = OstinatiTheme.accent,
                                 modifier = Modifier.width(24.dp)
                             )
                             Column(modifier = Modifier.weight(1f)) {
@@ -832,8 +831,8 @@ private fun SetlistDetailSheet(
                         .fillMaxWidth()
                         .height(50.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = OstinatiColors.Limetine,
-                        contentColor = OstinatiColors.Obsidian
+                        containerColor = OstinatiTheme.accent,
+                        contentColor = OstinatiTheme.onAccent
                     )
                 ) {
                     Text(

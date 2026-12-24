@@ -138,7 +138,7 @@ fun InfoScreen(
                             Icon(
                                 painter = painterResource(R.drawable.ic_launcher_monochrome),
                                 contentDescription = null,
-                                tint = OstinatiColors.Limetine,
+                                tint = OstinatiTheme.accent,
                                 modifier = Modifier.size(38.dp)
                             )
                         }

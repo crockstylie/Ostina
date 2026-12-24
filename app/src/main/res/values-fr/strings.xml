@@ -417,4 +417,5 @@
     <string name="batch_options_setlist_existing">Setlist existante</string>
     <string name="settings_midi_articulations_title">Lecture des piqués &amp; articulations</string>
     <string name="settings_midi_articulations_sub">Raccourcit les notes staccato/marcato et souligne les accents dans l\'audio MIDI (désactiver pour une lecture neutre)</string>
+    <string name="library_samples_imported">%1$d partition(s) d\'exemple importée(s)</string>
 </resources>

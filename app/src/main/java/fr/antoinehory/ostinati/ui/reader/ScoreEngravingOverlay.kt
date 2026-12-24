@@ -42,6 +42,7 @@ import fr.antoinehory.ostinati.R
 import fr.antoinehory.ostinati.domain.model.SheetThemeMode
 import fr.antoinehory.ostinati.domain.playback.ScoreLoadingStage
 import fr.antoinehory.ostinati.ui.theme.OstinatiColors
+import fr.antoinehory.ostinati.ui.theme.OstinatiTheme
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -174,7 +175,7 @@ fun ScoreEngravingOverlay(
                 )
                 LinearProgressIndicator(
                     progress = { animatedProgress },
-                    color = OstinatiColors.Limetine,
+                    color = OstinatiTheme.accent,
                     trackColor = inkColor.copy(alpha = 0.14f),
                     modifier = Modifier
                         .fillMaxWidth(0.72f)
@@ -201,6 +202,7 @@ private fun SkeletonStaffSystem(
     shimmerProgressProvider: () -> Float
 ) {
     val lineColor = inkColor.copy(alpha = 0.12f)
+    val accentColor = OstinatiTheme.accent
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -214,7 +216,7 @@ private fun SkeletonStaffSystem(
                 val shimmerBrush = Brush.linearGradient(
                     colors = listOf(
                         lineColor,
-                        OstinatiColors.Limetine.copy(alpha = 0.28f),
+                        accentColor.copy(alpha = 0.28f),
                         lineColor
                     ),
                     start = Offset(brushX - w * 0.25f, 0f),

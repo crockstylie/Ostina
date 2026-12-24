@@ -244,7 +244,9 @@ class LibraryViewModel : ViewModel() {
                 _uiState.update {
                     it.copy(
                         isImporting = false,
-                        statusMessage = if (count > 0) "$count sample score(s) imported" else null
+                        statusMessage = if (count > 0) {
+                            appContext.getString(fr.antoinehory.ostinati.R.string.library_samples_imported, count)
+                        } else null
                     )
                 }
             }.onFailure { err ->

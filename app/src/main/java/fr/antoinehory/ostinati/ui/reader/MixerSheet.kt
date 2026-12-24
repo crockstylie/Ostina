@@ -84,7 +84,6 @@ import fr.antoinehory.ostinati.domain.music.GmInstrumentCatalog
 import fr.antoinehory.ostinati.ui.components.resolveIconRes
 import fr.antoinehory.ostinati.ui.components.resolveIconResForGmProgram
 import fr.antoinehory.ostinati.ui.components.DestructiveConfirmDialog
-import fr.antoinehory.ostinati.ui.theme.OstinatiColors
 import fr.antoinehory.ostinati.ui.theme.OstinatiTheme
 import java.util.Locale
 import kotlin.math.abs
@@ -430,7 +429,7 @@ fun MixerSheet(
                                         painter = painterResource(effectiveIconRes),
                                         contentDescription = null,
                                         tint = when {
-                                            hasOverride || isFocused || isSoloed -> OstinatiColors.Limetine
+                                            hasOverride || isFocused || isSoloed -> OstinatiTheme.accent
                                             state.muted -> MaterialTheme.colorScheme.error
                                             isVisible -> MaterialTheme.colorScheme.onSurface
                                             else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
@@ -456,7 +455,7 @@ fun MixerSheet(
                                         Text(
                                             text = "→ ${GmInstrumentCatalog.nameFor(prog)} (#$prog)",
                                             style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                            color = OstinatiColors.Limetine,
+                                            color = OstinatiTheme.accent,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -482,7 +481,7 @@ fun MixerSheet(
                                         style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                         color = when {
                                             state.muted -> MaterialTheme.colorScheme.error
-                                            isFocused || isSoloed -> OstinatiColors.Limetine
+                                            isFocused || isSoloed -> OstinatiTheme.accent
                                             else -> MaterialTheme.colorScheme.onSurfaceVariant
                                         },
                                         maxLines = 1,
@@ -680,7 +679,7 @@ fun MixerSheet(
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(
                         width = if (isActive) 1.5.dp else 1.dp,
-                        color = if (isActive) OstinatiColors.Limetine else MaterialTheme.colorScheme.outlineVariant
+                        color = if (isActive) OstinatiTheme.accent else MaterialTheme.colorScheme.outlineVariant
                     ),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -695,7 +694,7 @@ fun MixerSheet(
                         Icon(
                             imageVector = Icons.Rounded.CheckCircle,
                             contentDescription = null,
-                            tint = if (isActive) OstinatiColors.Limetine else MaterialTheme.colorScheme.outline
+                            tint = if (isActive) OstinatiTheme.accent else MaterialTheme.colorScheme.outline
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -841,8 +840,8 @@ private fun TrackSettingsDialog(
                         onValueChange = onSliderChanged,
                         valueRange = 0f..1f,
                         colors = SliderDefaults.colors(
-                            thumbColor = OstinatiColors.Limetine,
-                            activeTrackColor = OstinatiColors.Limetine
+                            thumbColor = OstinatiTheme.accent,
+                            activeTrackColor = OstinatiTheme.accent
                         )
                     )
                 }
@@ -870,8 +869,8 @@ private fun TrackSettingsDialog(
                         onValueChange = onPanChanged,
                         valueRange = -1f..1f,
                         colors = SliderDefaults.colors(
-                            thumbColor = OstinatiColors.Limetine,
-                            activeTrackColor = OstinatiColors.Limetine
+                            thumbColor = OstinatiTheme.accent,
+                            activeTrackColor = OstinatiTheme.accent
                         )
                     )
                 }
@@ -894,7 +893,7 @@ private fun TrackSettingsDialog(
                                 text = "${GmInstrumentCatalog.nameFor(effectiveProgram)} (#$effectiveProgram)" +
                                     if (state.midiProgramOverride != null) " • modifié" else " • original",
                                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                color = if (state.midiProgramOverride != null) OstinatiColors.Limetine else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (state.midiProgramOverride != null) OstinatiTheme.accent else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         if (state.midiProgramOverride != null) {
@@ -995,7 +994,7 @@ private fun TrackSettingsDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.close), color = OstinatiColors.Limetine)
+                Text(stringResource(R.string.close), color = OstinatiTheme.accent)
             }
         }
     )

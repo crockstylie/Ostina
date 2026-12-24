@@ -415,4 +415,5 @@
     <string name="batch_options_setlist_existing">Setlist existente</string>
     <string name="settings_midi_articulations_title">Reproducción de picados y articulaciones</string>
     <string name="settings_midi_articulations_sub">Acorta las notas staccato/marcato y resalta los acentos en el audio MIDI (desactivar para lectura neutra)</string>
+    <string name="library_samples_imported">%1$d partitura(s) de ejemplo importada(s)</string>
 </resources>

@@ -669,8 +669,8 @@ fun ScoreReaderScreen(
                         Button(
                             onClick = onImportClick,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = OstinatiColors.Limetine,
-                                contentColor = OstinatiColors.Obsidian
+                                containerColor = OstinatiTheme.accent,
+                                contentColor = OstinatiTheme.onAccent
                             )
                         ) {
                             Icon(
@@ -741,8 +741,8 @@ fun ScoreReaderScreen(
                                     Button(
                                         onClick = { onSetAllTracksVisible(true) },
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = OstinatiColors.Limetine,
-                                            contentColor = OstinatiColors.Obsidian
+                                            containerColor = OstinatiTheme.accent,
+                                            contentColor = OstinatiTheme.onAccent
                                         )
                                     ) {
                                         Icon(
@@ -835,7 +835,7 @@ fun ScoreReaderScreen(
                                         onClick = { onOpenSetlistIndex(idx) },
                                         shape = RoundedCornerShape(10.dp),
                                         color = if (isCurrent) {
-                                            OstinatiColors.Limetine.copy(alpha = 0.16f)
+                                            OstinatiTheme.accent.copy(alpha = 0.16f)
                                         } else {
                                             Color.Transparent
                                         }
@@ -843,7 +843,7 @@ fun ScoreReaderScreen(
                                         Text(
                                             text = "${idx + 1}. ${s.title}",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = if (isCurrent) OstinatiColors.Limetine else MaterialTheme.colorScheme.onSurface,
+                                            color = if (isCurrent) OstinatiTheme.accent else MaterialTheme.colorScheme.onSurface,
                                             fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
@@ -1032,7 +1032,7 @@ fun ScoreReaderScreen(
                     Text(
                         text = stringResource(R.string.reader_eco_dimmed),
                         style = MaterialTheme.typography.labelLarge,
-                        color = OstinatiColors.Limetine,
+                        color = OstinatiTheme.accent,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
                     )
                 }

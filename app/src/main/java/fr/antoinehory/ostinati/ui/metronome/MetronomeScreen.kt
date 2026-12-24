@@ -75,6 +75,7 @@ import fr.antoinehory.ostinati.domain.playback.MetronomeSoundCatalog
 import fr.antoinehory.ostinati.domain.playback.ScoreAudioEngine
 import fr.antoinehory.ostinati.domain.playback.TapTempoCalculator
 import fr.antoinehory.ostinati.ui.theme.OstinatiColors
+import fr.antoinehory.ostinati.ui.theme.OstinatiTheme
 import kotlin.math.roundToInt
 
 private val TIME_SIGNATURES = listOf(
@@ -230,7 +231,7 @@ fun MetronomeScreen(
                 Icon(
                     imageVector = Icons.Rounded.Bluetooth,
                     contentDescription = stringResource(R.string.metronome_latency_title),
-                    tint = if (audioSyncOffsetMs != 0) OstinatiColors.Limetine else MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = if (audioSyncOffsetMs != 0) OstinatiTheme.accent else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -248,10 +249,10 @@ fun MetronomeScreen(
                 val isCurrent = isRunning && activeBeat == idx
                 val dotColor by animateColorAsState(
                     targetValue = when {
-                        isCurrent && mode == 2 -> OstinatiColors.Limetine
-                        isCurrent && mode == 1 -> OstinatiColors.Limetine.copy(alpha = 0.72f)
+                        isCurrent && mode == 2 -> OstinatiTheme.accent
+                        isCurrent && mode == 1 -> OstinatiTheme.accent.copy(alpha = 0.72f)
                         mode == 0 -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-                        mode == 2 -> OstinatiColors.Limetine.copy(alpha = 0.28f)
+                        mode == 2 -> OstinatiTheme.accent.copy(alpha = 0.28f)
                         else -> MaterialTheme.colorScheme.surfaceVariant
                     },
                     label = "beatDot_$idx"
@@ -293,7 +294,7 @@ fun MetronomeScreen(
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(
                 width = if (isRunning && activeBeat == 0) 2.5.dp else 1.dp,
-                color = if (isRunning && activeBeat == 0) OstinatiColors.Limetine else MaterialTheme.colorScheme.outlineVariant
+                color = if (isRunning && activeBeat == 0) OstinatiTheme.accent else MaterialTheme.colorScheme.outlineVariant
             ),
             modifier = Modifier
                 .size(188.dp)
@@ -311,7 +312,7 @@ fun MetronomeScreen(
                         fontFeatureSettings = "tnum"
                     ),
                     fontWeight = FontWeight.ExtraBold,
-                    color = if (isRunning) OstinatiColors.Limetine else MaterialTheme.colorScheme.onSurface
+                    color = if (isRunning) OstinatiTheme.accent else MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = "BPM",
@@ -372,8 +373,8 @@ fun MetronomeScreen(
                 }
             },
             shape = CircleShape,
-            color = OstinatiColors.Limetine,
-            contentColor = OstinatiColors.Obsidian,
+            color = OstinatiTheme.accent,
+            contentColor = OstinatiTheme.onAccent,
             modifier = Modifier.size(72.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -407,8 +408,8 @@ fun MetronomeScreen(
                 valueRange = 0f..1f,
                 modifier = Modifier.weight(1f),
                 colors = SliderDefaults.colors(
-                    thumbColor = OstinatiColors.Limetine,
-                    activeTrackColor = OstinatiColors.Limetine
+                    thumbColor = OstinatiTheme.accent,
+                    activeTrackColor = OstinatiTheme.accent
                 )
             )
             Text(
@@ -451,8 +452,8 @@ fun MetronomeScreen(
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = OstinatiColors.Limetine,
-                            selectedLabelColor = OstinatiColors.Obsidian
+                            selectedContainerColor = OstinatiTheme.accent,
+                            selectedLabelColor = OstinatiTheme.onAccent
                         )
                     )
                 }
@@ -473,8 +474,8 @@ fun MetronomeScreen(
                         onClick = { subdivision = div },
                         label = { Text(glyph, style = MaterialTheme.typography.titleMedium) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = OstinatiColors.Limetine,
-                            selectedLabelColor = OstinatiColors.Obsidian
+                            selectedContainerColor = OstinatiTheme.accent,
+                            selectedLabelColor = OstinatiTheme.onAccent
                         )
                     )
                 }
@@ -543,7 +544,7 @@ fun MetronomeScreen(
                         text = if (presets[currentStep] == 0) "0 ms" else "${presets[currentStep]} ms",
                         style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.Bold,
-                        color = OstinatiColors.Limetine,
+                        color = OstinatiTheme.accent,
                         modifier = Modifier.align(Alignment.CenterHorizontally)
                     )
                     Slider(
@@ -555,8 +556,8 @@ fun MetronomeScreen(
                         valueRange = 0f..3f,
                         steps = 2,
                         colors = SliderDefaults.colors(
-                            thumbColor = OstinatiColors.Limetine,
-                            activeTrackColor = OstinatiColors.Limetine,
+                            thumbColor = OstinatiTheme.accent,
+                            activeTrackColor = OstinatiTheme.accent,
                             inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
                         )
                     )
@@ -569,7 +570,7 @@ fun MetronomeScreen(
                                 text = if (value == 0) "0" else "$value",
                                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                 fontWeight = if (idx == currentStep) FontWeight.Bold else FontWeight.Normal,
-                                color = if (idx == currentStep) OstinatiColors.Limetine else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (idx == currentStep) OstinatiTheme.accent else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -577,7 +578,7 @@ fun MetronomeScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showLatencyDialog = false }) {
-                    Text(text = stringResource(R.string.close), color = OstinatiColors.Limetine)
+                    Text(text = stringResource(R.string.close), color = OstinatiTheme.accent)
                 }
             }
         )
@@ -624,9 +625,9 @@ fun MetronomeScreen(
                             }
                         },
                         shape = RoundedCornerShape(10.dp),
-                        color = if (isSelected) OstinatiColors.Limetine.copy(alpha = 0.16f)
+                        color = if (isSelected) OstinatiTheme.accent.copy(alpha = 0.16f)
                         else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                        border = if (isSelected) BorderStroke(1.dp, OstinatiColors.Limetine) else null,
+                        border = if (isSelected) BorderStroke(1.dp, OstinatiTheme.accent) else null,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -640,7 +641,7 @@ fun MetronomeScreen(
                                 text = opt.label,
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isSelected) OstinatiColors.Limetine else MaterialTheme.colorScheme.onSurface
+                                color = if (isSelected) OstinatiTheme.accent else MaterialTheme.colorScheme.onSurface
                             )
                             if (opt.isSoundFontDrum) {
                                 Surface(
@@ -712,12 +713,12 @@ private fun SoundPickerCard(
                 if (soundKey in 35..81) {
                     Surface(
                         shape = RoundedCornerShape(4.dp),
-                        color = OstinatiColors.Limetine.copy(alpha = 0.16f)
+                        color = OstinatiTheme.accent.copy(alpha = 0.16f)
                     ) {
                         Text(
                             text = "SF2",
                             style = MaterialTheme.typography.labelSmall,
-                            color = OstinatiColors.Limetine,
+                            color = OstinatiTheme.accent,
                             modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                         )
                     }

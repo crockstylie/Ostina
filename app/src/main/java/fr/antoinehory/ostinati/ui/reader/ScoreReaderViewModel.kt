@@ -14,6 +14,7 @@ import fr.antoinehory.ostinati.data.storage.SoundFontValidationError
 import fr.antoinehory.ostinati.domain.mixer.FocusModeState
 import fr.antoinehory.ostinati.domain.mixer.MixerGainCalculator
 import fr.antoinehory.ostinati.domain.mixer.TrackMixerState
+import fr.antoinehory.ostinati.domain.mixer.activeTrackIndices
 import fr.antoinehory.ostinati.domain.model.ImportWarning
 import fr.antoinehory.ostinati.domain.model.LibraryScore
 import fr.antoinehory.ostinati.domain.model.LoopRange
@@ -44,6 +45,7 @@ import fr.antoinehory.ostinati.domain.parser.ScoreArchiveExtractor
 import fr.antoinehory.ostinati.domain.parser.XmlTextDecoder
 import fr.antoinehory.ostinati.domain.playback.LoopController
 import fr.antoinehory.ostinati.domain.playback.LoopState
+import fr.antoinehory.ostinati.domain.playback.MidiExpressionProcessor
 import fr.antoinehory.ostinati.domain.playback.PlaybackStatus
 import fr.antoinehory.ostinati.domain.playback.ScoreAudioEngine
 import fr.antoinehory.ostinati.domain.playback.ScoreLoadingStage
@@ -136,7 +138,9 @@ data class ScoreReaderUiState(
     val defaultStaffLabelsMode: StaffLabelsMode = StaffLabelsMode.ALL_SYSTEMS,
     val staffLabelsModeOverride: StaffLabelsMode? = null,
     val quickMixerTrackIndex: Int? = null,
-    val accentColorArgb: Int = AccentContrast.DEFAULT_LIMETINE_ARGB
+    val accentColorArgb: Int = AccentContrast.DEFAULT_LIMETINE_ARGB,
+    // Lot 10.3 : expression MIDI (articulations / notes piquées)
+    val midiArticulationsEnabled: Boolean = true
 ) {
     val effectiveStaffLabelsMode: StaffLabelsMode
         get() = staffLabelsModeOverride ?: defaultStaffLabelsMode
@@ -214,15 +218,26 @@ class ScoreReaderViewModel(
                 if (audioTracks.isEmpty()) return@collect
 
                 val resolvedTracks = MixerGainCalculator.resolveMixerTracks(doc.tracks, audioTracks)
+                Log.i(
+                    "OstinatiTrackSyncDiag",
+                    "docTracks=${doc.tracks.size} resolvedTracks=${resolvedTracks.size} audioTracks=${audioTracks.size}"
+                )
                 val previousByIndex = currentState.trackMixerStates.associateBy { it.trackIndex }
                 val alignedMixerStates = resolvedTracks.mapIndexed { idx, _ ->
                     previousByIndex[idx]?.copy(trackIndex = idx)
                         ?: TrackMixerState(trackIndex = idx, slider01 = 1.0f, muted = false, pan = 0.0f)
                 }
+                val validIndices = alignedMixerStates.indices.toSet()
                 val safeFocusMode = when (val fm = currentState.focusMode) {
                     FocusModeState.None -> FocusModeState.None
-                    is FocusModeState.Focus -> if (fm.trackIndex in alignedMixerStates.indices) fm else FocusModeState.None
-                    is FocusModeState.Solo -> if (fm.trackIndex in alignedMixerStates.indices) fm else FocusModeState.None
+                    is FocusModeState.Focus -> {
+                        val kept = fm.trackIndices.intersect(validIndices)
+                        if (kept.isEmpty()) FocusModeState.None else fm.copy(trackIndices = kept)
+                    }
+                    is FocusModeState.Solo -> {
+                        val kept = fm.trackIndices.intersect(validIndices)
+                        if (kept.isEmpty()) FocusModeState.None else fm.copy(trackIndices = kept)
+                    }
                 }
                 _uiState.update {
                     it.copy(
@@ -231,7 +246,7 @@ class ScoreReaderViewModel(
                         focusMode = safeFocusMode
                     )
                 }
-                pushMixerToAudio(alignedMixerStates, safeFocusMode)
+                pushMixerToAudio(alignedMixerStates, safeFocusMode, resolvedTracks)
             }
         }
     }
@@ -430,11 +445,17 @@ class ScoreReaderViewModel(
             savedByIdx[idx]?.copy(trackIndex = idx)
                 ?: TrackMixerState(trackIndex = idx, slider01 = 1.0f, muted = false, pan = 0.0f)
         }
+        val savedFocusIndices = preset.focusTrackIndices
+            .ifEmpty { preset.focusTrackIndex?.let(::listOf).orEmpty() }
+            .filter { it in initialTracks.indices }
+            .toSet()
         val focusMode = when (preset.focusModeType) {
-            "FOCUS" -> preset.focusTrackIndex?.takeIf { it in initialTracks.indices }
-                ?.let { FocusModeState.Focus(it, preset.focusDuckDb) } ?: FocusModeState.None
-            "SOLO" -> preset.focusTrackIndex?.takeIf { it in initialTracks.indices }
-                ?.let { FocusModeState.Solo(it) } ?: FocusModeState.None
+            "FOCUS" -> if (savedFocusIndices.isNotEmpty()) {
+                FocusModeState.Focus(savedFocusIndices, preset.focusDuckDb)
+            } else FocusModeState.None
+            "SOLO" -> if (savedFocusIndices.isNotEmpty()) {
+                FocusModeState.Solo(savedFocusIndices)
+            } else FocusModeState.None
             else -> FocusModeState.None
         }
         val safeHidden = preset.hiddenTrackIndices.filter { it in initialTracks.indices }.toSet()
@@ -602,6 +623,28 @@ class ScoreReaderViewModel(
         viewportEngine.setTheme(_uiState.value.sheetTheme, opaque)
     }
 
+    fun setMidiArticulationsEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(midiArticulationsEnabled = enabled) }
+    }
+
+    /**
+     * Post-traitement MIDI pur Kotlin (Lot 10.3) appliqué au flux généré par Verovio avant
+     * chargement dans `TsfNativeAudioEngine`. Ne décale jamais les `NOTE_ON` des notes principales.
+     */
+    fun postProcessMidi(rawMidi: ByteArray): ByteArray {
+        val state = _uiState.value
+        val doc = state.scoreDocument ?: return rawMidi
+        return MidiExpressionProcessor.process(
+            midiBytes = rawMidi,
+            document = doc,
+            options = MidiExpressionProcessor.Options(
+                articulationsEnabled = state.midiArticulationsEnabled,
+                ornamentsEnabled = true,
+                tempoRatio = state.tempoRatio
+            )
+        )
+    }
+
     fun onTrackHeaderLongPressed(visibleStaffIndex: Int) {
         if (_uiState.value.isTouchLocked) return
         val tracks = _uiState.value.tracks
@@ -636,13 +679,9 @@ class ScoreReaderViewModel(
     fun setAutoHideOtherTracksOnFocus(enabled: Boolean) {
         _uiState.update { it.copy(autoHideOtherTracksOnFocus = enabled) }
         if (enabled) {
-            val focusedIdx = when (val fm = _uiState.value.focusMode) {
-                is FocusModeState.Focus -> fm.trackIndex
-                is FocusModeState.Solo -> fm.trackIndex
-                FocusModeState.None -> null
-            }
-            if (focusedIdx != null) {
-                applyFocusVoiceOnlyVisibility(focusedIdx)
+            val activeSet = _uiState.value.focusMode.activeTrackIndices()
+            if (activeSet.isNotEmpty()) {
+                applyFocusVoiceOnlyVisibility(activeSet)
             }
         }
         schedulePresetSave()
@@ -654,35 +693,34 @@ class ScoreReaderViewModel(
             _uiState.update { it.copy(hiddenTrackIndices = emptySet()) }
             applySelectivePartFilter(emptySet())
         } else {
-            val focusedIdx = when (val fm = _uiState.value.focusMode) {
-                is FocusModeState.Focus -> fm.trackIndex
-                is FocusModeState.Solo -> fm.trackIndex
-                FocusModeState.None -> null
-            } ?: return
-            applyFocusVoiceOnlyVisibility(focusedIdx)
+            val activeSet = _uiState.value.focusMode.activeTrackIndices()
+            if (activeSet.isEmpty()) return
+            applyFocusVoiceOnlyVisibility(activeSet)
         }
         schedulePresetSave()
     }
 
-    private fun applyFocusVoiceOnlyVisibility(focusedTrackIndex: Int) {
+    private fun applyFocusVoiceOnlyVisibility(activeTrackIndices: Set<Int>) {
         val tracks = _uiState.value.tracks
-        if (tracks.size <= 1 || focusedTrackIndex !in tracks.indices) return
-        val hidden = tracks.indices.filter { it != focusedTrackIndex }.toSet()
+        val valid = activeTrackIndices.intersect(tracks.indices.toSet())
+        if (tracks.size <= 1 || valid.isEmpty()) return
+        val hidden = tracks.indices.filter { it !in valid }.toSet()
         _uiState.update { it.copy(hiddenTrackIndices = hidden) }
         applySelectivePartFilter(hidden)
     }
 
     private fun buildCurrentPreset(): PracticePreset {
         val s = _uiState.value
-        val (focusType, focusIdx) = when (val fm = s.focusMode) {
-            is FocusModeState.Focus -> "FOCUS" to fm.trackIndex
-            is FocusModeState.Solo -> "SOLO" to fm.trackIndex
-            FocusModeState.None -> "NONE" to null
+        val (focusType, focusIndices) = when (val fm = s.focusMode) {
+            is FocusModeState.Focus -> "FOCUS" to fm.trackIndices.sorted()
+            is FocusModeState.Solo -> "SOLO" to fm.trackIndices.sorted()
+            FocusModeState.None -> "NONE" to emptyList()
         }
         return PracticePreset(
             trackMixerStates = s.trackMixerStates,
             focusModeType = focusType,
-            focusTrackIndex = focusIdx,
+            focusTrackIndex = focusIndices.firstOrNull(),
+            focusTrackIndices = focusIndices,
             focusDuckDb = s.focusDuckDb,
             autoHideOtherTracksOnFocus = s.autoHideOtherTracksOnFocus,
             hiddenTrackIndices = s.hiddenTrackIndices,
@@ -1015,7 +1053,7 @@ class ScoreReaderViewModel(
         pushMixerToAudio(updated, _uiState.value.focusMode)
     }
 
-    /** Cycle tactile 1 clic sur le bouton Focus Limetine : `Focus → Solo → Normal`. */
+    /** Multi-Focus additif (Lot 10.5) : ajoute/retire la piste du set Focus en conservant son fader relatif. */
     fun onTrackFocusTapped(trackIndex: Int) {
         val nextFocus = MixerGainCalculator.nextFocusState(
             current = _uiState.value.focusMode,
@@ -1025,45 +1063,55 @@ class ScoreReaderViewModel(
         _uiState.update { it.copy(focusMode = nextFocus) }
         pushMixerToAudio(_uiState.value.trackMixerStates, nextFocus)
         if (_uiState.value.autoHideOtherTracksOnFocus) {
-            when (nextFocus) {
-                is FocusModeState.Focus -> applyFocusVoiceOnlyVisibility(nextFocus.trackIndex)
-                is FocusModeState.Solo -> applyFocusVoiceOnlyVisibility(nextFocus.trackIndex)
-                FocusModeState.None -> {
-                    _uiState.update { it.copy(hiddenTrackIndices = emptySet()) }
-                    applySelectivePartFilter(emptySet())
-                }
+            val activeSet = nextFocus.activeTrackIndices()
+            if (activeSet.isEmpty()) {
+                _uiState.update { it.copy(hiddenTrackIndices = emptySet()) }
+                applySelectivePartFilter(emptySet())
+            } else {
+                applyFocusVoiceOnlyVisibility(activeSet)
             }
         }
         schedulePresetSave()
     }
 
     /**
-     * Solo mécanique :
-     * - Activer Solo sur une piste mute mécaniquement toutes les autres pistes (et démute celle-ci).
-     * - Recliquer sur Solo quitte le mode Solo et démute mécaniquement toutes les pistes.
+     * Multi-Solo additif & orthogonal au Mute (standard DAW / MuseScore — Lot 10.5) :
+     * n'écrase jamais `TrackMixerState.muted`. Désactiver tous les `S` restaure exactement
+     * les mutes manuels précédents.
      */
     fun onTrackSoloToggled(trackIndex: Int) {
-        val currentFocus = _uiState.value.focusMode
-        val isAlreadySoloed = currentFocus is FocusModeState.Solo && currentFocus.trackIndex == trackIndex
-        val nextFocus = if (isAlreadySoloed) {
-            FocusModeState.None
-        } else {
-            FocusModeState.Solo(trackIndex)
-        }
-        val updatedStates = _uiState.value.trackMixerStates.map { st ->
-            if (isAlreadySoloed) {
-                st.copy(muted = false)
+        val nextFocus = MixerGainCalculator.toggleSoloState(_uiState.value.focusMode, trackIndex)
+        _uiState.update { it.copy(focusMode = nextFocus) }
+        pushMixerToAudio(_uiState.value.trackMixerStates, nextFocus)
+        if (_uiState.value.autoHideOtherTracksOnFocus) {
+            val activeSet = nextFocus.activeTrackIndices()
+            if (activeSet.isEmpty()) {
+                _uiState.update { it.copy(hiddenTrackIndices = emptySet()) }
+                applySelectivePartFilter(emptySet())
             } else {
-                st.copy(muted = st.trackIndex != trackIndex)
+                applyFocusVoiceOnlyVisibility(activeSet)
             }
         }
-        _uiState.update {
-            it.copy(
-                focusMode = nextFocus,
-                trackMixerStates = updatedStates
-            )
+        schedulePresetSave()
+    }
+
+    /** Efface d'un seul tap tout Multi-Focus ou Multi-Solo actif. */
+    fun clearFocusOrSolo() {
+        _uiState.update { it.copy(focusMode = FocusModeState.None) }
+        pushMixerToAudio(_uiState.value.trackMixerStates, FocusModeState.None)
+        if (_uiState.value.autoHideOtherTracksOnFocus) {
+            _uiState.update { it.copy(hiddenTrackIndices = emptySet()) }
+            applySelectivePartFilter(emptySet())
         }
-        pushMixerToAudio(updatedStates, nextFocus)
+        schedulePresetSave()
+    }
+
+    /** Mute ou démute simultanément toutes les pistes sans toucher au Focus/Solo. */
+    fun setAllTracksMuted(muted: Boolean) {
+        val updated = _uiState.value.trackMixerStates.map { it.copy(muted = muted) }
+        _uiState.update { it.copy(trackMixerStates = updated) }
+        pushMixerToAudio(updated, _uiState.value.focusMode)
+        schedulePresetSave()
     }
 
     fun setFocusDuckDb(duckDb: Float) {
@@ -1280,9 +1328,18 @@ class ScoreReaderViewModel(
         savePresetNow()
     }
 
-    private fun pushMixerToAudio(tracks: List<TrackMixerState>, focus: FocusModeState) {
-        val effective = MixerGainCalculator.computeEffectiveGains(tracks, focus)
-        audioEngine.applyTrackGains(effective)
+    private fun pushMixerToAudio(
+        tracks: List<TrackMixerState>,
+        focus: FocusModeState,
+        resolvedTracks: List<ScoreTrackInfo> = _uiState.value.tracks
+    ) {
+        val visualCommands = MixerGainCalculator.computeEffectiveGains(tracks, focus)
+        val audioCommands = if (resolvedTracks.any { it.audioTrackIndex != null }) {
+            MixerGainCalculator.remapCommandsToAudioTracks(resolvedTracks, visualCommands)
+        } else {
+            visualCommands
+        }
+        audioEngine.applyTrackGains(audioCommands)
     }
 
     // -------------------------------------------------------------------------

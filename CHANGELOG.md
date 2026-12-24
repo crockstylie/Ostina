@@ -5,6 +5,18 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [1.4.0] - Lot 10 (Alignement Pistes/UTF-8, Liaisons & Expression MIDI, Multi-Focus/Multi-Solo DAW, Percussions, Import Unifié & Finitions UX/UI)
+- **Alignement strict pistes ↔ SVG ↔ audio & UTF-8 (10.1)** : `smf_track_parser.h` conserve les `MTrk t >= 1` sans notes (portant un nom ou `PROGRAM_CHANGE`) et les séquences UTF-8 valides ; `ScoreDocument.tracks` reste la source de vérité immuable avec `audioTrackIndex: Int?` explicite et remapping dans `pushMixerToAudio` (+ télémétrie `OstinatiTrackSyncDiag`).
+- **Fiabilisation des liaisons MuseScore & cache v5 (10.2)** : nouvelle passe `MuseScoreParser.sanitizeTies()` par partie et par voix supprimant uniquement les `tieStart`/`tieStop` non contigus ou orphelins (liaisons enharmoniques MIDI identiques préservées, zéro note perdue) et invalidation cache `cache_v5_`.
+- **Expression MIDI pur Kotlin (10.3)** : nouveau `MidiExpressionProcessor` conservant strictement les `NOTE_ON` des notes principales et la durée totale (`timemap` bit-exacte) : `staccato`, `staccatissimo`, `accent`, `strong-accent`, `tenuto` (actif par défaut, bascule ON/OFF dans `SettingsScreen`) et ornements brefs de cornemuse (`grace32`/`grace16`/`acciaccatura`) calés avant le temps à `~30 ms` compensés face au tempo.
+- **Détection & icônes complètes des percussions (10.4)** : ajout de `instrumentSoundId` (`<instrumentId>` / `<instrument-sound>`) et extension d'`InstrumentIconHelper` (`drum.*`, `pitched-percussion.*`, GM `8..15`, `47`, `108`, `112..119`, roto-toms, marimba, etc.).
+- **Multi-Focus & Multi-Solo DAW (10.5)** : `FocusModeState` évolue vers `Set<Int>` additif (faders relatifs conservés, fond compensé $1/\sqrt{N}$, Multi-Solo orthogonal au Mute), rétro-compatibilité `PracticePresetCodec` (`focusTrackIndices` + legacy `focusTrackIndex`), puce effaçable `Focus (K) ×` / `Solo (K) ×` et boutons `Tout muter / Tout démuter`.
+- **Import unifié Bibliothèque (10.6)** : suppression du court-circuit 1 fichier et de l'ouverture auto depuis la Bibliothèque (`Intent.ACTION_VIEW` externe inchangé) ; `BatchImportOptionsDialog` propose systématiquement le groupe prédictif et le choix Setlist existante ou nouvelle.
+- **Saisie prédictive & finitions UX/UI (10.7)** : nouveau `GroupTagAutocompleteField` déployé dans toutes les modales de groupe, migration `OstinatiColors.Limetine` dans `MixerSheet`/`TrackQuickMixerSheet`/`BatchImportDialogs`/`PlaylistsScreen`, `DestructiveConfirmDialog` pour la suppression par lot et modernisation de `TrackQuickMixerSheet`.
+- **Version `1.4.0` (`versionCode = 5`)** : traductions 5 langues, `Lot10FeaturesTest` + `MidiExpressionProcessorTest` (129/129 tests verts incluant tests conditionnels locaux `test_sample_scores/`), assets Play Store régénérés et build Release R8 global aligné 16 Ko.
+
+---
+
 ## [1.3.0] - Lot 9 Clôturé (Fiabilité Verovio/Grands Conducteurs, Tactile, Accent Personnalisable, Métadonnées/Stats & Ergonomie Pupitre)
 - **Fiabilité changement de partition & perf zoom/rotation (9.1)** : annulation `openScoreJob`, `resetForLoading()`, appel atomique `renderMusicXml(..., gen, displayB64)` anti-courses, `toolkit.redoLayout({ resetCache: false })`, cache `measurePageMap` (`O(M)`), rendu différé `N+1` et debounce `resize` à `260 ms` avec `ScoreEngravingOverlay`.
 - **Tap-to-Seek complet & actif en pause (9.2)** : hit-test géométrique délégué sur `#score-root` (y compris zones blanches) et `syncCursorToTime(timeMs, autoScroll = false)` actif en pause / `READY` / `ENDED`.

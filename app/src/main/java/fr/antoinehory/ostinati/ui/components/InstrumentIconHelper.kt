@@ -56,21 +56,24 @@ fun InstrumentProfile.iconRes(): Int = when (id) {
 
 /**
  * Résout l'icône individuelle correspondant à une piste de partition [ScoreTrackInfo],
- * en gérant explicitement les percussions puis l'auto-détection [InstrumentCatalog].
+ * en gérant explicitement les percussions (`isPercussion`, `instrumentSoundId`, programmes GM
+ * `8..15`, `47`, `108`, `112..119`, et lexique étendu) puis l'auto-détection [InstrumentCatalog].
  */
 @DrawableRes
 fun ScoreTrackInfo.resolveIconRes(): Int {
+    val soundId = instrumentSoundId?.lowercase().orEmpty()
     val lowerName = name.lowercase()
+    val isGmPercProgram = midiProgram in 8..15 ||
+        midiProgram == 47 ||
+        midiProgram == 108 ||
+        midiProgram in 112..119
     if (isPercussion ||
-        lowerName.contains("drum") ||
-        lowerName.contains("perc") ||
-        lowerName.contains("batterie") ||
-        lowerName.contains("caisse") ||
-        lowerName.contains("snare") ||
-        lowerName.contains("timb") ||
-        lowerName.contains("timpani") ||
-        lowerName.contains("cymbal") ||
-        lowerName.contains("tambour")
+        isGmPercProgram ||
+        soundId.startsWith("drum.") ||
+        soundId.startsWith("pitched-percussion.") ||
+        soundId.startsWith("metal.") ||
+        soundId.startsWith("wood.") ||
+        isPercussionName(lowerName)
     ) {
         return R.drawable.ic_inst_percussion
     }
@@ -88,6 +91,18 @@ fun ScoreTrackInfo.resolveIconRes(): Int {
         midiProgram = midiProgram
     ).iconRes()
 }
+
+private fun isPercussionName(lowerName: String): Boolean = PERCUSSION_KEYWORDS.any { lowerName.contains(it) }
+
+private val PERCUSSION_KEYWORDS = listOf(
+    "drum", "perc", "batterie", "caisse", "snare", "timb", "timpani", "timbale",
+    "cymbal", "cymbale", "tambour", "roto", "rototom", "tom-tom", "floor tom", "rack tom",
+    "toms", "bongo", "conga", "djembe", "djembé", "cajon", "cajón", "darbuka", "tabla",
+    "bodhran", "surdo", "agogo", "agogô", "marimba", "xylo", "vibra", "glock", "celesta",
+    "célesta", "kalimba", "balafon", "steel drum", "gong", "tam-tam", "chime", "carillon",
+    "bell", "cloche", "triangle", "shaker", "maraca", "cabasa", "guiro", "clave",
+    "woodblock", "cowbell", "claves", "castagnet", "vibraslap", "grosse caisse", "bass drum"
+)
 
 /**
  * Résout l'icône d'un programme General MIDI (`0..127`) choisi manuellement dans le Mixer.

@@ -402,4 +402,17 @@
     <string name="in_app_update_action_later">Später</string>
     <string name="library_import_samples">Beispielpartituren laden</string>
     <string name="sample_scores_group_tag">Beispiele</string>
+    <string name="mixer_focus_count_badge">Fokus (%1$d)</string>
+    <string name="mixer_solo_count_badge">Solo (%1$d)</string>
+    <string name="mixer_mute_all">Alle stumm</string>
+    <string name="mixer_unmute_all">Alle aktivieren</string>
+    <string name="mixer_track_settings_cd">Spureinstellungen</string>
+    <string name="group_create_option">„%1$s“ erstellen</string>
+    <string name="batch_options_title_single">1 Partitur importieren</string>
+    <string name="batch_options_setlist_section">Setlist</string>
+    <string name="batch_options_setlist_none">Keine</string>
+    <string name="batch_options_setlist_new">Neue Setlist</string>
+    <string name="batch_options_setlist_existing">Vorhandene Setlist</string>
+    <string name="settings_midi_articulations_title">Staccato &amp; Artikulationen</string>
+    <string name="settings_midi_articulations_sub">Verkürzt Staccato-/Marcato-Noten und betont Akzente im MIDI-Audio (deaktivieren für neutrale Wiedergabe)</string>
 </resources>

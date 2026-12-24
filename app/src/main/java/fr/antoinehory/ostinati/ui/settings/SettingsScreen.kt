@@ -144,7 +144,8 @@ fun SettingsScreen(
     onUpdateAudioSyncOffsetMs: (Int) -> Unit = {},
     onUpdateBluetoothMediaControls: (Boolean) -> Unit = {},
     onUpdateDefaultStaffLabelsMode: (StaffLabelsMode) -> Unit = {},
-    onUpdateAccentColorArgb: (Int) -> Unit = {}
+    onUpdateAccentColorArgb: (Int) -> Unit = {},
+    onUpdateMidiArticulationsEnabled: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     // Lot 9.6 : ne pas réinitialiser pendant la saisie (keyed sur Unit, jamais sur settings.displayName)
@@ -571,6 +572,13 @@ fun SettingsScreen(
                         value = settings.defaultFocusDuckDb,
                         range = -24f..-6f,
                         onValueChange = onUpdateFocusDuckDb
+                    )
+
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_midi_articulations_title),
+                        subtitle = stringResource(R.string.settings_midi_articulations_sub),
+                        checked = settings.midiArticulationsEnabled,
+                        onCheckedChange = onUpdateMidiArticulationsEnabled
                     )
 
                     Text(

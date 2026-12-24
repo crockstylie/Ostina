@@ -137,14 +137,16 @@ object MuseScoreParser {
             parts
         }
 
-        val defaultTempo = propagatedParts.asSequence()
+        val sanitizedParts = sanitizeTies(propagatedParts, warnings)
+
+        val defaultTempo = sanitizedParts.asSequence()
             .flatMap { it.measures.asSequence() }
             .mapNotNull { it.tempoBpm }
             .firstOrNull() ?: 120
 
-        val sections = MusicXmlParser.buildSections(propagatedParts.firstOrNull()?.measures.orEmpty())
+        val sections = MusicXmlParser.buildSections(sanitizedParts.firstOrNull()?.measures.orEmpty())
 
-        if (propagatedParts.isEmpty()) {
+        if (sanitizedParts.isEmpty()) {
             warnings += ImportWarning("EMPTY_STAVES", "No staves found in MuseScore file.")
         }
 
@@ -153,10 +155,145 @@ object MuseScoreParser {
             composer = composer,
             sourceFormat = sourceFormat,
             defaultTempoBpm = defaultTempo,
-            parts = propagatedParts,
+            parts = sanitizedParts,
             sections = sections,
             warnings = warnings
         )
+    }
+
+    /**
+     * Lot 10.2 : Nettoie par partie et par voix les liaisons de prolongation (`tieStart`/`tieStop`)
+     * non contiguës ou orphelines héritées de MuseScore (sauts sur silence ou sur une autre hauteur,
+     * croisements multi-mesures) sans jamais supprimer de notes.
+     */
+    internal fun sanitizeTies(
+        parts: List<ScorePart>,
+        warnings: MutableList<ImportWarning>
+    ): List<ScorePart> {
+        var removedCount = 0
+        val sanitized = parts.map { part ->
+            val voiceIds = part.measures.flatMap { it.voices.keys }.distinct().sorted()
+            if (voiceIds.isEmpty()) return@map part
+
+            // Index linéaire mutable des événements non-grace par voix (part, voice)
+            data class EventLoc(val mIdx: Int, val eIdx: Int, val absTick: Int, val event: ScoreEvent)
+
+            val updatedMeasures = part.measures.map { m ->
+                m.copy(voices = m.voices.mapValues { (_, list) -> list.toMutableList() })
+            }
+
+            for (voiceId in voiceIds) {
+                val timeline = mutableListOf<EventLoc>()
+                var measureStartTick = 0
+                updatedMeasures.forEachIndexed { mIdx, measure ->
+                    val events = measure.voices[voiceId].orEmpty()
+                    var tickInMeasure = 0
+                    events.forEachIndexed { eIdx, ev ->
+                        val isGrace = ev is ScoreEvent.NoteGroup && ev.graceType != null
+                        if (!isGrace) {
+                            timeline += EventLoc(mIdx, eIdx, measureStartTick + tickInMeasure, ev)
+                            tickInMeasure += ev.durationTicks.coerceAtLeast(0)
+                        }
+                    }
+                    val expectedMeasureTicks = measure.actualDurationTicks
+                        ?: ((measure.timeBeats ?: 4) * (DIVISIONS * 4) / (measure.timeBeatType ?: 4).coerceAtLeast(1))
+                    measureStartTick += maxOf(tickInMeasure, expectedMeasureTicks)
+                }
+
+                // Vérifie chaque paire d'événements consécutifs dans la voix
+                val newStartFlags = Array(timeline.size) { BooleanArray(0) }
+                val newStopFlags = Array(timeline.size) { BooleanArray(0) }
+                for (i in timeline.indices) {
+                    val ev = timeline[i].event
+                    if (ev is ScoreEvent.NoteGroup) {
+                        newStartFlags[i] = BooleanArray(ev.notes.size) { false }
+                        newStopFlags[i] = BooleanArray(ev.notes.size) { false }
+                    }
+                }
+
+                for (i in timeline.indices) {
+                    val curLoc = timeline[i]
+                    val curEv = curLoc.event as? ScoreEvent.NoteGroup ?: continue
+                    val nextLoc = timeline.getOrNull(i + 1)
+                    val nextEv = nextLoc?.event as? ScoreEvent.NoteGroup
+                    val isAdjacent = nextLoc != null &&
+                        nextEv != null &&
+                        (curLoc.absTick + curEv.durationTicks.coerceAtLeast(0)) == nextLoc.absTick
+
+                    curEv.notes.forEachIndexed { nIdx, note ->
+                        if (note.tieStart) {
+                            if (isAdjacent && nextEv != null) {
+                                val srcMidi = pitchToMidi(note.pitch)
+                                val matchingNextIdx = nextEv.notes.indexOfFirst { nextNote ->
+                                    pitchToMidi(nextNote.pitch) == srcMidi && nextNote.tieStop
+                                }
+                                if (matchingNextIdx >= 0) {
+                                    newStartFlags[i][nIdx] = true
+                                    newStopFlags[i + 1][matchingNextIdx] = true
+                                } else {
+                                    removedCount++
+                                }
+                            } else {
+                                removedCount++
+                            }
+                        }
+                    }
+                }
+
+                // Compte les tieStop orphelins qui n'ont pas été validés par un tieStart précédent
+                for (i in timeline.indices) {
+                    val ev = timeline[i].event as? ScoreEvent.NoteGroup ?: continue
+                    ev.notes.forEachIndexed { nIdx, note ->
+                        if (note.tieStop && !newStopFlags[i][nIdx]) {
+                            removedCount++
+                        }
+                    }
+                }
+
+                // Réinjecte uniquement les flags validés
+                for (i in timeline.indices) {
+                    val loc = timeline[i]
+                    val ev = loc.event as? ScoreEvent.NoteGroup ?: continue
+                    var changed = false
+                    val newNotes = ev.notes.mapIndexed { nIdx, note ->
+                        val s = newStartFlags[i][nIdx]
+                        val e = newStopFlags[i][nIdx]
+                        if (s != note.tieStart || e != note.tieStop) {
+                            changed = true
+                            note.copy(tieStart = s, tieStop = e)
+                        } else note
+                    }
+                    if (changed) {
+                        val list = updatedMeasures[loc.mIdx].voices[voiceId] as MutableList<ScoreEvent>
+                        list[loc.eIdx] = ev.copy(notes = newNotes)
+                    }
+                }
+            }
+
+            part.copy(measures = updatedMeasures)
+        }
+
+        if (removedCount > 0) {
+            warnings += ImportWarning(
+                code = "SANITIZED_TIES",
+                message = "Cleaned $removedCount non-contiguous or orphan tie(s) to preserve notes."
+            )
+        }
+        return sanitized
+    }
+
+    private fun pitchToMidi(p: PitchValue): Int {
+        val base = when (p.step.uppercaseChar()) {
+            'C' -> 0
+            'D' -> 2
+            'E' -> 4
+            'F' -> 5
+            'G' -> 7
+            'A' -> 9
+            'B' -> 11
+            else -> 0
+        }
+        return (p.octave + 1) * 12 + base + p.alter
     }
 
     /** Fallback MuseScore 4 : lit titre/compositeur depuis `<VBox><Text>` si `metaTag` est vide. */
@@ -186,6 +323,7 @@ object MuseScoreParser {
             val instrument = partElem.firstChildElement("Instrument")
             val longName = instrument?.firstChildText("longName")?.trim().orEmpty()
             val shortName = instrument?.firstChildText("shortName")?.trim().orEmpty()
+            val instrumentId = instrument?.firstChildText("instrumentId")?.trim()?.takeIf { it.isNotEmpty() }
             val useDrumset = instrument?.firstChildText("useDrumset")?.trim() == "1"
             val channelElem = instrument?.firstChildElement("Channel")
             val program = channelElem?.firstChildElement("program")
@@ -261,7 +399,8 @@ object MuseScoreParser {
                     // ne jamais émettre <transpose> par-dessus, sous peine de double transposition dans Verovio.
                     transposeChromatic = 0,
                     transposeDiatonic = 0,
-                    drumInstruments = drumInstruments
+                    drumInstruments = drumInstruments,
+                    instrumentSoundId = instrumentId
                 )
             }
         }
@@ -841,6 +980,9 @@ object MuseScoreParser {
                 when {
                     tag.startsWith("acciaccatura") -> return GraceType.ACCIACCATURA
                     tag.startsWith("appoggiatura") -> return GraceType.APPOGGIATURA
+                    tag == "grace32" || tag == "grace16" || tag == "grace8" ||
+                        tag == "grace32after" || tag == "grace16after" || tag == "grace8after" ->
+                        return GraceType.GRACE_SHORT
                     tag.startsWith("grace") -> return GraceType.GRACE
                 }
             }

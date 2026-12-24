@@ -6,11 +6,13 @@ data class BatchImportEntry(
     val bytes: ByteArray
 )
 
-/** Options configurables avant de lancer un import en lot. */
+/** Options configurables avant de lancer un import en lot (ou unitaire depuis la Bibliothèque). */
 data class BatchImportOptions(
     val groupTag: String = "",
     val createSetlist: Boolean = false,
-    val setlistName: String = ""
+    val setlistName: String = "",
+    /** Identifiant d'une Setlist existante dans laquelle ajouter les partitions importées (Lot 10.6). */
+    val targetPlaylistId: String? = null
 )
 
 /** Progression temps réel de l'importeur en lot (`Import X / N…`). */

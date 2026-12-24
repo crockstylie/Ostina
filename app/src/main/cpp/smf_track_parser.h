@@ -65,6 +65,70 @@ inline bool readVlq(const uint8_t*& cur, const uint8_t* end, uint32_t& out) noex
     return false;
 }
 
+/**
+ * Copie une chaîne UTF-8 depuis un méta-événement SMF `TRACK_NAME` (`0x03`) en conservant
+ * les séquences multioctets UTF-8 valides (accents, `♭`, `♯`, etc.) et en filtrant
+ * uniquement les caractères de contrôle ASCII et octets invalides.
+ */
+inline void appendValidUtf8TrackName(const uint8_t* src, uint32_t len, std::string& out) {
+    constexpr uint32_t kMaxBytes = 128u;
+    const uint32_t limit = std::min<uint32_t>(len, kMaxBytes);
+    out.clear();
+    out.reserve(limit);
+    uint32_t i = 0;
+    while (i < limit) {
+        const uint8_t b0 = src[i];
+        if (b0 < 0x80u) {
+            if (b0 >= 0x20u && b0 != 0x7Fu) {
+                out.push_back(static_cast<char>(b0));
+            }
+            ++i;
+        } else if ((b0 & 0xE0u) == 0xC0u && b0 >= 0xC2u && i + 1 < limit) {
+            const uint8_t b1 = src[i + 1];
+            if ((b1 & 0xC0u) == 0x80u) {
+                out.push_back(static_cast<char>(b0));
+                out.push_back(static_cast<char>(b1));
+                i += 2;
+            } else {
+                ++i;
+            }
+        } else if ((b0 & 0xF0u) == 0xE0u && i + 2 < limit) {
+            const uint8_t b1 = src[i + 1];
+            const uint8_t b2 = src[i + 2];
+            if ((b1 & 0xC0u) == 0x80u && (b2 & 0xC0u) == 0x80u) {
+                out.push_back(static_cast<char>(b0));
+                out.push_back(static_cast<char>(b1));
+                out.push_back(static_cast<char>(b2));
+                i += 3;
+            } else {
+                ++i;
+            }
+        } else if ((b0 & 0xF8u) == 0xF0u && b0 <= 0xF4u && i + 3 < limit) {
+            const uint8_t b1 = src[i + 1];
+            const uint8_t b2 = src[i + 2];
+            const uint8_t b3 = src[i + 3];
+            if ((b1 & 0xC0u) == 0x80u && (b2 & 0xC0u) == 0x80u && (b3 & 0xC0u) == 0x80u) {
+                out.push_back(static_cast<char>(b0));
+                out.push_back(static_cast<char>(b1));
+                out.push_back(static_cast<char>(b2));
+                out.push_back(static_cast<char>(b3));
+                i += 4;
+            } else {
+                ++i;
+            }
+        } else {
+            ++i;
+        }
+    }
+    const size_t first = out.find_first_not_of(' ');
+    if (first == std::string::npos) {
+        out.clear();
+    } else {
+        const size_t last = out.find_last_not_of(' ');
+        out = out.substr(first, last - first + 1);
+    }
+}
+
 }  // namespace smf_detail
 
 /**
@@ -97,6 +161,8 @@ inline bool parseSmfPreserveTracks(const uint8_t* data, int size, SmfParsedSong&
 
     std::vector<SmfEvent> rawEvents;
     std::vector<bool> rawTrackHasNotes(numTracks, false);
+    std::vector<bool> rawTrackHasName(numTracks, false);
+    std::vector<bool> rawTrackHasProgram(numTracks, false);
     std::vector<int> rawTrackDrumNotes(numTracks, 0);
     std::vector<int> rawTrackTotalNotes(numTracks, 0);
     std::vector<std::string> rawTrackNames(numTracks);
@@ -153,19 +219,9 @@ inline bool parseSmfPreserveTracks(const uint8_t* data, int size, SmfParsedSong&
                     break;  // End of track
                 }
                 if (metaType == 0x03u && len > 0 && rawTrackNames[t].empty()) {
-                    const uint32_t copyLen = std::min<uint32_t>(len, 64u);
-                    std::string clean;
-                    clean.reserve(copyLen);
-                    for (uint32_t i = 0; i < copyLen; ++i) {
-                        const unsigned char ch = cur[i];
-                        if (ch >= 0x20u && ch <= 0x7Eu) {
-                            clean.push_back(static_cast<char>(ch));
-                        }
-                    }
-                    const size_t first = clean.find_first_not_of(' ');
-                    if (first != std::string::npos) {
-                        const size_t last = clean.find_last_not_of(' ');
-                        rawTrackNames[t] = clean.substr(first, last - first + 1);
+                    smf_detail::appendValidUtf8TrackName(cur, len, rawTrackNames[t]);
+                    if (!rawTrackNames[t].empty()) {
+                        rawTrackHasName[t] = true;
                     }
                 } else if (metaType == kSmfMetaTimeSignature && len >= 2) {
                     SmfEvent ev;
@@ -233,6 +289,9 @@ inline bool parseSmfPreserveTracks(const uint8_t* data, int size, SmfParsedSong&
                     break;
                 }
                 case TML_PROGRAM_CHANGE:
+                    rawTrackHasProgram[t] = true;
+                    rawEvents.push_back(ev);
+                    break;
                 case TML_CHANNEL_PRESSURE:
                     rawEvents.push_back(ev);
                     break;
@@ -246,7 +305,9 @@ inline bool parseSmfPreserveTracks(const uint8_t* data, int size, SmfParsedSong&
         return true;
     }
 
-    // Build 0-based sequential musicalTrack map (excluding meta/tempo-only MTrks)
+    // Build 0-based sequential musicalTrack map (Lot 10.1):
+    // In SMF Type 1, keep every instrument MTrk (t >= 1) carrying notes OR TRACK_NAME OR PROGRAM_CHANGE.
+    // Ignore only meta/tempo-only MTrk 0 (unless it actually carries notes).
     std::vector<int16_t> rawToMusical(numTracks, -1);
     std::array<int16_t, 16> smf0ChanToMusical{};
     smf0ChanToMusical.fill(-1);
@@ -254,7 +315,10 @@ inline bool parseSmfPreserveTracks(const uint8_t* data, int size, SmfParsedSong&
 
     if (numTracks > 1) {
         for (uint16_t t = 0; t < numTracks; ++t) {
-            if (!rawTrackHasNotes[t]) {
+            const bool isInstrumentTrack =
+                rawTrackHasNotes[t] ||
+                (t >= 1 && (rawTrackHasName[t] || rawTrackHasProgram[t]));
+            if (!isInstrumentTrack) {
                 rawToMusical[t] = -1;
                 continue;
             }

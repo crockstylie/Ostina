@@ -245,6 +245,8 @@ app/src/test/java/fr/antoinehory/ostinati/
 | `app/src/main/java/fr/antoinehory/ostinati/ui/nearby/NearbyLobbyScreen.kt` | Écran Pupitre Local (PIN Limetine, Privé/Ouvert, Chef/Collab, profil, amis de confiance, CTA Partager…) | Actif (Lot 5) |
 | `app/src/main/java/fr/antoinehory/ostinati/ui/reader/PedalKeyHandler.kt` | Pédales tourne-page Bluetooth HID avec cooldown anti-rebond `300 ms` | Actif (Lot 4) |
 | `app/src/main/java/fr/antoinehory/ostinati/data/update/InAppUpdateController.kt` | Mises à jour intégrées Google Play (mode Flexible via IPC local, zéro permission `INTERNET`) | Actif (Post-Lot 9) |
+| `app/src/main/java/fr/antoinehory/ostinati/domain/playback/MidiExpressionProcessor.kt` | Post-processeur MIDI d'expression pur Kotlin (`staccato`, `accent`, `marcato`, `grace32` cornemuse) sans déplacer les `NOTE_ON` principaux | Actif (Lot 10) |
+| `app/src/main/java/fr/antoinehory/ostinati/ui/components/GroupTagAutocompleteField.kt` | Champ unifié de saisie prédictive des groupes (insensible casse/accents, création explicite) + `GroupTagFilter` | Actif (Lot 10) |
 
 ---
 

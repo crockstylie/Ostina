@@ -171,6 +171,9 @@ fun ScoreReaderRoute(
         onOpenSetlistIndex = viewModel::openSetlistAtIndex,
         onToggleSetlistPanel = viewModel::toggleSetlistPanel,
         onTrackSoloToggled = viewModel::onTrackSoloToggled,
+        onClearFocusOrSolo = viewModel::clearFocusOrSolo,
+        onSetAllTracksMuted = viewModel::setAllTracksMuted,
+        midiPostProcessor = viewModel::postProcessMidi,
         onTrackVisibilityToggled = viewModel::onTrackVisibilityToggled,
         onSetAllTracksVisible = viewModel::setAllTracksVisible,
         onIsolateTrackVisible = viewModel::isolateTrackVisible,
@@ -252,6 +255,9 @@ fun ScoreReaderScreen(
     onTrackPanChanged: (Int, Float) -> Unit,
     onTrackFocusTapped: (Int) -> Unit,
     onTrackSoloToggled: (Int) -> Unit,
+    onClearFocusOrSolo: () -> Unit = {},
+    onSetAllTracksMuted: (Boolean) -> Unit = {},
+    midiPostProcessor: ((ByteArray) -> ByteArray)? = null,
     onTrackProgramChanged: (Int, Int?) -> Unit = { _, _ -> },
     onFocusDuckDbChanged: (Float) -> Unit,
     onSelectSoundFont: (String) -> Unit,
@@ -687,7 +693,8 @@ fun ScoreReaderScreen(
                         touchLocked = uiState.isTouchLocked,
                         onMeasureTapped = onMeasureTapped,
                         onLoopRangeSelected = onLoopRangeSelected,
-                        onTrackHeaderLongPressed = onTrackHeaderLongPressed
+                        onTrackHeaderLongPressed = onTrackHeaderLongPressed,
+                        midiPostProcessor = midiPostProcessor
                     )
 
                     // Lot 7.1 : État vide non destructif lorsque toutes les pistes sont masquées (audio préservé)
@@ -1095,7 +1102,9 @@ fun ScoreReaderScreen(
             onIsolateTrackVisible = onIsolateTrackVisible,
             autoHideOtherTracksOnFocus = uiState.autoHideOtherTracksOnFocus,
             onAutoHideOtherTracksOnFocusChanged = onAutoHideOtherTracksOnFocusChanged,
-            onToggleFocusVoiceVisibility = onToggleFocusVoiceVisibility
+            onToggleFocusVoiceVisibility = onToggleFocusVoiceVisibility,
+            onClearFocusOrSolo = onClearFocusOrSolo,
+            onSetAllTracksMuted = onSetAllTracksMuted
         )
     }
 

@@ -404,4 +404,17 @@
     <string name="in_app_update_action_later">Later</string>
     <string name="library_import_samples">Load sample scores</string>
     <string name="sample_scores_group_tag">Samples</string>
+    <string name="mixer_focus_count_badge">Focus (%1$d)</string>
+    <string name="mixer_solo_count_badge">Solo (%1$d)</string>
+    <string name="mixer_mute_all">Mute all</string>
+    <string name="mixer_unmute_all">Unmute all</string>
+    <string name="mixer_track_settings_cd">Track settings</string>
+    <string name="group_create_option">Create "%1$s"</string>
+    <string name="batch_options_title_single">Import 1 score</string>
+    <string name="batch_options_setlist_section">Setlist</string>
+    <string name="batch_options_setlist_none">None</string>
+    <string name="batch_options_setlist_new">New setlist</string>
+    <string name="batch_options_setlist_existing">Existing setlist</string>
+    <string name="settings_midi_articulations_title">Staccato &amp; articulations playback</string>
+    <string name="settings_midi_articulations_sub">Shorten staccato/marcato notes and emphasize accents in MIDI audio (disable for neutral playback)</string>
 </resources>

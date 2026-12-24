@@ -1,6 +1,5 @@
 package fr.antoinehory.ostinati.ui.components
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -178,30 +177,12 @@ fun EditScoreMetadataDialog(
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                GroupTagAutocompleteField(
                     value = groupTag,
                     onValueChange = { groupTag = it },
-                    label = { Text(stringResource(R.string.metadata_field_group)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                    modifier = Modifier.fillMaxWidth()
+                    existingTags = existingTags,
+                    label = stringResource(R.string.metadata_field_group)
                 )
-                if (existingTags.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        existingTags.forEach { tag ->
-                            FilterChip(
-                                selected = groupTag.equals(tag, ignoreCase = true),
-                                onClick = { groupTag = if (groupTag.equals(tag, ignoreCase = true)) "" else tag },
-                                label = { Text(tag) }
-                            )
-                        }
-                    }
-                }
                 OutlinedTextField(
                     value = instruments,
                     onValueChange = { instruments = it },

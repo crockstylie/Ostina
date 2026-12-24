@@ -6,40 +6,40 @@ object ReleaseNotesCatalog {
 
     const val MAX_CHARS = 500
 
-    private const val EN_NOTE = "Ostinati 1.3.0 — Touch loops, custom accent, stats & smoother Verovio!\n" +
-        "• 60 fps long-press loops (framed border, quick clear bar, jump-to-start on Play) & Tap-to-Seek.\n" +
-        "• Display sheet, mixer (128 GM instruments with icons & search), clean fullscreen & settings reset.\n" +
-        "• Custom WCAG accent color, metadata editing & practice stats.\n" +
-        "• Sample scores button on empty library (incl. CC0 Belle qui tient ma vie).\n" +
-        "• Delete confirmations, scroll memory & In-App Update prompt."
+    private const val EN_NOTE = "Ostinati 1.4.0 — Track sync, articulations, bagpipe graces & Multi-Focus!\n" +
+        "• Exact 1:1 track/SVG/MIDI alignment incl. silent parts & full UTF-8 names.\n" +
+        "• MuseScore tie sanitizer (no crossed ties or dropped notes) & cache v5.\n" +
+        "• Staccato/accent MIDI expression (toggle in Settings) & crisp ~30ms grace notes.\n" +
+        "• Full pitched/world percussion icons (roto-toms, marimba, GM 117).\n" +
+        "• Additive Multi-Focus & Multi-Solo DAW, unified import dialog & predictive group tags."
 
-    private const val FR_NOTE = "Ostinati 1.3.0 — Boucles tactiles, accent perso, stats & Verovio fluide !\n" +
-        "• Boucles appui long 60 fps (cadre uniforme, barre avec suppression, départ Play) & Tap-to-Seek.\n" +
-        "• Modale Affichage, mixeur (128 instruments GM, icônes & recherche), plein écran propre & reset.\n" +
-        "• Couleur d'accent WCAG, édition métadonnées & stats de travail.\n" +
-        "• Import d'exemples si bibliothèque vide (dont Belle qui tient ma vie).\n" +
-        "• Confirmations destructives & alerte mise à jour Play."
+    private const val FR_NOTE = "Ostinati 1.4.0 — Synchro pistes, piqués, cornemuse & Multi-Focus !\n" +
+        "• Alignement strict 1:1 pistes/SVG/MIDI (pistes muettes & accents UTF-8 intacts).\n" +
+        "• Nettoyage auto des liaisons MuseScore croisées & cache v5.\n" +
+        "• Restitution staccato/accents (ON/OFF dans Réglages) & ornements ~30 ms.\n" +
+        "• Icônes percussions complètes (roto-toms, marimba, GM 117).\n" +
+        "• Multi-Focus & Multi-Solo DAW, import unifié (groupe/setlist) & saisie prédictive."
 
-    private const val DE_NOTE = "Ostinati 1.3.0 — Touch-Loops, Akzentfarbe, Statistik & flüssigeres Verovio!\n" +
-        "• 60-fps-Loops (Rahmen, Löschen-Leiste, Start bei Play) & Tap-to-Seek.\n" +
-        "• Anzeige-Sheet, Mixer (128 GM-Instrumente mit Icons & Suche), Vollbild & Reset.\n" +
-        "• Eigene WCAG-Akzentfarbe, Metadaten-Bearbeitung & Übestatistik.\n" +
-        "• Beispielpartituren bei leerer Bibliothek (inkl. Belle qui tient ma vie).\n" +
-        "• Löschbestätigungen, Scroll-Speicher & In-App-Update-Hinweis."
+    private const val DE_NOTE = "Ostinati 1.4.0 — Spursynchro, Staccato, Verzierungen & Multi-Fokus!\n" +
+        "• Exakte 1:1-Spur/SVG/MIDI-Ausrichtung inkl. stummer Stimmen & UTF-8.\n" +
+        "• Bereinigung fehlerhafter MuseScore-Bindebögen & Cache v5.\n" +
+        "• Staccato/Akzent-Wiedergabe (Einstellungen) & kurze ~30-ms-Vorschläge.\n" +
+        "• Vollständige Schlagzeug-Icons (Roto-Toms, Marimba, GM 117).\n" +
+        "• Additives Multi-Fokus/Solo, einheitlicher Import & Tag-Autovervollständigung."
 
-    private const val ES_NOTE = "Ostinati 1.3.0 — ¡Bucles táctiles, color, estadísticas y Verovio fluido!\n" +
-        "• Bucles 60 fps (marco uniforme, barra con borrado, inicio en Play) y Tap-to-Seek.\n" +
-        "• Visualización, mezclador (128 GM, iconos y búsqueda), pantalla completa y reset.\n" +
-        "• Color de acento WCAG, edición de datos y estadísticas de práctica.\n" +
-        "• Partituras de ejemplo si biblioteca vacía (incl. Belle qui tient ma vie).\n" +
-        "• Confirmaciones de borrado y aviso de actualización Play."
+    private const val ES_NOTE = "Ostinati 1.4.0 — ¡Pistas, staccato, adornos y Multi-Foco!\n" +
+        "• Alineación exacta 1:1 pista/SVG/MIDI con pistas mudas y UTF-8.\n" +
+        "• Limpieza de ligaduras MuseScore cruzadas y caché v5.\n" +
+        "• Expresión staccato/acentos (Ajustes) y adornos rápidos de ~30 ms.\n" +
+        "• Iconos completos de percusión (roto-toms, marimba, GM 117).\n" +
+        "• Multi-Foco y Multi-Solo DAW, importación unificada y etiquetas predictivas."
 
-    private const val PT_NOTE = "Ostinati 1.3.0 — Loops táteis, cor, estatísticas e Verovio fluido!\n" +
-        "• Loops 60 fps (moldura uniforme, barra com limpar, início no Play) e Tap-to-Seek.\n" +
-        "• Visualização, misturador (128 GM, ícones e pesquisa), ecrã inteiro e reset.\n" +
-        "• Cor de destaque WCAG, edição de dados e estatísticas de prática.\n" +
-        "• Partituras de exemplo se biblioteca vazia (incl. Belle qui tient ma vie).\n" +
-        "• Confirmações de eliminação e aviso de atualização Play."
+    private const val PT_NOTE = "Ostinati 1.4.0 — Faixas, staccato, ornamentos e Multi-Foco!\n" +
+        "• Alinhamento exato 1:1 faixa/SVG/MIDI com faixas mudas e UTF-8.\n" +
+        "• Limpeza de ligaduras MuseScore cruzadas e cache v5.\n" +
+        "• Expressão staccato/acentos (Definições) e ornamentos rápidos de ~30 ms.\n" +
+        "• Ícones completos de percussão (roto-toms, marimba, GM 117).\n" +
+        "• Multi-Foco e Multi-Solo DAW, importação unificada e etiquetas preditivas."
 
     val entries: Map<String, String> = linkedMapOf(
         "en-US" to EN_NOTE,

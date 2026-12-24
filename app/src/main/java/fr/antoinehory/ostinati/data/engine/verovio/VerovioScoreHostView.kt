@@ -65,13 +65,15 @@ fun VerovioScoreHostView(
     touchLocked: Boolean = false,
     onMeasureTapped: ((Int) -> Unit)? = null,
     onLoopRangeSelected: ((Int, Int) -> Unit)? = null,
-    onTrackHeaderLongPressed: ((Int) -> Unit)? = null
+    onTrackHeaderLongPressed: ((Int) -> Unit)? = null,
+    midiPostProcessor: ((ByteArray) -> ByteArray)? = null
 ) {
     val scope = rememberCoroutineScope()
     val currentOnLayoutReady by rememberUpdatedState(onLayoutReady)
     val currentOnMeasureTapped by rememberUpdatedState(onMeasureTapped)
     val currentOnLoopRangeSelected by rememberUpdatedState(onLoopRangeSelected)
     val currentOnTrackHeaderLongPressed by rememberUpdatedState(onTrackHeaderLongPressed)
+    val currentMidiPostProcessor by rememberUpdatedState(midiPostProcessor)
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var pageReady by remember { mutableStateOf(false) }
 
@@ -398,11 +400,15 @@ fun VerovioScoreHostView(
                                 val boxes = parseMeasureBoxes(measureBoxesJson)
 
                                 // 2. Feed exact MIDI from the SAME Verovio instance to native TSF engine
+                                //    (optionally post-processed for articulations & short bagpipe grace notes — Lot 10.3)
                                 if (midiBase64.isNotBlank() && audioEngine != null) {
                                     runCatching {
                                         Base64.decode(midiBase64, Base64.DEFAULT)
-                                    }.onSuccess { midiBytes ->
-                                        audioEngine.loadMidi(midiBytes)
+                                    }.onSuccess { rawMidiBytes ->
+                                        val processedMidi = currentMidiPostProcessor?.let { pp ->
+                                            runCatching { pp(rawMidiBytes) }.getOrDefault(rawMidiBytes)
+                                        } ?: rawMidiBytes
+                                        audioEngine.loadMidi(processedMidi)
                                             .onFailure { err ->
                                                 Log.e(TAG, "Native MIDI load failed", err)
                                             }

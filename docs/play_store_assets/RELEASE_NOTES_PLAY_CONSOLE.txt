@@ -1,120 +1,120 @@
 <en-US>
-Ostinati 1.3.0 — Touch loops, custom accent, stats & smoother Verovio!
-• 60 fps long-press loops (framed border, quick clear bar, jump-to-start on Play) & Tap-to-Seek.
-• Display sheet, mixer (128 GM instruments with icons & search), clean fullscreen & settings reset.
-• Custom WCAG accent color, metadata editing & practice stats.
-• Sample scores button on empty library (incl. CC0 Belle qui tient ma vie).
-• Delete confirmations, scroll memory & In-App Update prompt.
+Ostinati 1.4.0 — Track sync, articulations, bagpipe graces & Multi-Focus!
+• Exact 1:1 track/SVG/MIDI alignment incl. silent parts & full UTF-8 names.
+• MuseScore tie sanitizer (no crossed ties or dropped notes) & cache v5.
+• Staccato/accent MIDI expression (toggle in Settings) & crisp ~30ms grace notes.
+• Full pitched/world percussion icons (roto-toms, marimba, GM 117).
+• Additive Multi-Focus & Multi-Solo DAW, unified import dialog & predictive group tags.
 </en-US>
 <en-GB>
-Ostinati 1.3.0 — Touch loops, custom accent, stats & smoother Verovio!
-• 60 fps long-press loops (framed border, quick clear bar, jump-to-start on Play) & Tap-to-Seek.
-• Display sheet, mixer (128 GM instruments with icons & search), clean fullscreen & settings reset.
-• Custom WCAG accent color, metadata editing & practice stats.
-• Sample scores button on empty library (incl. CC0 Belle qui tient ma vie).
-• Delete confirmations, scroll memory & In-App Update prompt.
+Ostinati 1.4.0 — Track sync, articulations, bagpipe graces & Multi-Focus!
+• Exact 1:1 track/SVG/MIDI alignment incl. silent parts & full UTF-8 names.
+• MuseScore tie sanitizer (no crossed ties or dropped notes) & cache v5.
+• Staccato/accent MIDI expression (toggle in Settings) & crisp ~30ms grace notes.
+• Full pitched/world percussion icons (roto-toms, marimba, GM 117).
+• Additive Multi-Focus & Multi-Solo DAW, unified import dialog & predictive group tags.
 </en-GB>
 <en-AU>
-Ostinati 1.3.0 — Touch loops, custom accent, stats & smoother Verovio!
-• 60 fps long-press loops (framed border, quick clear bar, jump-to-start on Play) & Tap-to-Seek.
-• Display sheet, mixer (128 GM instruments with icons & search), clean fullscreen & settings reset.
-• Custom WCAG accent color, metadata editing & practice stats.
-• Sample scores button on empty library (incl. CC0 Belle qui tient ma vie).
-• Delete confirmations, scroll memory & In-App Update prompt.
+Ostinati 1.4.0 — Track sync, articulations, bagpipe graces & Multi-Focus!
+• Exact 1:1 track/SVG/MIDI alignment incl. silent parts & full UTF-8 names.
+• MuseScore tie sanitizer (no crossed ties or dropped notes) & cache v5.
+• Staccato/accent MIDI expression (toggle in Settings) & crisp ~30ms grace notes.
+• Full pitched/world percussion icons (roto-toms, marimba, GM 117).
+• Additive Multi-Focus & Multi-Solo DAW, unified import dialog & predictive group tags.
 </en-AU>
 <en-CA>
-Ostinati 1.3.0 — Touch loops, custom accent, stats & smoother Verovio!
-• 60 fps long-press loops (framed border, quick clear bar, jump-to-start on Play) & Tap-to-Seek.
-• Display sheet, mixer (128 GM instruments with icons & search), clean fullscreen & settings reset.
-• Custom WCAG accent color, metadata editing & practice stats.
-• Sample scores button on empty library (incl. CC0 Belle qui tient ma vie).
-• Delete confirmations, scroll memory & In-App Update prompt.
+Ostinati 1.4.0 — Track sync, articulations, bagpipe graces & Multi-Focus!
+• Exact 1:1 track/SVG/MIDI alignment incl. silent parts & full UTF-8 names.
+• MuseScore tie sanitizer (no crossed ties or dropped notes) & cache v5.
+• Staccato/accent MIDI expression (toggle in Settings) & crisp ~30ms grace notes.
+• Full pitched/world percussion icons (roto-toms, marimba, GM 117).
+• Additive Multi-Focus & Multi-Solo DAW, unified import dialog & predictive group tags.
 </en-CA>
 <fr-FR>
-Ostinati 1.3.0 — Boucles tactiles, accent perso, stats & Verovio fluide !
-• Boucles appui long 60 fps (cadre uniforme, barre avec suppression, départ Play) & Tap-to-Seek.
-• Modale Affichage, mixeur (128 instruments GM, icônes & recherche), plein écran propre & reset.
-• Couleur d'accent WCAG, édition métadonnées & stats de travail.
-• Import d'exemples si bibliothèque vide (dont Belle qui tient ma vie).
-• Confirmations destructives & alerte mise à jour Play.
+Ostinati 1.4.0 — Synchro pistes, piqués, cornemuse & Multi-Focus !
+• Alignement strict 1:1 pistes/SVG/MIDI (pistes muettes & accents UTF-8 intacts).
+• Nettoyage auto des liaisons MuseScore croisées & cache v5.
+• Restitution staccato/accents (ON/OFF dans Réglages) & ornements ~30 ms.
+• Icônes percussions complètes (roto-toms, marimba, GM 117).
+• Multi-Focus & Multi-Solo DAW, import unifié (groupe/setlist) & saisie prédictive.
 </fr-FR>
 <fr-CA>
-Ostinati 1.3.0 — Boucles tactiles, accent perso, stats & Verovio fluide !
-• Boucles appui long 60 fps (cadre uniforme, barre avec suppression, départ Play) & Tap-to-Seek.
-• Modale Affichage, mixeur (128 instruments GM, icônes & recherche), plein écran propre & reset.
-• Couleur d'accent WCAG, édition métadonnées & stats de travail.
-• Import d'exemples si bibliothèque vide (dont Belle qui tient ma vie).
-• Confirmations destructives & alerte mise à jour Play.
+Ostinati 1.4.0 — Synchro pistes, piqués, cornemuse & Multi-Focus !
+• Alignement strict 1:1 pistes/SVG/MIDI (pistes muettes & accents UTF-8 intacts).
+• Nettoyage auto des liaisons MuseScore croisées & cache v5.
+• Restitution staccato/accents (ON/OFF dans Réglages) & ornements ~30 ms.
+• Icônes percussions complètes (roto-toms, marimba, GM 117).
+• Multi-Focus & Multi-Solo DAW, import unifié (groupe/setlist) & saisie prédictive.
 </fr-CA>
 <de-DE>
-Ostinati 1.3.0 — Touch-Loops, Akzentfarbe, Statistik & flüssigeres Verovio!
-• 60-fps-Loops (Rahmen, Löschen-Leiste, Start bei Play) & Tap-to-Seek.
-• Anzeige-Sheet, Mixer (128 GM-Instrumente mit Icons & Suche), Vollbild & Reset.
-• Eigene WCAG-Akzentfarbe, Metadaten-Bearbeitung & Übestatistik.
-• Beispielpartituren bei leerer Bibliothek (inkl. Belle qui tient ma vie).
-• Löschbestätigungen, Scroll-Speicher & In-App-Update-Hinweis.
+Ostinati 1.4.0 — Spursynchro, Staccato, Verzierungen & Multi-Fokus!
+• Exakte 1:1-Spur/SVG/MIDI-Ausrichtung inkl. stummer Stimmen & UTF-8.
+• Bereinigung fehlerhafter MuseScore-Bindebögen & Cache v5.
+• Staccato/Akzent-Wiedergabe (Einstellungen) & kurze ~30-ms-Vorschläge.
+• Vollständige Schlagzeug-Icons (Roto-Toms, Marimba, GM 117).
+• Additives Multi-Fokus/Solo, einheitlicher Import & Tag-Autovervollständigung.
 </de-DE>
 <es-ES>
-Ostinati 1.3.0 — ¡Bucles táctiles, color, estadísticas y Verovio fluido!
-• Bucles 60 fps (marco uniforme, barra con borrado, inicio en Play) y Tap-to-Seek.
-• Visualización, mezclador (128 GM, iconos y búsqueda), pantalla completa y reset.
-• Color de acento WCAG, edición de datos y estadísticas de práctica.
-• Partituras de ejemplo si biblioteca vacía (incl. Belle qui tient ma vie).
-• Confirmaciones de borrado y aviso de actualización Play.
+Ostinati 1.4.0 — ¡Pistas, staccato, adornos y Multi-Foco!
+• Alineación exacta 1:1 pista/SVG/MIDI con pistas mudas y UTF-8.
+• Limpieza de ligaduras MuseScore cruzadas y caché v5.
+• Expresión staccato/acentos (Ajustes) y adornos rápidos de ~30 ms.
+• Iconos completos de percusión (roto-toms, marimba, GM 117).
+• Multi-Foco y Multi-Solo DAW, importación unificada y etiquetas predictivas.
 </es-ES>
 <es-419>
-Ostinati 1.3.0 — ¡Bucles táctiles, color, estadísticas y Verovio fluido!
-• Bucles 60 fps (marco uniforme, barra con borrado, inicio en Play) y Tap-to-Seek.
-• Visualización, mezclador (128 GM, iconos y búsqueda), pantalla completa y reset.
-• Color de acento WCAG, edición de datos y estadísticas de práctica.
-• Partituras de ejemplo si biblioteca vacía (incl. Belle qui tient ma vie).
-• Confirmaciones de borrado y aviso de actualización Play.
+Ostinati 1.4.0 — ¡Pistas, staccato, adornos y Multi-Foco!
+• Alineación exacta 1:1 pista/SVG/MIDI con pistas mudas y UTF-8.
+• Limpieza de ligaduras MuseScore cruzadas y caché v5.
+• Expresión staccato/acentos (Ajustes) y adornos rápidos de ~30 ms.
+• Iconos completos de percusión (roto-toms, marimba, GM 117).
+• Multi-Foco y Multi-Solo DAW, importación unificada y etiquetas predictivas.
 </es-419>
 <es-US>
-Ostinati 1.3.0 — ¡Bucles táctiles, color, estadísticas y Verovio fluido!
-• Bucles 60 fps (marco uniforme, barra con borrado, inicio en Play) y Tap-to-Seek.
-• Visualización, mezclador (128 GM, iconos y búsqueda), pantalla completa y reset.
-• Color de acento WCAG, edición de datos y estadísticas de práctica.
-• Partituras de ejemplo si biblioteca vacía (incl. Belle qui tient ma vie).
-• Confirmaciones de borrado y aviso de actualización Play.
+Ostinati 1.4.0 — ¡Pistas, staccato, adornos y Multi-Foco!
+• Alineación exacta 1:1 pista/SVG/MIDI con pistas mudas y UTF-8.
+• Limpieza de ligaduras MuseScore cruzadas y caché v5.
+• Expresión staccato/acentos (Ajustes) y adornos rápidos de ~30 ms.
+• Iconos completos de percusión (roto-toms, marimba, GM 117).
+• Multi-Foco y Multi-Solo DAW, importación unificada y etiquetas predictivas.
 </es-US>
 <pt-PT>
-Ostinati 1.3.0 — Loops táteis, cor, estatísticas e Verovio fluido!
-• Loops 60 fps (moldura uniforme, barra com limpar, início no Play) e Tap-to-Seek.
-• Visualização, misturador (128 GM, ícones e pesquisa), ecrã inteiro e reset.
-• Cor de destaque WCAG, edição de dados e estatísticas de prática.
-• Partituras de exemplo se biblioteca vazia (incl. Belle qui tient ma vie).
-• Confirmações de eliminação e aviso de atualização Play.
+Ostinati 1.4.0 — Faixas, staccato, ornamentos e Multi-Foco!
+• Alinhamento exato 1:1 faixa/SVG/MIDI com faixas mudas e UTF-8.
+• Limpeza de ligaduras MuseScore cruzadas e cache v5.
+• Expressão staccato/acentos (Definições) e ornamentos rápidos de ~30 ms.
+• Ícones completos de percussão (roto-toms, marimba, GM 117).
+• Multi-Foco e Multi-Solo DAW, importação unificada e etiquetas preditivas.
 </pt-PT>
 <pt-BR>
-Ostinati 1.3.0 — Loops táteis, cor, estatísticas e Verovio fluido!
-• Loops 60 fps (moldura uniforme, barra com limpar, início no Play) e Tap-to-Seek.
-• Visualização, misturador (128 GM, ícones e pesquisa), ecrã inteiro e reset.
-• Cor de destaque WCAG, edição de dados e estatísticas de prática.
-• Partituras de exemplo se biblioteca vazia (incl. Belle qui tient ma vie).
-• Confirmações de eliminação e aviso de atualização Play.
+Ostinati 1.4.0 — Faixas, staccato, ornamentos e Multi-Foco!
+• Alinhamento exato 1:1 faixa/SVG/MIDI com faixas mudas e UTF-8.
+• Limpeza de ligaduras MuseScore cruzadas e cache v5.
+• Expressão staccato/acentos (Definições) e ornamentos rápidos de ~30 ms.
+• Ícones completos de percussão (roto-toms, marimba, GM 117).
+• Multi-Foco e Multi-Solo DAW, importação unificada e etiquetas preditivas.
 </pt-BR>
 <it-IT>
-Ostinati 1.3.0 — Touch loops, custom accent, stats & smoother Verovio!
-• 60 fps long-press loops (framed border, quick clear bar, jump-to-start on Play) & Tap-to-Seek.
-• Display sheet, mixer (128 GM instruments with icons & search), clean fullscreen & settings reset.
-• Custom WCAG accent color, metadata editing & practice stats.
-• Sample scores button on empty library (incl. CC0 Belle qui tient ma vie).
-• Delete confirmations, scroll memory & In-App Update prompt.
+Ostinati 1.4.0 — Track sync, articulations, bagpipe graces & Multi-Focus!
+• Exact 1:1 track/SVG/MIDI alignment incl. silent parts & full UTF-8 names.
+• MuseScore tie sanitizer (no crossed ties or dropped notes) & cache v5.
+• Staccato/accent MIDI expression (toggle in Settings) & crisp ~30ms grace notes.
+• Full pitched/world percussion icons (roto-toms, marimba, GM 117).
+• Additive Multi-Focus & Multi-Solo DAW, unified import dialog & predictive group tags.
 </it-IT>
 <nl-NL>
-Ostinati 1.3.0 — Touch loops, custom accent, stats & smoother Verovio!
-• 60 fps long-press loops (framed border, quick clear bar, jump-to-start on Play) & Tap-to-Seek.
-• Display sheet, mixer (128 GM instruments with icons & search), clean fullscreen & settings reset.
-• Custom WCAG accent color, metadata editing & practice stats.
-• Sample scores button on empty library (incl. CC0 Belle qui tient ma vie).
-• Delete confirmations, scroll memory & In-App Update prompt.
+Ostinati 1.4.0 — Track sync, articulations, bagpipe graces & Multi-Focus!
+• Exact 1:1 track/SVG/MIDI alignment incl. silent parts & full UTF-8 names.
+• MuseScore tie sanitizer (no crossed ties or dropped notes) & cache v5.
+• Staccato/accent MIDI expression (toggle in Settings) & crisp ~30ms grace notes.
+• Full pitched/world percussion icons (roto-toms, marimba, GM 117).
+• Additive Multi-Focus & Multi-Solo DAW, unified import dialog & predictive group tags.
 </nl-NL>
 <pl-PL>
-Ostinati 1.3.0 — Touch loops, custom accent, stats & smoother Verovio!
-• 60 fps long-press loops (framed border, quick clear bar, jump-to-start on Play) & Tap-to-Seek.
-• Display sheet, mixer (128 GM instruments with icons & search), clean fullscreen & settings reset.
-• Custom WCAG accent color, metadata editing & practice stats.
-• Sample scores button on empty library (incl. CC0 Belle qui tient ma vie).
-• Delete confirmations, scroll memory & In-App Update prompt.
+Ostinati 1.4.0 — Track sync, articulations, bagpipe graces & Multi-Focus!
+• Exact 1:1 track/SVG/MIDI alignment incl. silent parts & full UTF-8 names.
+• MuseScore tie sanitizer (no crossed ties or dropped notes) & cache v5.
+• Staccato/accent MIDI expression (toggle in Settings) & crisp ~30ms grace notes.
+• Full pitched/world percussion icons (roto-toms, marimba, GM 117).
+• Additive Multi-Focus & Multi-Solo DAW, unified import dialog & predictive group tags.
 </pl-PL>

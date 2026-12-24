@@ -78,7 +78,9 @@ data class AppSettings(
     val standaloneMetronomeVolume: Float = 0.80f,
     // Lot 9.4 & 9.5
     val defaultStaffLabelsMode: StaffLabelsMode = StaffLabelsMode.ALL_SYSTEMS,
-    val accentColorArgb: Int = AccentContrast.DEFAULT_LIMETINE_ARGB
+    val accentColorArgb: Int = AccentContrast.DEFAULT_LIMETINE_ARGB,
+    // Lot 10.3 : expression MIDI (notes piquées / articulations) active par défaut
+    val midiArticulationsEnabled: Boolean = true
 )
 
 /**
@@ -147,7 +149,8 @@ class OstinatiPreferences(context: Context) {
                     StaffLabelsMode.ALL_SYSTEMS
                 ),
                 accentColorArgb = (prefs[Keys.ACCENT_COLOR_ARGB] ?: AccentContrast.DEFAULT_LIMETINE_ARGB)
-                    or (0xFF shl 24)
+                    or (0xFF shl 24),
+                midiArticulationsEnabled = prefs[Keys.MIDI_ARTICULATIONS_ENABLED] ?: true
             )
         }
 
@@ -283,6 +286,10 @@ class OstinatiPreferences(context: Context) {
         dataStore.edit { it[Keys.ACCENT_COLOR_ARGB] = argb or (0xFF shl 24) }
     }
 
+    suspend fun updateMidiArticulationsEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.MIDI_ARTICULATIONS_ENABLED] = enabled }
+    }
+
     /**
      * Réinitialise uniquement les réglages DataStore (préserve `NEARBY_PEER_ID` et ne touche jamais Room).
      */
@@ -334,5 +341,6 @@ class OstinatiPreferences(context: Context) {
         val STANDALONE_METRONOME_VOLUME = floatPreferencesKey("standalone_metronome_volume")
         val DEFAULT_STAFF_LABELS_MODE = stringPreferencesKey("default_staff_labels_mode")
         val ACCENT_COLOR_ARGB = intPreferencesKey("accent_color_argb")
+        val MIDI_ARTICULATIONS_ENABLED = booleanPreferencesKey("midi_articulations_enabled")
     }
 }

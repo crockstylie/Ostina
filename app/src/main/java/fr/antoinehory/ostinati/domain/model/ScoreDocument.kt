@@ -64,7 +64,11 @@ data class ScoreTrackInfo(
     val staffLines: Int = 5,
     val transposeChromatic: Int = 0,
     val transposeDiatonic: Int = 0,
-    val drumInstruments: List<DrumInstrumentSpec> = emptyList()
+    val drumInstruments: List<DrumInstrumentSpec> = emptyList(),
+    /** Identifiant organologique MusicXML/MuseScore (ex. `drum.rototom`, `pitched-percussion.xylophone`). */
+    val instrumentSoundId: String? = null,
+    /** Indice explicite de piste audio 0-based dans le moteur MIDI (`null` si piste sans flux audio). */
+    val audioTrackIndex: Int? = null
 )
 
 /** Repère de section (ex. A, B, Refrain) permettant une boucle en 1 tap. */
@@ -97,8 +101,12 @@ data class SlurMark(
 
 /** Type de petite note (Grace note) à durée rythmique nulle (`0` tick). */
 enum class GraceType(val slash: Boolean) {
+    /** Petite note barrée brève jouée juste avant le temps. */
     ACCIACCATURA(slash = true),
+    /** Appoggiature appuyée sur le temps. */
     APPOGGIATURA(slash = false),
+    /** Ornement bref non barré (ex. `<grace32/>`/`<grace16/>` de cornemuse), gravé sans slash mais joué avant le temps. */
+    GRACE_SHORT(slash = false),
     GRACE(slash = false)
 }
 

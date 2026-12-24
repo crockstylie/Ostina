@@ -282,6 +282,9 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(settings.defaultStaffLabelsMode) {
                 readerViewModel.setGlobalStaffLabelsMode(settings.defaultStaffLabelsMode)
             }
+            LaunchedEffect(settings.midiArticulationsEnabled) {
+                readerViewModel.setMidiArticulationsEnabled(settings.midiArticulationsEnabled)
+            }
 
             // Lot 9.8 : Mémoire de scroll et état de recherche hissés au-dessus de if (showReader)
             val libraryListState = rememberLazyListState()
@@ -431,6 +434,9 @@ class MainActivity : ComponentActivity() {
                         },
                         onUpdateAccentColorArgb = { argb ->
                             lifecycleScope.launch { preferences.updateAccentColorArgb(argb) }
+                        },
+                        onUpdateMidiArticulationsEnabled = { enabled ->
+                            lifecycleScope.launch { preferences.updateMidiArticulationsEnabled(enabled) }
                         }
                     )
                 } else if (showMetronome) {
@@ -624,6 +630,7 @@ class MainActivity : ComponentActivity() {
                     BatchImportOptionsDialog(
                         fileCount = pending.size,
                         existingTags = libraryState.groupTags,
+                        existingSetlists = libraryState.setlists,
                         initialGroupTag = libraryState.selectedGroupTag.orEmpty(),
                         defaultSetlistName = libraryState.pendingBatchDefaultSetlistName,
                         onConfirm = libraryViewModel::startBatchImport,

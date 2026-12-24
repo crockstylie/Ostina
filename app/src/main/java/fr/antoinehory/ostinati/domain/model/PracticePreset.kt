@@ -15,6 +15,8 @@ data class PracticePreset(
     val trackMixerStates: List<TrackMixerState> = emptyList(),
     val focusModeType: String = "NONE", // "NONE", "FOCUS", "SOLO"
     val focusTrackIndex: Int? = null,
+    /** Liste multi-pistes Focus/Solo (Lot 10.5). Rétro-compatible avec [focusTrackIndex]. */
+    val focusTrackIndices: List<Int> = focusTrackIndex?.let(::listOf).orEmpty(),
     val focusDuckDb: Float = MixerGainCalculator.DEFAULT_FOCUS_DUCK_DB,
     val autoHideOtherTracksOnFocus: Boolean = false,
     val hiddenTrackIndices: Set<Int> = emptySet(),
@@ -48,9 +50,10 @@ object PracticePresetCodec {
 
     fun encode(preset: PracticePreset): String {
         val map = linkedMapOf<String, Any?>(
-            "version" to 1,
+            "version" to 2,
             "focusModeType" to preset.focusModeType,
-            "focusTrackIndex" to preset.focusTrackIndex,
+            "focusTrackIndex" to (preset.focusTrackIndices.firstOrNull() ?: preset.focusTrackIndex),
+            "focusTrackIndices" to preset.focusTrackIndices.distinct().sorted(),
             "focusDuckDb" to preset.focusDuckDb,
             "autoHideOtherTracksOnFocus" to preset.autoHideOtherTracksOnFocus,
             "hiddenTrackIndices" to preset.hiddenTrackIndices.sorted(),
@@ -131,10 +134,19 @@ object PracticePresetCodec {
                 runCatching { StaffLabelsMode.valueOf(raw) }.getOrNull()
             }
 
+            val legacyFocusIdx = (map["focusTrackIndex"] as? Number)?.toInt()
+            val multiFocusRaw = map["focusTrackIndices"] as? List<Any?>
+            val resolvedFocusIndices = multiFocusRaw
+                ?.mapNotNull { (it as? Number)?.toInt() }
+                ?.distinct()
+                ?.sorted()
+                ?: legacyFocusIdx?.let(::listOf).orEmpty()
+
             PracticePreset(
                 trackMixerStates = tracks,
                 focusModeType = (map["focusModeType"] as? String) ?: "NONE",
-                focusTrackIndex = (map["focusTrackIndex"] as? Number)?.toInt(),
+                focusTrackIndex = resolvedFocusIndices.firstOrNull() ?: legacyFocusIdx,
+                focusTrackIndices = resolvedFocusIndices,
                 focusDuckDb = ((map["focusDuckDb"] as? Number)?.toFloat()
                     ?: MixerGainCalculator.DEFAULT_FOCUS_DUCK_DB)
                     .coerceIn(MixerGainCalculator.MIN_FOCUS_DUCK_DB, MixerGainCalculator.MAX_FOCUS_DUCK_DB),

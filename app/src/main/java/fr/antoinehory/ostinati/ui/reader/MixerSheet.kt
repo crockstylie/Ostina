@@ -77,6 +77,8 @@ import fr.antoinehory.ostinati.data.storage.SoundFontEntry
 import fr.antoinehory.ostinati.domain.mixer.FocusModeState
 import fr.antoinehory.ostinati.domain.mixer.MixerGainCalculator
 import fr.antoinehory.ostinati.domain.mixer.TrackMixerState
+import fr.antoinehory.ostinati.domain.mixer.activeTrackIndices
+import fr.antoinehory.ostinati.domain.mixer.containsTrack
 import fr.antoinehory.ostinati.domain.model.ScoreTrackInfo
 import fr.antoinehory.ostinati.domain.music.GmInstrumentCatalog
 import fr.antoinehory.ostinati.ui.components.resolveIconRes
@@ -120,8 +122,13 @@ fun MixerSheet(
     autoHideOtherTracksOnFocus: Boolean = false,
     onAutoHideOtherTracksOnFocusChanged: (Boolean) -> Unit = {},
     onToggleFocusVoiceVisibility: (Boolean) -> Unit = {},
-    onTrackProgramChanged: (Int, Int?) -> Unit = { _, _ -> }
+    onTrackProgramChanged: (Int, Int?) -> Unit = { _, _ -> },
+    onClearFocusOrSolo: () -> Unit = {},
+    onSetAllTracksMuted: (Boolean) -> Unit = {}
 ) {
+    val accent = OstinatiTheme.accent
+    val onAccent = OstinatiTheme.onAccent
+    val accentText = OstinatiTheme.accentTextOnLight
     var sf2PendingDelete by remember { mutableStateOf<SoundFontEntry?>(null) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val configuration = LocalConfiguration.current
@@ -200,7 +207,7 @@ fun MixerSheet(
                         Text(
                             text = "${focusDuckDb.roundToInt()} dB",
                             style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                            color = OstinatiColors.Limetine
+                            color = accentText
                         )
                     }
                     Slider(
@@ -208,11 +215,58 @@ fun MixerSheet(
                         onValueChange = onFocusDuckDbChanged,
                         valueRange = MixerGainCalculator.MIN_FOCUS_DUCK_DB..MixerGainCalculator.MAX_FOCUS_DUCK_DB,
                         colors = SliderDefaults.colors(
-                            thumbColor = OstinatiColors.Limetine,
-                            activeTrackColor = OstinatiColors.Limetine,
+                            thumbColor = accent,
+                            activeTrackColor = accent,
                             inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
                         )
                     )
+                    // Lot 10.5 : puce récapitulative effaçable Multi-Focus/Multi-Solo + Tout muter / Tout démuter
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        val activeCount = focusMode.activeTrackIndices().size
+                        if (activeCount > 0) {
+                            val badgeLabel = when (focusMode) {
+                                is FocusModeState.Focus -> stringResource(R.string.mixer_focus_count_badge, activeCount)
+                                is FocusModeState.Solo -> stringResource(R.string.mixer_solo_count_badge, activeCount)
+                                FocusModeState.None -> ""
+                            }
+                            FilterChip(
+                                selected = true,
+                                onClick = onClearFocusOrSolo,
+                                trailingIcon = {
+                                    Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(14.dp))
+                                },
+                                label = {
+                                    Text(
+                                        text = badgeLabel,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                        maxLines = 1
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = accent,
+                                    selectedLabelColor = onAccent,
+                                    selectedTrailingIconColor = onAccent
+                                )
+                            )
+                        }
+                        Spacer(modifier = Modifier.weight(1f))
+                        val allMuted = mixerStates.isNotEmpty() && mixerStates.all { it.muted }
+                        TextButton(
+                            onClick = { onSetAllTracksMuted(!allMuted) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (allMuted) R.string.mixer_unmute_all else R.string.mixer_mute_all
+                                ),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
                     if (tracks.size > 1) {
                         val visibleCount = (tracks.size - hiddenTrackIndices.size).coerceIn(0, tracks.size)
                         val allVisible = hiddenTrackIndices.isEmpty()
@@ -236,9 +290,9 @@ fun MixerSheet(
                                 },
                                 label = { Text(stringResource(R.string.mixer_show_all), maxLines = 1) },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = OstinatiColors.Limetine,
-                                    selectedLabelColor = OstinatiColors.Obsidian,
-                                    selectedLeadingIconColor = OstinatiColors.Obsidian
+                                    selectedContainerColor = accent,
+                                    selectedLabelColor = onAccent,
+                                    selectedLeadingIconColor = onAccent
                                 )
                             )
                             FilterChip(
@@ -249,9 +303,9 @@ fun MixerSheet(
                                 },
                                 label = { Text(stringResource(R.string.mixer_hide_all), maxLines = 1) },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = OstinatiColors.Limetine,
-                                    selectedLabelColor = OstinatiColors.Obsidian,
-                                    selectedLeadingIconColor = OstinatiColors.Obsidian
+                                    selectedContainerColor = accent,
+                                    selectedLabelColor = onAccent,
+                                    selectedLeadingIconColor = onAccent
                                 )
                             )
                         }
@@ -274,8 +328,8 @@ fun MixerSheet(
                                 },
                                 label = { Text(stringResource(R.string.mixer_auto_hide_all)) },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = OstinatiColors.Limetine,
-                                    selectedLabelColor = OstinatiColors.Obsidian
+                                    selectedContainerColor = accent,
+                                    selectedLabelColor = onAccent
                                 )
                             )
                             FilterChip(
@@ -283,8 +337,8 @@ fun MixerSheet(
                                 onClick = { onToggleFocusVoiceVisibility(true) },
                                 label = { Text(stringResource(R.string.mixer_auto_hide_voice)) },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = OstinatiColors.Limetine,
-                                    selectedLabelColor = OstinatiColors.Obsidian
+                                    selectedContainerColor = accent,
+                                    selectedLabelColor = onAccent
                                 )
                             )
                         }
@@ -300,15 +354,15 @@ fun MixerSheet(
             ) { index ->
                 val track = tracks[index]
                 val state = mixerStates.getOrNull(index) ?: TrackMixerState(trackIndex = index)
-                val isFocused = focusMode is FocusModeState.Focus && focusMode.trackIndex == index
-                val isSoloed = focusMode is FocusModeState.Solo && focusMode.trackIndex == index
+                val isFocused = focusMode is FocusModeState.Focus && focusMode.containsTrack(index)
+                val isSoloed = focusMode is FocusModeState.Solo && focusMode.containsTrack(index)
                 val isVisible = index !in hiddenTrackIndices
                 val dbValue = MixerGainCalculator.sliderToDb(state.slider01)
                 val dbText = if (state.muted || dbValue.isInfinite()) "-∞ dB" else "${dbValue.roundToInt()} dB"
 
                 // Bordure nette sans voile vert sale / transparent sur la carte
                 val borderColor = when {
-                    isFocused || isSoloed -> OstinatiColors.Limetine
+                    isFocused || isSoloed -> accent
                     state.muted && isVisible -> MaterialTheme.colorScheme.error.copy(alpha = 0.7f)
                     else -> MaterialTheme.colorScheme.outlineVariant
                 }
@@ -445,9 +499,9 @@ fun MixerSheet(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Tune,
-                                        contentDescription = "Réglages piste",
+                                        contentDescription = stringResource(R.string.mixer_track_settings_cd),
                                         tint = if (state.midiProgramOverride != null || abs(state.pan) >= 0.02f) {
-                                            OstinatiColors.Limetine
+                                            accentText
                                         } else {
                                             MaterialTheme.colorScheme.onSurfaceVariant
                                         },
@@ -519,8 +573,8 @@ fun MixerSheet(
                                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
                                     colors = if (isSoloed) {
                                         ButtonDefaults.filledTonalButtonColors(
-                                            containerColor = OstinatiColors.Limetine,
-                                            contentColor = OstinatiColors.Obsidian
+                                            containerColor = accent,
+                                            contentColor = onAccent
                                         )
                                     } else {
                                         ButtonDefaults.filledTonalButtonColors(
@@ -543,8 +597,8 @@ fun MixerSheet(
                                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
                                     colors = if (isFocused) {
                                         ButtonDefaults.filledTonalButtonColors(
-                                            containerColor = OstinatiColors.Limetine,
-                                            contentColor = OstinatiColors.Obsidian
+                                            containerColor = accent,
+                                            contentColor = onAccent
                                         )
                                     } else {
                                         ButtonDefaults.filledTonalButtonColors(
@@ -576,8 +630,8 @@ fun MixerSheet(
                                     valueRange = 0f..1f,
                                     modifier = Modifier.weight(1f),
                                     colors = SliderDefaults.colors(
-                                        thumbColor = if (isFocused || isSoloed) OstinatiColors.Limetine else MaterialTheme.colorScheme.primary,
-                                        activeTrackColor = if (isFocused || isSoloed) OstinatiColors.Limetine else MaterialTheme.colorScheme.primary,
+                                        thumbColor = if (isFocused || isSoloed) accent else MaterialTheme.colorScheme.primary,
+                                        activeTrackColor = if (isFocused || isSoloed) accent else MaterialTheme.colorScheme.primary,
                                         inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
                                     )
                                 )

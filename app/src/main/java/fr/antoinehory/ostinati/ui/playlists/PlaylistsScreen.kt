@@ -82,6 +82,7 @@ import fr.antoinehory.ostinati.domain.model.Setlist
 import fr.antoinehory.ostinati.ui.components.DestructiveConfirmDialog
 import fr.antoinehory.ostinati.ui.library.LibraryUiState
 import fr.antoinehory.ostinati.ui.theme.OstinatiColors
+import fr.antoinehory.ostinati.ui.theme.OstinatiTheme
 
 /**
  * Écran Setlists / Playlists aligné sur `UI_UX_SPEC.md` §2.3.
@@ -537,29 +538,11 @@ private fun CreateSetlistDialog(
                     fontWeight = FontWeight.SemiBold,
                     color = OstinatiColors.Limetine
                 )
-                if (existingTags.isNotEmpty()) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        existingTags.take(8).forEach { tag ->
-                            FilterChip(
-                                selected = groupTag.equals(tag, ignoreCase = true),
-                                onClick = {
-                                    groupTag = if (groupTag.equals(tag, ignoreCase = true)) "" else tag
-                                },
-                                label = { Text(tag, maxLines = 1) }
-                            )
-                        }
-                    }
-                }
-                OutlinedTextField(
+                fr.antoinehory.ostinati.ui.components.GroupTagAutocompleteField(
                     value = groupTag,
                     onValueChange = { groupTag = it },
-                    label = { Text(stringResource(R.string.batch_options_group_new_hint)) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    existingTags = existingTags,
+                    label = stringResource(R.string.batch_options_group_new_hint)
                 )
                 if (availableScores.isNotEmpty()) {
                     HorizontalDivider()
@@ -739,12 +722,12 @@ private fun SetlistDetailSheet(
                     if (setlist.groupTag.isNotBlank()) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = OstinatiColors.Limetine.copy(alpha = 0.16f)
+                            color = OstinatiTheme.accent.copy(alpha = 0.16f)
                         ) {
                             Text(
                                 text = setlist.groupTag,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = OstinatiColors.Limetine,
+                                color = OstinatiTheme.accentTextOnLight,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }

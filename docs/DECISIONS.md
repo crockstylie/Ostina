@@ -149,4 +149,15 @@
 - **Décision** : Renommer intégralement le projet en **Ostinati** : `namespace`/`applicationId` `fr.antoinehory.ostinati`, extension portable `.ostinati` (sans rétro-compatibilité `.ostina`), bibliothèque native `libostinati_audio.so`, pont JNI, service Nearby `fr.antoinehory.ostinati.nearby.v1`, base Room `ostinati.db` / schémas, DataStore `ostinati_preferences`, classes/ressources internes `Ostinati*`, wordmark vectoriel `ic_splash_logo.xml` et assets Play Store.
 - **Conséquences** : Identité cohérente de bout en bout (l'emblème adaptatif « O » sans texte reste inchangé). La mise à jour du dépôt GitHub (`crockstylie/Ostinati`) et du dossier local reste à finaliser par l'utilisateur.
 
+## ADR-022 : Alignement immuable Pistes/Audio, Post-processeur MIDI d'expression & Multi-Focus/Multi-Solo DAW (Lot 10)
+- **Date** : 2026-12-24
+- **Contexte** : Les retours terrain sur 4 partitions réelles (`LabrouettemalienneV2.1.mscz`, `Le_triomphe_du_colosse.mscz`, `Kas ha barh.mscz`, `Rokatanc.mscz`) ont révélé : (1) perte des pistes instrument vides et des accents UTF-8 dans `smf_track_parser.h`, (2) liaisons MuseScore non contiguës produisant des liaisons croisées et des notes supprimées, (3) ignorance des articulations (`staccato`/`accent`/`marcato`) et des `<grace32/>` de cornemuse par Verovio `renderToMIDI()`, (4) lacunes d'icônes percussions (`drum.rototom`, GM `117`), et (5) besoin d'un Multi-Focus / Multi-Solo DAW non destructif.
+- **Décision** :
+  1. Conserver les pistes `MTrk t >= 1` portant des notes, un `TRACK_NAME` ou un `PROGRAM_CHANGE` ainsi que les séquences UTF-8 valides dans `smf_track_parser.h` ; garder `ScoreDocument.tracks` (expansé) comme source de vérité immuable avec `audioTrackIndex: Int?` explicite.
+  2. Nettoyer les liaisons non contiguës/orphelines par partie et par voix dans `MuseScoreParser.sanitizeTies()` (comparaison enharmonique par hauteur MIDI pour préserver les liaisons légitimes `C#` ↔ `Db`) et passer le cache à `cache_v5_`.
+  3. Ajouter `domain/playback/MidiExpressionProcessor.kt` (pur Kotlin) post-traitant le SMF Verovio sans déplacer aucun `NOTE_ON` de note principale ni la durée totale (`timemap` bit-exacte) : articulations (ON/OFF dans Réglages, ON par défaut) et ornements brefs de cornemuse `~30 ms` compensés face au tempo.
+  4. Faire évoluer `FocusModeState` vers `Set<Int>` additif (faders relatifs conservés en Multi-Focus + compensation $1/\sqrt{N}$, Multi-Solo orthogonal à `TrackMixerState.muted`), avec rétro-compatibilité `PracticePresetCodec`.
+- **Conséquences** : Alignement 1:1 fiable sur les grands conducteurs avec pistes tacet, expressivité musicale accrue sans désynchronisation de curseur, mixeur conforme aux standards DAW et conformité ELF 16 Ko préservée.
+
+
 

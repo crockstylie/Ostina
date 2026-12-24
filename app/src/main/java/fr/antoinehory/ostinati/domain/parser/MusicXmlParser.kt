@@ -106,13 +106,16 @@ object MusicXmlParser {
                 ch
             }
             val isExplicitPerc = explicitChannel == 10
+            val instrumentSoundId = elem.firstChildElement("score-instrument")
+                ?.firstChildText("instrument-sound")?.trim()?.takeIf { it.isNotEmpty() }
             result[id] = ScoreTrackInfo(
                 partId = id,
                 name = name,
                 shortName = shortName,
                 midiProgram = midiProgram,
                 midiChannel = midiChannel,
-                isPercussion = isExplicitPerc
+                isPercussion = isExplicitPerc,
+                instrumentSoundId = instrumentSoundId
             )
         }
         return result

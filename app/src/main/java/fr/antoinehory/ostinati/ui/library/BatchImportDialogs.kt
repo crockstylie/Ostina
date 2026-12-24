@@ -1,6 +1,5 @@
 package fr.antoinehory.ostinati.ui.library
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -45,10 +44,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import fr.antoinehory.ostinati.R
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import fr.antoinehory.ostinati.domain.model.Setlist
 import fr.antoinehory.ostinati.domain.storage.BatchImportOptions
 import fr.antoinehory.ostinati.domain.storage.BatchImportProgress
 import fr.antoinehory.ostinati.domain.storage.BatchImportReport
-import fr.antoinehory.ostinati.ui.theme.OstinatiColors
+import fr.antoinehory.ostinati.ui.components.GroupTagAutocompleteField
+import fr.antoinehory.ostinati.ui.theme.OstinatiTheme
 
 /** Choix rapide entre sélection multiple de fichiers ou import d'un dossier complet SAF. */
 @Composable
@@ -74,7 +78,7 @@ fun ImportSourceChooserDialog(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Rounded.Description, null, tint = OstinatiColors.Limetine)
+                        Icon(Icons.Rounded.Description, null, tint = OstinatiTheme.accentTextOnLight)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = stringResource(R.string.import_chooser_files),
@@ -101,7 +105,7 @@ fun ImportSourceChooserDialog(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Rounded.FolderOpen, null, tint = OstinatiColors.Limetine)
+                        Icon(Icons.Rounded.FolderOpen, null, tint = OstinatiTheme.accentTextOnLight)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = stringResource(R.string.import_chooser_folder),
@@ -126,98 +130,152 @@ fun ImportSourceChooserDialog(
     )
 }
 
-/** Options avant le lancement d'un import en lot : tag commun et création d'une Setlist. */
+/** Options avant tout import Bibliothèque (1 ou N fichiers) : groupe prédictif + Setlist existante ou nouvelle. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BatchImportOptionsDialog(
     fileCount: Int,
     existingTags: List<String>,
+    existingSetlists: List<Setlist> = emptyList(),
     initialGroupTag: String,
     defaultSetlistName: String,
     onConfirm: (BatchImportOptions) -> Unit,
     onDismiss: () -> Unit
 ) {
     var groupTag by remember(initialGroupTag) { mutableStateOf(initialGroupTag) }
-    var createSetlist by remember { mutableStateOf(defaultSetlistName.isNotBlank()) }
+    // 0 = aucune setlist, 1 = nouvelle setlist, 2 = setlist existante
+    var setlistMode by remember(defaultSetlistName) {
+        mutableStateOf(if (defaultSetlistName.isNotBlank()) 1 else 0)
+    }
     var setlistName by remember(defaultSetlistName) {
         mutableStateOf(defaultSetlistName.ifBlank { initialGroupTag })
     }
+    var selectedPlaylistId by remember(existingSetlists) {
+        mutableStateOf(existingSetlists.firstOrNull()?.id)
+    }
+    val accentText = OstinatiTheme.accentTextOnLight
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.batch_options_title, fileCount)) },
+        title = {
+            Text(
+                if (fileCount <= 1) {
+                    stringResource(R.string.batch_options_title_single)
+                } else {
+                    stringResource(R.string.batch_options_title, fileCount)
+                }
+            )
+        },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(
                     text = stringResource(R.string.batch_options_group_section),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = OstinatiColors.Limetine
+                    color = accentText
                 )
-                if (existingTags.isNotEmpty()) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        existingTags.take(8).forEach { tag ->
-                            FilterChip(
-                                selected = groupTag.equals(tag, ignoreCase = true),
-                                onClick = {
-                                    groupTag = if (groupTag.equals(tag, ignoreCase = true)) "" else tag
-                                },
-                                label = { Text(tag, maxLines = 1) }
-                            )
-                        }
-                    }
-                }
-                OutlinedTextField(
+                GroupTagAutocompleteField(
                     value = groupTag,
                     onValueChange = { groupTag = it },
-                    label = { Text(stringResource(R.string.batch_options_group_new_hint)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    existingTags = existingTags,
+                    label = stringResource(R.string.batch_options_group_new_hint)
                 )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            createSetlist = !createSetlist
-                            if (createSetlist && setlistName.isBlank()) {
+
+                Text(
+                    text = stringResource(R.string.batch_options_setlist_section),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = accentText,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    FilterChip(
+                        selected = setlistMode == 0,
+                        onClick = { setlistMode = 0 },
+                        label = { Text(stringResource(R.string.batch_options_setlist_none)) }
+                    )
+                    FilterChip(
+                        selected = setlistMode == 1,
+                        onClick = {
+                            setlistMode = 1
+                            if (setlistName.isBlank()) {
                                 setlistName = defaultSetlistName.ifBlank { groupTag }
                             }
                         },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Checkbox(
-                        checked = createSetlist,
-                        onCheckedChange = {
-                            createSetlist = it
-                            if (it && setlistName.isBlank()) {
-                                setlistName = defaultSetlistName.ifBlank { groupTag }
-                            }
-                        }
+                        label = { Text(stringResource(R.string.batch_options_setlist_new)) }
                     )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.batch_options_create_setlist),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Text(
-                            text = stringResource(R.string.batch_options_setlist_sub),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    if (existingSetlists.isNotEmpty()) {
+                        FilterChip(
+                            selected = setlistMode == 2,
+                            onClick = {
+                                setlistMode = 2
+                                if (selectedPlaylistId == null) {
+                                    selectedPlaylistId = existingSetlists.firstOrNull()?.id
+                                }
+                            },
+                            label = { Text(stringResource(R.string.batch_options_setlist_existing)) }
                         )
                     }
                 }
-                if (createSetlist) {
+
+                if (setlistMode == 1) {
                     OutlinedTextField(
                         value = setlistName,
                         onValueChange = { setlistName = it },
                         label = { Text(stringResource(R.string.batch_options_setlist_name_hint)) },
                         leadingIcon = { Icon(Icons.Rounded.CreateNewFolder, null) },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences,
+                            imeAction = ImeAction.Done
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     )
+                } else if (setlistMode == 2 && existingSetlists.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        existingSetlists.forEach { pl ->
+                            val isSelected = selectedPlaylistId == pl.id
+                            Surface(
+                                onClick = { selectedPlaylistId = pl.id },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isSelected) {
+                                    OstinatiTheme.accent.copy(alpha = 0.14f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                }
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = pl.name,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (isSelected) accentText else MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${pl.scoreCount}",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         },
@@ -227,8 +285,9 @@ fun BatchImportOptionsDialog(
                     onConfirm(
                         BatchImportOptions(
                             groupTag = groupTag.trim(),
-                            createSetlist = createSetlist,
-                            setlistName = setlistName.trim()
+                            createSetlist = setlistMode == 1,
+                            setlistName = setlistName.trim(),
+                            targetPlaylistId = if (setlistMode == 2) selectedPlaylistId else null
                         )
                     )
                 }
@@ -275,13 +334,13 @@ fun BatchImportProgressDialog(
                 if (progress.totalCount <= 0) {
                     LinearProgressIndicator(
                         modifier = Modifier.fillMaxWidth(),
-                        color = OstinatiColors.Limetine
+                        color = OstinatiTheme.accent
                     )
                 } else {
                     LinearProgressIndicator(
                         progress = { progress.fraction },
                         modifier = Modifier.fillMaxWidth(),
-                        color = OstinatiColors.Limetine
+                        color = OstinatiTheme.accent
                     )
                 }
                 if (progress.currentFileName.isNotBlank()) {
@@ -316,7 +375,7 @@ fun BatchImportReportDialog(
             Icon(
                 imageVector = if (report.errorCount > 0) Icons.Rounded.WarningAmber else Icons.Rounded.CheckCircle,
                 contentDescription = null,
-                tint = if (report.errorCount > 0) MaterialTheme.colorScheme.error else OstinatiColors.Limetine,
+                tint = if (report.errorCount > 0) MaterialTheme.colorScheme.error else OstinatiTheme.accentTextOnLight,
                 modifier = Modifier.size(28.dp)
             )
         },
@@ -352,7 +411,7 @@ fun BatchImportReportDialog(
                     Text(
                         text = stringResource(R.string.batch_report_setlist_created, report.createdSetlistName),
                         style = MaterialTheme.typography.bodySmall,
-                        color = OstinatiColors.Limetine,
+                        color = OstinatiTheme.accentTextOnLight,
                         fontWeight = FontWeight.Medium
                     )
                 }

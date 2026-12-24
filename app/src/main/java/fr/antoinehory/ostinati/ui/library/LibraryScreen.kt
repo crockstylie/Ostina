@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -648,28 +649,21 @@ fun LibraryScreen(
             onDismissRequest = { showBatchGroupDialog = false },
             title = { Text(stringResource(R.string.library_edit_group)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (uiState.groupTags.isNotEmpty()) {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            uiState.groupTags.take(8).forEach { tag ->
-                                FilterChip(
-                                    selected = groupText.equals(tag, ignoreCase = true),
-                                    onClick = { groupText = tag },
-                                    label = { Text(tag, maxLines = 1) }
-                                )
-                            }
-                        }
-                    }
-                    OutlinedTextField(
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    fr.antoinehory.ostinati.ui.components.GroupTagAutocompleteField(
                         value = groupText,
                         onValueChange = { groupText = it },
-                        placeholder = { Text(stringResource(R.string.library_group_hint)) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        existingTags = uiState.groupTags,
+                        label = stringResource(R.string.library_group_hint),
+                        onImeAction = {
+                            onBatchAssignGroup(groupText)
+                            showBatchGroupDialog = false
+                        }
                     )
                 }
             },
@@ -737,26 +731,11 @@ fun LibraryScreen(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        if (uiState.groupTags.isNotEmpty()) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                uiState.groupTags.take(8).forEach { tag ->
-                                    FilterChip(
-                                        selected = newGroup.equals(tag, ignoreCase = true),
-                                        onClick = { newGroup = tag },
-                                        label = { Text(tag, maxLines = 1) }
-                                    )
-                                }
-                            }
-                        }
-                        OutlinedTextField(
+                        fr.antoinehory.ostinati.ui.components.GroupTagAutocompleteField(
                             value = newGroup,
                             onValueChange = { newGroup = it },
-                            label = { Text(stringResource(R.string.batch_options_group_new_hint)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
+                            existingTags = uiState.groupTags,
+                            label = stringResource(R.string.batch_options_group_new_hint)
                         )
                     }
                 }
@@ -786,25 +765,15 @@ fun LibraryScreen(
     }
 
     if (showBatchDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = { showBatchDeleteConfirm = false },
-            title = {
-                Text(stringResource(R.string.library_delete_selected_title, uiState.selectedScoreIds.size))
+        DestructiveConfirmDialog(
+            title = stringResource(R.string.library_delete_selected_title, uiState.selectedScoreIds.size),
+            message = stringResource(R.string.library_delete_selected_msg),
+            confirmLabel = stringResource(R.string.library_action_delete),
+            onConfirm = {
+                onBatchDeleteSelected()
+                showBatchDeleteConfirm = false
             },
-            text = { Text(stringResource(R.string.library_delete_selected_msg)) },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onBatchDeleteSelected()
-                        showBatchDeleteConfirm = false
-                    }
-                ) { Text(stringResource(R.string.library_action_delete)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showBatchDeleteConfirm = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
+            onDismiss = { showBatchDeleteConfirm = false }
         )
     }
 
@@ -814,13 +783,22 @@ fun LibraryScreen(
             onDismissRequest = { editingGroupScore = null },
             title = { Text(stringResource(R.string.library_edit_group)) },
             text = {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    placeholder = { Text(stringResource(R.string.library_group_hint)) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp)
-                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    fr.antoinehory.ostinati.ui.components.GroupTagAutocompleteField(
+                        value = text,
+                        onValueChange = { text = it },
+                        existingTags = uiState.groupTags,
+                        label = stringResource(R.string.library_group_hint),
+                        onImeAction = {
+                            onUpdateScoreGroup(score.id, text)
+                            editingGroupScore = null
+                        }
+                    )
+                }
             },
             confirmButton = {
                 TextButton(

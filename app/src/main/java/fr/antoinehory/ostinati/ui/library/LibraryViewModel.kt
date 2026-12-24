@@ -390,24 +390,13 @@ class LibraryViewModel : ViewModel() {
         }
     }
 
-    /** Prépare immédiatement un lot de sources paresseuses et ouvre le dialogue d'options. */
+    /**
+     * Prépare immédiatement un lot de sources paresseuses (1 fichier, multi-fichiers, dossier ou `.zip`)
+     * et ouvre systématiquement [BatchImportOptionsDialog] sans ouvrir automatiquement la partition
+     * après import depuis la Bibliothèque (Lot 10.6).
+     */
     fun prepareBatchSources(sources: List<BatchImportSource>, defaultSetlistName: String = "") {
         if (sources.isEmpty()) return
-        if (sources.size == 1 && !sources.first().fileName.lowercase().endsWith(".zip")) {
-            val single = sources.first()
-            viewModelScope.launch {
-                updateScanningProgress(1, 1, single.fileName)
-                single.readBytes()
-                    .onSuccess { bytes ->
-                        clearScanningState()
-                        importFileBytes(single.fileName, bytes, openAfterImport = true)
-                    }
-                    .onFailure { err ->
-                        finishScanningWithError(err.message ?: "Read failed")
-                    }
-            }
-            return
-        }
         _uiState.update {
             it.copy(
                 isImporting = false,
@@ -484,15 +473,21 @@ class LibraryViewModel : ViewModel() {
             }
 
             var createdSetlistName: String? = null
-            if (options.createSetlist && importedIds.isNotEmpty()) {
-                val name = options.setlistName.trim()
-                    .ifEmpty { normalizedTag.ifEmpty { "Import (${importedIds.size})" } }
-                repo.createPlaylist(
-                    name = name,
-                    groupTag = normalizedTag,
-                    initialScoreIds = importedIds
-                )
-                createdSetlistName = name
+            val targetId = options.targetPlaylistId?.takeIf { it.isNotBlank() }
+            if (importedIds.isNotEmpty()) {
+                if (targetId != null) {
+                    repo.addScoresToPlaylist(targetId, importedIds)
+                    createdSetlistName = _uiState.value.setlists.firstOrNull { it.id == targetId }?.name
+                } else if (options.createSetlist) {
+                    val name = options.setlistName.trim()
+                        .ifEmpty { normalizedTag.ifEmpty { "Import (${importedIds.size})" } }
+                    repo.createPlaylist(
+                        name = name,
+                        groupTag = normalizedTag,
+                        initialScoreIds = importedIds
+                    )
+                    createdSetlistName = name
+                }
             }
 
             _uiState.update {

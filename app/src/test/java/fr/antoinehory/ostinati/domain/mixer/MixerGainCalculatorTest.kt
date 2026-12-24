@@ -60,9 +60,9 @@ class MixerGainCalculatorTest {
     }
 
     @Test
-    fun focusMode_boostsFocusedTrackEvenIfLoweredOrMuted() {
+    fun focusMode_keepsRelativeFaderAndUnmutesFocusedTrack() {
         val tracks = listOf(
-            TrackMixerState(trackIndex = 0, slider01 = 0.2f, muted = true),
+            TrackMixerState(trackIndex = 0, slider01 = 0.5f, muted = true),
             TrackMixerState(trackIndex = 1, slider01 = 1.0f, muted = false),
             TrackMixerState(trackIndex = 2, slider01 = 0.0f, muted = false)
         )
@@ -71,7 +71,7 @@ class MixerGainCalculatorTest {
             focusState = FocusModeState.Focus(trackIndex = 0, duckDb = -14.0f)
         )
 
-        assertEquals(1.0f, effective.getValue(0).linearGain, 0.0001f)
+        assertEquals(MixerGainCalculator.sliderToLinearGain(0.5f), effective.getValue(0).linearGain, 0.0001f)
         assertFalse(effective.getValue(0).muted)
         // Seule la piste 1 est active en fond (N = 1, piste 2 est à 0)
         assertEquals(MixerGainCalculator.dbToLinearGain(-14.0), effective.getValue(1).linearGain, 0.001f)
@@ -80,23 +80,25 @@ class MixerGainCalculatorTest {
     }
 
     @Test
-    fun focusCycle_transitionsFocusThenSoloThenNone() {
+    fun focusCycle_isAdditiveMultiFocus() {
         val s1 = MixerGainCalculator.nextFocusState(FocusModeState.None, tappedTrackIndex = 2, duckDb = -14f)
-        assertEquals(FocusModeState.Focus(2, -14f), s1)
+        assertEquals(FocusModeState.Focus(setOf(2), -14f), s1)
 
-        val s2 = MixerGainCalculator.nextFocusState(s1, tappedTrackIndex = 2, duckDb = -14f)
-        assertEquals(FocusModeState.Solo(2), s2)
+        // Tap sur une autre piste l'ajoute au Multi-Focus
+        val s2 = MixerGainCalculator.nextFocusState(s1, tappedTrackIndex = 4, duckDb = -14f)
+        assertEquals(FocusModeState.Focus(setOf(2, 4), -14f), s2)
 
+        // Retirer 2 laisse 4
         val s3 = MixerGainCalculator.nextFocusState(s2, tappedTrackIndex = 2, duckDb = -14f)
-        assertEquals(FocusModeState.None, s3)
+        assertEquals(FocusModeState.Focus(setOf(4), -14f), s3)
 
-        // Tap sur une autre piste bascule directement le Focus
-        val sOther = MixerGainCalculator.nextFocusState(s1, tappedTrackIndex = 4, duckDb = -12f)
-        assertEquals(FocusModeState.Focus(4, -12f), sOther)
+        // Retirer la dernière piste revient à None
+        val s4 = MixerGainCalculator.nextFocusState(s3, tappedTrackIndex = 4, duckDb = -14f)
+        assertEquals(FocusModeState.None, s4)
     }
 
     @Test
-    fun soloMode_mutesAllOtherTracks() {
+    fun soloMode_mutesAllOtherTracksAndKeepsRelativeFader() {
         val tracks = listOf(
             TrackMixerState(trackIndex = 0, slider01 = 1.0f),
             TrackMixerState(trackIndex = 1, slider01 = 0.8f),
@@ -109,7 +111,7 @@ class MixerGainCalculatorTest {
         assertTrue(effective.getValue(0).muted)
         assertEquals(0.0f, effective.getValue(0).linearGain, 0.0f)
         assertFalse(effective.getValue(1).muted)
-        assertEquals(1.0f, effective.getValue(1).linearGain, 0.0001f)
+        assertEquals(MixerGainCalculator.sliderToLinearGain(0.8f), effective.getValue(1).linearGain, 0.0001f)
         assertTrue(effective.getValue(2).muted)
         assertEquals(0.0f, effective.getValue(2).linearGain, 0.0f)
     }
@@ -150,7 +152,7 @@ class MixerGainCalculatorTest {
     }
 
     @Test
-    fun resolveMixerTracks_onMismatch_alignsStrictlyToActiveAudioTracks() {
+    fun resolveMixerTracks_onMismatch_preservesCanonicalTracksWithExplicitAudioIndex() {
         val scoreTracks = listOf(
             ScoreTrackInfo(partId = "P1", name = "Flute"),
             ScoreTrackInfo(partId = "P2", name = "Oboe"),
@@ -162,10 +164,14 @@ class MixerGainCalculatorTest {
         )
 
         val resolved = MixerGainCalculator.resolveMixerTracks(scoreTracks, audioTracks)
-        assertEquals(2, resolved.size)
+        assertEquals(3, resolved.size)
         assertEquals("Flute", resolved[0].name)
+        assertEquals(0, resolved[0].audioTrackIndex)
         assertFalse(resolved[0].isPercussion)
-        assertEquals("Kit", resolved[1].name)
+        assertEquals("Oboe", resolved[1].name)
+        assertEquals(1, resolved[1].audioTrackIndex)
         assertTrue(resolved[1].isPercussion)
+        assertEquals("Drums", resolved[2].name)
+        assertEquals(null, resolved[2].audioTrackIndex)
     }
 }
